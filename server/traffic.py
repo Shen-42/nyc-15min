@@ -132,25 +132,35 @@ class TrafficMonitor:
         )
 
 
-def ntfy_sender(topic):
+def ntfy_sender(topic, token=None):
     """send(title, message) that posts to ntfy.sh/<topic> without holding up
-    the request. Without a topic, alerts only go to the log."""
+    the request. Without a topic, alerts only go to the log.
 
-    # Each send logs its outcome, never the topic: anyone who knows it can
-    # read the alerts. httpx doesn't raise on a 4xx or 5xx, so the status is
-    # logged too.
+    With an ntfy access token, ntfy.sh limits sends per account instead of
+    per IP. Render's free instances share their outbound IP with other
+    services, so without one ntfy can answer 429."""
+    headers = {"Priority": "high", "Tags": "warning"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+
+    # Each send logs its outcome, never the topic or the token: anyone with
+    # the topic can read the alerts. httpx doesn't raise on a 4xx or 5xx, so
+    # the status is logged too.
     def post(title, message):
         try:
             res = httpx.post(
                 f"https://ntfy.sh/{topic}",
                 content=message.encode(),
-                headers={"Title": title, "Priority": "high", "Tags": "warning"},
+                headers={"Title": title, **headers},
                 timeout=10,
             )
             print(f"ntfy {title!r}: HTTP {res.status_code}", flush=True)
         except Exception as err:
             # httpx can put the URL, and so the topic, in its messages.
-            print(f"ntfy {title!r} failed: {type(err).__name__}: {str(err).replace(topic, '<topic>')}", flush=True)
+            text = str(err).replace(topic, "<topic>")
+            if token:
+                text = text.replace(token, "<token>")
+            print(f"ntfy {title!r} failed: {type(err).__name__}: {text}", flush=True)
 
     def send(title, message):
         print(f"ALERT {title}\n{message}", flush=True)

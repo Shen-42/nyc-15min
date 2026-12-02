@@ -54,6 +54,11 @@ services:
       # changed with env vars of the same names.
       - key: NTFY_TOPIC
         sync: false
+      # An ntfy.sh access token (Account > Access tokens), so ntfy limits
+      # alerts per account, not per IP: Render's free instances share their
+      # outbound IP, and without it ntfy answers 429.
+      - key: NTFY_TOKEN
+        sync: false
       # The same random value Cloudflare's Transform Rule adds as
       # X-Proxy-Secret on api.nyc15min.com (docs/development.md).
       - key: CF_PROXY_SECRET
