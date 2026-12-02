@@ -12,10 +12,16 @@ services:
     # downloads the release named in server/data-release.json.
     buildCommand: pip install -r requirements.txt && python scripts/get_data.py
     # The rate limit counts searches per visitor IP. It reads the address
-    # from X-Forwarded-For itself (main.py, client_ip), counting from the end
-    # so a visitor can't fake it. Uvicorn is not told to trust that header.
+    # itself (main.py, client_ip): CF-Connecting-IP for requests through
+    # api.nyc15min.com that carry CF_PROXY_SECRET, otherwise X-Forwarded-For
+    # counted from the end, so a visitor can't fake it. Uvicorn is not told
+    # to trust either header.
     startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /api/health
+    # Proxied through Cloudflare (docs/development.md, The domain). The API is
+    # also still reachable at nyc-15min-api.onrender.com.
+    domains:
+      - api.nyc15min.com
     envVars:
       - key: PYTHON_VERSION
         value: 3.14.8
@@ -42,6 +48,16 @@ services:
         sync: false
       - key: GH_REPO
         value: Shen-42/nyc-15min
+      # Traffic alerts (server/traffic.py) go to ntfy.sh/<this topic>. Anyone
+      # who knows the name can read them, so pick a long random one. The
+      # limits and alert thresholds have defaults in main.py and can be
+      # changed with env vars of the same names.
+      - key: NTFY_TOPIC
+        sync: false
+      # The same random value Cloudflare's Transform Rule adds as
+      # X-Proxy-Secret on api.nyc15min.com (docs/development.md).
+      - key: CF_PROXY_SECRET
+        sync: false
 
   # Redis-compatible store for rate-limit counts. Free plan: in memory only,
   # which is fine because the counts only matter for a minute.
@@ -60,6 +76,10 @@ services:
     runtime: static
     buildCommand: cd client && npm ci && npm run build
     staticPublishPath: client/dist
+    # Listed so a Blueprint sync keeps them. Render adds nyc15min.com and
+    # redirects it here.
+    domains:
+      - www.nyc15min.com
     # Security headers for every page. The Content-Security-Policy lists the
     # only places the site may load from or talk to: itself, the map tiles,
     # the API, Supabase (sign-in), and NYC GeoSearch (the address search). MapLibre (the base map) fetches the
@@ -74,7 +94,7 @@ services:
     headers:
       - path: /*
         name: Content-Security-Policy
-        value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.stadiamaps.com; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' https://nyc-15min-api.onrender.com https://uaibxilbrkyfjlwzjyyq.supabase.co https://tiles.stadiamaps.com https://geosearch.planninglabs.nyc; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+        value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.stadiamaps.com; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' https://api.nyc15min.com https://nyc-15min-api.onrender.com https://uaibxilbrkyfjlwzjyyq.supabase.co https://tiles.stadiamaps.com https://geosearch.planninglabs.nyc; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
       - path: /*
         name: X-Content-Type-Options
         value: nosniff
@@ -106,7 +126,7 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "22"
-      # The API's address, e.g. https://nyc-15min-api.onrender.com
+      # The API's address: https://api.nyc15min.com
       - key: VITE_API_URL
         sync: false
       # Sign-in (card 13). The publishable key is public by design.

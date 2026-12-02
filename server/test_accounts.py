@@ -39,6 +39,10 @@ def token(user, key=KEY, expires_in=3600, issuer=f"{URL}/auth/v1"):
     return jwt.encode(claims, key, algorithm="ES256")
 
 
+# A bare TestClient looks like a bot (traffic.py).
+BROWSER = {"User-Agent": "Mozilla/5.0 (Macintosh) Chrome/140.0", "Accept-Language": "en-US,en;q=0.9"}
+
+
 def signed_in(user, **kwargs):
     return {"Authorization": f"Bearer {token(user, **kwargs)}"}
 
@@ -51,7 +55,7 @@ def client(monkeypatch):
     monkeypatch.setattr(accounts, "admin_ids", {ADMIN})
     monkeypatch.setattr(accounts, "rate_check", None)
     monkeypatch.setitem(accounts.github, "token", None)
-    c = TestClient(main.app)  # without "with": skips loading the map data
+    c = TestClient(main.app, headers=BROWSER)  # without "with": skips loading the map data
     c.store = store
     return c
 

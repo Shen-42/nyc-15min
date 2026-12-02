@@ -12,7 +12,7 @@ import sys
 import time
 import urllib.request
 
-API = "https://nyc-15min-api.onrender.com"
+API = "https://api.nyc15min.com"
 SITE = "https://www.nyc15min.com"
 # One spot per borough: Times Square, Crown Heights, Flushing, Parkchester, New Springville.
 SPOTS = {

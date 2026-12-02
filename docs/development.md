@@ -190,7 +190,9 @@ Set these in each service's **Environment** page:
 | nyc-15min-api | `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | From Supabase's **Project Settings > API Keys** (accounts) |
 | nyc-15min-api | `ADMIN_USER_IDS` | Comma-separated Supabase user ids |
 | nyc-15min-api | `GH_REFRESH_TOKEN` | A fine-grained GitHub token with Actions read and write on this repo |
-| nyc-15min | `VITE_API_URL` | The API's address, e.g. `https://nyc-15min-api.onrender.com` |
+| nyc-15min-api | `NTFY_TOPIC` | A long random ntfy topic for traffic alerts; anyone who knows it can read them |
+| nyc-15min-api | `CF_PROXY_SECRET` | The random value Cloudflare's Transform Rule adds as `X-Proxy-Secret` (see The domain) |
+| nyc-15min | `VITE_API_URL` | The API's address: `https://api.nyc15min.com` |
 | nyc-15min | `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` | From the same Supabase page; the publishable key is public by design |
 
 Vite builds `VITE_API_URL` into the site, so changing it needs a new deploy of the site. When a change touches both the API and the site, wait for the API to finish deploying before testing, since the site finishes first.
@@ -205,6 +207,15 @@ nyc15min.com is registered with Cloudflare, which also runs its DNS. Two CNAME r
 | --- | --- |
 | `www` | `nyc-15min.onrender.com` |
 | `@` | `nyc-15min.onrender.com` (Cloudflare flattens this to an address) |
+
+The API is at https://api.nyc15min.com, a third CNAME, `api` → `nyc-15min-api.onrender.com`. Unlike the site's records it's **Proxied** (orange cloud), so Cloudflare's bot and rate-limit settings apply to it. To set it up again:
+
+1. The domain is listed under the API's `domains` in `render.yaml` (a Blueprint-managed service has no Custom Domains section in the dashboard), so Render adds it when the Blueprint syncs.
+2. Add the CNAME as **DNS only**, click **Verify** in Render, and wait for the certificate.
+3. Set SSL/TLS > Overview to **Full**, then switch the record to **Proxied**.
+4. Under **Rules > Transform Rules > Modify Request Header**, add a rule for requests where the hostname equals `api.nyc15min.com` that sets the static header `X-Proxy-Secret` to a long random value, and set the same value as `CF_PROXY_SECRET` on the API. Without it the API can't tell the visitor's address from Cloudflare's.
+
+The API still answers at https://nyc-15min-api.onrender.com, where none of Cloudflare's settings apply; its own rate limits cover both addresses.
 
 Adding another address for the site takes four places: Render (the site's **Custom Domains**), the API's `ALLOWED_ORIGINS`, Stadia's **Authentication Configuration**, and Supabase's **Redirect URLs**. Missing the API gives "Can't connect"; missing Stadia gives "401 Invalid Authentication" map tiles.
 

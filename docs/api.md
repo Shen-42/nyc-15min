@@ -1,6 +1,6 @@
 # API
 
-Base URL: https://nyc-15min-api.onrender.com
+Base URL: https://api.nyc15min.com (through Cloudflare; https://nyc-15min-api.onrender.com also works)
 
 All routes take `lat`, `lng`, and optionally `minutes` (default 15, at most 30). `lat` and `lng` must fall in a box around the five boroughs: latitude 40.47 to 40.93, longitude −74.27 to −73.68.
 

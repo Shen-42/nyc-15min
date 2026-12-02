@@ -56,7 +56,7 @@ Open http://localhost:5173. For the map key, accounts, tests, and deploying, see
 | | |
 | --- | --- |
 | Live site | https://www.nyc15min.com |
-| API health check | https://nyc-15min-api.onrender.com/api/health |
+| API health check | https://api.nyc15min.com/api/health |
 | How it works | [docs/how-it-works.md](docs/how-it-works.md) |
 | Development (setup, tests, data, deploy) | [docs/development.md](docs/development.md) |
 | API reference | [docs/api.md](docs/api.md) |
