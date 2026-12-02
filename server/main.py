@@ -378,7 +378,7 @@ SEARCHES_PER_MINUTE = env_int("RATE_LIMIT_PER_MINUTE", 30)
 BOT_SEARCHES_PER_MINUTE = env_int("BOT_RATE_LIMIT_PER_MINUTE", 5)
 RECENTLY_LIMITED_MINUTES = env_int("RECENTLY_LIMITED_MINUTES", 10)
 BLOCK_MINUTES = env_int("BLOCK_MINUTES", 15)
-# Push notifications through ntfy (traffic.py). NTFY_TOPIC is set on Render
+# Push notifications through ntfy (traffic.py). NTFY_TOPIC and NTFY_TOKEN are set on Render
 # only: anyone who knows it can read the alerts.
 ALERT_REQUESTS_PER_MINUTE = env_int("ALERT_REQUESTS_PER_MINUTE", 300)
 ALERT_429S_PER_MINUTE = env_int("ALERT_429S_PER_MINUTE", 50)
@@ -403,7 +403,7 @@ rate_limiter = RateLimiter(SEARCHES_PER_MINUTE, make_counter(redis_client))
 strict_limiter = RateLimiter(BOT_SEARCHES_PER_MINUTE, rate_limiter.counter)
 watchlist = Watchlist(RECENTLY_LIMITED_MINUTES * 60, BLOCK_MINUTES * 60)
 traffic = TrafficMonitor(
-    ALERT_REQUESTS_PER_MINUTE, ALERT_429S_PER_MINUTE, ALERT_COOLDOWN_MINUTES * 60, ntfy_sender(os.environ.get("NTFY_TOPIC"))
+    ALERT_REQUESTS_PER_MINUTE, ALERT_429S_PER_MINUTE, ALERT_COOLDOWN_MINUTES * 60, ntfy_sender(os.environ.get("NTFY_TOPIC"), os.environ.get("NTFY_TOKEN"))
 )
 # Requests per route per day, for the admin page (card 13).
 usage = make_usage(redis_client)

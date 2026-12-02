@@ -191,6 +191,7 @@ Set these in each service's **Environment** page:
 | nyc-15min-api | `ADMIN_USER_IDS` | Comma-separated Supabase user ids |
 | nyc-15min-api | `GH_REFRESH_TOKEN` | A fine-grained GitHub token with Actions read and write on this repo |
 | nyc-15min-api | `NTFY_TOPIC` | A long random ntfy topic for traffic alerts; anyone who knows it can read them |
+| nyc-15min-api | `NTFY_TOKEN` | An ntfy.sh access token (**Account > Access tokens**). Without it, ntfy.sh can refuse alerts with 429, because Render's free instances share their outbound IP |
 | nyc-15min-api | `CF_PROXY_SECRET` | The random value Cloudflare's Transform Rule adds as `X-Proxy-Secret` (see The domain) |
 | nyc-15min | `VITE_API_URL` | The API's address: `https://api.nyc15min.com` |
 | nyc-15min | `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` | From the same Supabase page; the publishable key is public by design |

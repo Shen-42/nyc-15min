@@ -207,3 +207,30 @@ def test_a_failed_send_is_logged_without_the_topic(monkeypatch, capsys):
     log = capsys.readouterr().out
     assert "ntfy 'nyc15min: block alert' failed: ConnectError: can't reach https://ntfy.sh/<topic>" in log
     assert "my-topic" not in log
+
+
+def test_a_token_is_sent_as_a_bearer_header_and_never_logged(monkeypatch, capsys):
+    posts = []
+
+    class Sent:
+        status_code = 200
+
+    def post(url, **kw):
+        posts.append(kw["headers"])
+        if len(posts) == 2:
+            raise traffic.httpx.ConnectError("refused tk_secret123")
+        return Sent()
+
+    monkeypatch.setattr(traffic.httpx, "post", post)
+    monkeypatch.setattr(traffic.threading, "Thread", lambda target, args, daemon: type("T", (), {"start": lambda self: target(*args)})())
+    send = ntfy_sender("my-topic", "tk_secret123")
+    send("nyc15min: block alert", "Blocked 10.0.0.1")
+    send("nyc15min: block alert", "Blocked 10.0.0.2")
+    assert posts[0]["Authorization"] == "Bearer tk_secret123"
+    assert posts[0]["Title"] == "nyc15min: block alert"
+    log = capsys.readouterr().out
+    assert "HTTP 200" in log and "ConnectError: refused <token>" in log
+    assert "tk_secret123" not in log
+
+    ntfy_sender("my-topic")("nyc15min: block alert", "Blocked 10.0.0.3")  # no token: no header
+    assert "Authorization" not in posts[2]
