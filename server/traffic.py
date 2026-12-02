@@ -132,41 +132,78 @@ class TrafficMonitor:
         )
 
 
-def ntfy_sender(topic, token=None):
-    """send(title, message) that posts to ntfy.sh/<topic> without holding up
-    the request. Without a topic, alerts only go to the log.
-
-    With an ntfy access token, ntfy.sh limits sends per account instead of
-    per IP. Render's free instances share their outbound IP with other
-    services, so without one ntfy can answer 429."""
-    headers = {"Priority": "high", "Tags": "warning"}
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
-
-    # Each send logs its outcome, never the topic or the token: anyone with
-    # the topic can read the alerts. httpx doesn't raise on a 4xx or 5xx, so
-    # the status is logged too.
-    def post(title, message):
-        try:
-            res = httpx.post(
-                f"https://ntfy.sh/{topic}",
-                content=message.encode(),
-                headers={"Title": title, **headers},
-                timeout=10,
-            )
-            print(f"ntfy {title!r}: HTTP {res.status_code}", flush=True)
-        except Exception as err:
-            # httpx can put the URL, and so the topic, in its messages.
-            text = str(err).replace(topic, "<topic>")
-            if token:
-                text = text.replace(token, "<token>")
-            print(f"ntfy {title!r} failed: {type(err).__name__}: {text}", flush=True)
+def alert_sender(*channels):
+    """send(title, message) that logs the alert and passes it to each channel."""
 
     def send(title, message):
         print(f"ALERT {title}\n{message}", flush=True)
-        if topic:
-            threading.Thread(target=post, args=(title, message), daemon=True).start()
-        else:
+        for channel in channels:
+            channel(title, message)
+
+    return send
+
+
+def post_in_background(label, secrets, url, **request):
+    """POST without holding up the request, then log one line: the HTTP
+    status (httpx doesn't raise on a 4xx or 5xx) or the error. httpx can put
+    the URL in its messages, so each (secret, mask) pair is masked."""
+
+    def post():
+        try:
+            res = httpx.post(url, timeout=10, **request)
+            print(f"{label}: HTTP {res.status_code}", flush=True)
+        except Exception as err:
+            text = str(err)
+            for secret, mask in secrets:
+                if secret:
+                    text = text.replace(secret, mask)
+            print(f"{label} failed: {type(err).__name__}: {text}", flush=True)
+
+    threading.Thread(target=post, args=(), daemon=True).start()
+
+
+def ntfy_sender(topic, token=None):
+    """Posts alerts to ntfy.sh/<topic>. Without a topic, it only logs that
+    nothing was sent. With an ntfy access token, they're sent as that
+    account. Logs never show the topic (anyone with it can read the alerts)
+    or the token."""
+    headers = {"Priority": "high", "Tags": "warning"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    auth = "token" if token else "none"
+
+    def send(title, message):
+        if not topic:
             print(f"ntfy {title!r} not sent: NTFY_TOPIC isn't set", flush=True)
+            return
+        post_in_background(
+            f"ntfy {title!r} (auth: {auth})",
+            [(topic, "<topic>"), (token, "<token>")],
+            f"https://ntfy.sh/{topic}",
+            content=message.encode(),
+            headers={"Title": title, **headers},
+        )
+
+    return send
+
+
+ALERT_EMAIL_FROM = "alerts@nyc15min.com"
+
+
+def email_sender(api_key, to):
+    """Emails alerts as plain text through Resend. Without a key and an
+    address, it only logs that nothing was sent. Logs never show either."""
+
+    def send(title, message):
+        if not (api_key and to):
+            print(f"email {title!r} not sent: RESEND_API_KEY or ALERT_EMAIL_TO isn't set", flush=True)
+            return
+        post_in_background(
+            f"email {title!r}",
+            [(api_key, "<key>"), (to, "<address>")],
+            "https://api.resend.com/emails",
+            json={"from": ALERT_EMAIL_FROM, "to": [to], "subject": title, "text": message},
+            headers={"Authorization": f"Bearer {api_key}"},
+        )
 
     return send

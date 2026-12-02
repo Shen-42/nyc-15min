@@ -3,7 +3,7 @@ from fastapi.testclient import TestClient
 
 import main
 import traffic
-from traffic import TrafficMonitor, looks_like_bot, ntfy_sender
+from traffic import TrafficMonitor, alert_sender, email_sender, looks_like_bot, ntfy_sender
 
 BROWSER = {"User-Agent": "Mozilla/5.0 (Macintosh) Chrome/140.0", "Accept-Language": "en-US,en;q=0.9"}
 TIMES_SQUARE = {"lat": 40.758, "lng": -73.9855}
@@ -168,69 +168,113 @@ def test_many_429s_send_their_own_alert():
     assert "51 429s" in sent[1][1]
 
 
-def test_alerts_go_to_the_ntfy_topic(monkeypatch, capsys):
-    posts = []
+class RunNow:
+    """Stands in for threading.Thread: runs the background send right away."""
 
-    class Sent:
-        status_code = 200
+    def __init__(self, target, args, daemon):
+        self.target, self.args = target, args
 
-    monkeypatch.setattr(traffic.httpx, "post", lambda url, **kw: posts.append((url, kw)) or Sent())
+    def start(self):
+        self.target(*self.args)
 
-    class RunNow:  # run the background send right away
-        def __init__(self, target, args, daemon):
-            self.target, self.args = target, args
 
-        def start(self):
-            self.target(*self.args)
+@pytest.fixture
+def posts(monkeypatch):
+    """Records each httpx.post; answers with `posts.status`, or raises `posts.error`."""
 
+    class Posts(list):
+        status, error = 200, None
+
+    sent = Posts()
+
+    def post(url, **kw):
+        sent.append((url, kw))
+        if sent.error:
+            raise sent.error
+        return type("Response", (), {"status_code": sent.status})()
+
+    monkeypatch.setattr(traffic.httpx, "post", post)
     monkeypatch.setattr(traffic.threading, "Thread", RunNow)
+    return sent
+
+
+def test_alerts_go_to_the_ntfy_topic(posts, capsys):
     ntfy_sender("my-topic")("nyc15min: block alert", "Blocked 10.0.0.1")
     [(url, kw)] = posts
     assert url == "https://ntfy.sh/my-topic"
     assert kw["headers"]["Title"] == "nyc15min: block alert"
+    assert "Authorization" not in kw["headers"]
     assert kw["content"] == b"Blocked 10.0.0.1"
     ntfy_sender(None)("title", "only logged")  # no topic: nothing posted
     assert len(posts) == 1
     log = capsys.readouterr().out
-    assert "ntfy 'nyc15min: block alert': HTTP 200" in log
+    assert "ntfy 'nyc15min: block alert' (auth: none): HTTP 200" in log
     assert "ntfy 'title' not sent: NTFY_TOPIC isn't set" in log
     assert "my-topic" not in log  # the topic is a secret
 
 
-def test_a_failed_send_is_logged_without_the_topic(monkeypatch, capsys):
-    def refuse(url, **kw):
-        raise traffic.httpx.ConnectError(f"can't reach {url}")
-
-    monkeypatch.setattr(traffic.httpx, "post", refuse)
-    monkeypatch.setattr(traffic.threading, "Thread", lambda target, args, daemon: type("T", (), {"start": lambda self: target(*args)})())
+def test_a_failed_send_is_logged_without_the_topic(posts, capsys):
+    posts.error = traffic.httpx.ConnectError("can't reach https://ntfy.sh/my-topic")
     ntfy_sender("my-topic")("nyc15min: block alert", "Blocked 10.0.0.1")
     log = capsys.readouterr().out
-    assert "ntfy 'nyc15min: block alert' failed: ConnectError: can't reach https://ntfy.sh/<topic>" in log
+    assert "ntfy 'nyc15min: block alert' (auth: none) failed: ConnectError: can't reach https://ntfy.sh/<topic>" in log
     assert "my-topic" not in log
 
 
-def test_a_token_is_sent_as_a_bearer_header_and_never_logged(monkeypatch, capsys):
-    posts = []
-
-    class Sent:
-        status_code = 200
-
-    def post(url, **kw):
-        posts.append(kw["headers"])
-        if len(posts) == 2:
-            raise traffic.httpx.ConnectError("refused tk_secret123")
-        return Sent()
-
-    monkeypatch.setattr(traffic.httpx, "post", post)
-    monkeypatch.setattr(traffic.threading, "Thread", lambda target, args, daemon: type("T", (), {"start": lambda self: target(*args)})())
+def test_a_token_is_sent_as_a_bearer_header_and_never_logged(posts, capsys):
+    posts.status = 429
     send = ntfy_sender("my-topic", "tk_secret123")
     send("nyc15min: block alert", "Blocked 10.0.0.1")
+    assert posts[0][1]["headers"]["Authorization"] == "Bearer tk_secret123"
+    posts.error = traffic.httpx.ConnectError("refused tk_secret123")
     send("nyc15min: block alert", "Blocked 10.0.0.2")
-    assert posts[0]["Authorization"] == "Bearer tk_secret123"
-    assert posts[0]["Title"] == "nyc15min: block alert"
     log = capsys.readouterr().out
-    assert "HTTP 200" in log and "ConnectError: refused <token>" in log
+    assert "ntfy 'nyc15min: block alert' (auth: token): HTTP 429" in log
+    assert "(auth: token) failed: ConnectError: refused <token>" in log
     assert "tk_secret123" not in log
 
-    ntfy_sender("my-topic")("nyc15min: block alert", "Blocked 10.0.0.3")  # no token: no header
-    assert "Authorization" not in posts[2]
+
+def test_alerts_are_emailed_through_resend_as_plain_text(posts, capsys):
+    email_sender("re_key123", "me@example.com")("nyc15min: block alert", "Blocked 10.0.0.1\n\nTop IPs: ...")
+    [(url, kw)] = posts
+    assert url == "https://api.resend.com/emails"
+    assert kw["headers"]["Authorization"] == "Bearer re_key123"
+    assert kw["json"] == {
+        "from": "alerts@nyc15min.com",
+        "to": ["me@example.com"],
+        "subject": "nyc15min: block alert",
+        "text": "Blocked 10.0.0.1\n\nTop IPs: ...",
+    }
+    log = capsys.readouterr().out
+    assert "email 'nyc15min: block alert': HTTP 200" in log
+    assert "re_key123" not in log and "me@example.com" not in log
+
+
+def test_a_failed_email_is_logged_without_the_key_or_address(posts, capsys):
+    posts.error = traffic.httpx.ConnectError("refused re_key123 for me@example.com")
+    email_sender("re_key123", "me@example.com")("nyc15min: block alert", "Blocked 10.0.0.1")
+    log = capsys.readouterr().out
+    assert "email 'nyc15min: block alert' failed: ConnectError: refused <key> for <address>" in log
+    assert "re_key123" not in log and "me@example.com" not in log
+
+
+def test_email_needs_both_the_key_and_the_address(posts, capsys):
+    email_sender(None, "me@example.com")("t", "m")
+    email_sender("re_key123", None)("t", "m")
+    assert posts == []
+    log = capsys.readouterr().out
+    assert log.count("email 't' not sent: RESEND_API_KEY or ALERT_EMAIL_TO isn't set") == 2
+    assert "re_key123" not in log and "me@example.com" not in log
+
+
+def test_each_alert_goes_to_every_channel_with_the_same_cooldown(posts, capsys):
+    send = alert_sender(email_sender("re_key123", "me@example.com"), ntfy_sender("my-topic", "tk_secret123"))
+    clock = FakeClock(1_000 * 60)
+    m = TrafficMonitor(300, 50, 15 * 60, send, clock)
+    m.blocked("10.0.0.1", "curl/8.5.0", 15)
+    m.blocked("10.0.0.2", "curl/8.5.0", 15)  # within the cooldown: not sent
+    assert [url for url, _ in posts] == ["https://api.resend.com/emails", "https://ntfy.sh/my-topic"]
+    email, push = posts[0][1], posts[1][1]
+    assert email["json"]["subject"] == push["headers"]["Title"]
+    assert email["json"]["text"].encode() == push["content"]
+    assert capsys.readouterr().out.count("ALERT nyc15min: block alert") == 1
