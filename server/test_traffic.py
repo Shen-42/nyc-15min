@@ -168,9 +168,13 @@ def test_many_429s_send_their_own_alert():
     assert "51 429s" in sent[1][1]
 
 
-def test_alerts_go_to_the_ntfy_topic(monkeypatch):
+def test_alerts_go_to_the_ntfy_topic(monkeypatch, capsys):
     posts = []
-    monkeypatch.setattr(traffic.httpx, "post", lambda url, **kw: posts.append((url, kw)))
+
+    class Sent:
+        status_code = 200
+
+    monkeypatch.setattr(traffic.httpx, "post", lambda url, **kw: posts.append((url, kw)) or Sent())
 
     class RunNow:  # run the background send right away
         def __init__(self, target, args, daemon):
@@ -187,3 +191,19 @@ def test_alerts_go_to_the_ntfy_topic(monkeypatch):
     assert kw["content"] == b"Blocked 10.0.0.1"
     ntfy_sender(None)("title", "only logged")  # no topic: nothing posted
     assert len(posts) == 1
+    log = capsys.readouterr().out
+    assert "ntfy 'nyc15min: block alert': HTTP 200" in log
+    assert "ntfy 'title' not sent: NTFY_TOPIC isn't set" in log
+    assert "my-topic" not in log  # the topic is a secret
+
+
+def test_a_failed_send_is_logged_without_the_topic(monkeypatch, capsys):
+    def refuse(url, **kw):
+        raise traffic.httpx.ConnectError(f"can't reach {url}")
+
+    monkeypatch.setattr(traffic.httpx, "post", refuse)
+    monkeypatch.setattr(traffic.threading, "Thread", lambda target, args, daemon: type("T", (), {"start": lambda self: target(*args)})())
+    ntfy_sender("my-topic")("nyc15min: block alert", "Blocked 10.0.0.1")
+    log = capsys.readouterr().out
+    assert "ntfy 'nyc15min: block alert' failed: ConnectError: can't reach https://ntfy.sh/<topic>" in log
+    assert "my-topic" not in log

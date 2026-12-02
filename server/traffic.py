@@ -136,20 +136,27 @@ def ntfy_sender(topic):
     """send(title, message) that posts to ntfy.sh/<topic> without holding up
     the request. Without a topic, alerts only go to the log."""
 
+    # Each send logs its outcome, never the topic: anyone who knows it can
+    # read the alerts. httpx doesn't raise on a 4xx or 5xx, so the status is
+    # logged too.
     def post(title, message):
         try:
-            httpx.post(
+            res = httpx.post(
                 f"https://ntfy.sh/{topic}",
                 content=message.encode(),
                 headers={"Title": title, "Priority": "high", "Tags": "warning"},
                 timeout=10,
             )
+            print(f"ntfy {title!r}: HTTP {res.status_code}", flush=True)
         except Exception as err:
-            print(f"Couldn't send the alert to ntfy: {err}")
+            # httpx can put the URL, and so the topic, in its messages.
+            print(f"ntfy {title!r} failed: {type(err).__name__}: {str(err).replace(topic, '<topic>')}", flush=True)
 
     def send(title, message):
-        print(f"ALERT {title}\n{message}")
+        print(f"ALERT {title}\n{message}", flush=True)
         if topic:
             threading.Thread(target=post, args=(title, message), daemon=True).start()
+        else:
+            print(f"ntfy {title!r} not sent: NTFY_TOPIC isn't set", flush=True)
 
     return send
