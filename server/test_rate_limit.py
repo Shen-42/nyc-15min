@@ -79,10 +79,11 @@ def test_a_broken_counter_lets_searches_through():
     RateLimiter(1, Broken()).check("a")  # no exception
 
 
-def make_request(forwarded_for=None):
+def make_request(forwarded_for=None, **extra):
     from starlette.requests import Request
 
     headers = [(b"x-forwarded-for", forwarded_for.encode())] if forwarded_for else []
+    headers += [(name.replace("_", "-").encode(), value.encode()) for name, value in extra.items()]
     return Request({"type": "http", "headers": headers, "client": ("127.0.0.1", 5000)})
 
 
@@ -97,3 +98,19 @@ def test_client_ip_cant_be_faked_with_a_header():
     assert client_ip(make_request("1.1.1.1, 2.2.2.2, " + forged)) == "146.70.201.49"
     # Locally there's no header: the connection's address.
     assert client_ip(make_request()) == "127.0.0.1"
+
+
+def test_cf_connecting_ip_is_believed_only_with_the_proxy_secret(monkeypatch):
+    import main
+
+    via_render = "146.70.201.49, 172.64.213.140, 10.30.185.5"
+    monkeypatch.setattr(main, "PROXY_SECRET", "s3cret")
+    # Through api.nyc15min.com: Cloudflare's header, with the Transform Rule's secret.
+    proxied = make_request(via_render, cf_connecting_ip="203.0.113.5", x_proxy_secret="s3cret")
+    assert main.client_ip(proxied) == "203.0.113.5"
+    # Straight to onrender.com with a made-up header: wrong or no secret.
+    assert main.client_ip(make_request(via_render, cf_connecting_ip="1.2.3.4", x_proxy_secret="guess")) == "146.70.201.49"
+    assert main.client_ip(make_request(via_render, cf_connecting_ip="1.2.3.4")) == "146.70.201.49"
+    # No secret set on the server: the header is never believed.
+    monkeypatch.setattr(main, "PROXY_SECRET", None)
+    assert main.client_ip(proxied) == "146.70.201.49"

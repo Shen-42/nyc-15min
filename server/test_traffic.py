@@ -1,0 +1,189 @@
+import pytest
+from fastapi.testclient import TestClient
+
+import main
+import traffic
+from traffic import TrafficMonitor, looks_like_bot, ntfy_sender
+
+BROWSER = {"User-Agent": "Mozilla/5.0 (Macintosh) Chrome/140.0", "Accept-Language": "en-US,en;q=0.9"}
+TIMES_SQUARE = {"lat": 40.758, "lng": -73.9855}
+
+
+class FakeClock:
+    def __init__(self, now):
+        self.now = now
+
+    def __call__(self):
+        return self.now
+
+
+class FakeGraph:
+    """Just enough of WalkGraph for /api/nearest-node, without the map data."""
+
+    coords = {0: (40.758, -73.9855)}
+
+    def nearest_node(self, lat, lng):
+        return 0, 1.0
+
+
+@pytest.fixture
+def api(monkeypatch):
+    clock = FakeClock(1_000 * 60)  # the start of a minute
+    sent = []
+    monkeypatch.setattr(main, "walk_graph", FakeGraph())
+    for part in (main.rate_limiter, main.strict_limiter, main.watchlist):
+        monkeypatch.setattr(part, "clock", clock)
+    monitor = TrafficMonitor(300, 50, 15 * 60, lambda title, message: sent.append((title, message)), clock)
+    monkeypatch.setattr(main, "traffic", monitor)
+    c = TestClient(main.app)
+    c.clock, c.sent = clock, sent
+    return c
+
+
+def search(c, ip, headers, route="/api/nearest-node"):
+    # As Render passes it on: visitor, Cloudflare, Render (main.client_ip).
+    forwarded = {"X-Forwarded-For": f"{ip}, 172.64.0.1, 10.0.0.1"}
+    return c.get(route, params=TIMES_SQUARE, headers={**headers, **forwarded})
+
+
+def test_a_normal_user_gets_30_a_minute_then_a_short_wait(api):
+    for _ in range(30):
+        assert search(api, "203.0.113.1", BROWSER).status_code == 200
+    res = search(api, "203.0.113.1", BROWSER)
+    assert res.status_code == 429
+    assert res.headers["Retry-After"] == "60"  # until the next minute, not a block
+    assert search(api, "203.0.113.2", BROWSER).status_code == 200  # others unaffected
+    assert api.sent == []
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [
+        {"User-Agent": "curl/8.5.0", "Accept-Language": "en"},
+        {"User-Agent": "python-requests/2.32.3", "Accept-Language": "en"},
+        {"User-Agent": "Go-http-client/1.1", "Accept-Language": "en"},
+        {"User-Agent": "Mozilla/5.0 HeadlessChrome/140.0", "Accept-Language": "en"},
+        {"User-Agent": "", "Accept-Language": "en"},  # missing
+        {"User-Agent": BROWSER["User-Agent"]},  # no Accept-Language
+    ],
+)
+def test_a_bot_gets_5_a_minute_then_is_blocked_for_15_minutes(api, headers):
+    for _ in range(5):
+        assert search(api, "198.51.100.9", headers).status_code == 200
+    res = search(api, "198.51.100.9", headers)
+    assert res.status_code == 429
+    assert res.headers["Retry-After"] == "900"
+    # Blocked from every /api route, even acting like a browser...
+    assert search(api, "198.51.100.9", BROWSER, "/api/nearest-street").status_code == 429
+    # ...but not from the health check.
+    assert api.get("/api/health", headers=headers).status_code == 200
+    # One alert, naming the address and its user agent.
+    [(title, message)] = api.sent
+    assert "block" in title
+    assert "198.51.100.9" in message and f"User-Agent: {headers['User-Agent'] or '(none)'}" in message
+
+
+def test_a_burst_from_one_ip_is_slowed_then_blocked(api):
+    ip = "192.0.2.50"
+    for _ in range(30):
+        assert search(api, ip, BROWSER).status_code == 200
+    assert search(api, ip, BROWSER).status_code == 429  # normal limit
+    api.clock.now += 60
+    # For the next 10 minutes this address gets the strict limit.
+    for _ in range(5):
+        assert search(api, ip, BROWSER).status_code == 200
+    res = search(api, ip, BROWSER)
+    assert res.status_code == 429 and res.headers["Retry-After"] == "900"
+    api.clock.now += 14 * 60
+    res = search(api, ip, BROWSER)
+    assert res.status_code == 429 and int(res.headers["Retry-After"]) == 60  # still blocked
+    api.clock.now += 60
+    # The block is over, and so is the 10 minutes of strict limits.
+    for _ in range(30):
+        assert search(api, ip, BROWSER).status_code == 200
+
+
+def test_googlebot_keeps_the_normal_limit_and_is_never_blocked(api):
+    googlebot = {"User-Agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"}
+    for _ in range(30):
+        assert search(api, "66.249.66.1", googlebot).status_code == 200
+    res = search(api, "66.249.66.1", googlebot)
+    assert res.status_code == 429 and res.headers["Retry-After"] == "60"
+    api.clock.now += 60
+    for _ in range(30):
+        assert search(api, "66.249.66.1", googlebot).status_code == 200
+    assert api.sent == []
+
+
+@pytest.mark.parametrize(
+    "agent, language, bot",
+    [
+        ("Mozilla/5.0 (iPhone) Safari/605.1", "en-US", False),
+        ("Mozilla/5.0 (compatible; bingbot/2.0)", None, False),
+        ("Wget/1.21", "en", True),
+        ("Mozilla/5.0 (compatible; AhrefsBot/7.0)", "en", True),
+        (None, "en", True),
+    ],
+)
+def test_looks_like_bot(agent, language, bot):
+    assert looks_like_bot(agent, language) is bot
+
+
+def monitor(clock, sent):
+    return TrafficMonitor(300, 50, 15 * 60, lambda title, message: sent.append((title, message)), clock)
+
+
+def test_high_traffic_sends_one_alert_per_15_minutes():
+    clock, sent = FakeClock(1_000 * 60), []
+    m = monitor(clock, sent)
+    for i in range(300):
+        m.record(f"10.0.0.{i % 7}", "curl/8.5.0", "/api/places" if i % 3 else "/api/area", 200)
+    assert sent == []
+    m.record("10.0.0.1", "curl/8.5.0", "/api/places", 200)
+    [(title, message)] = sent
+    assert "traffic" in title and "301 requests" in message
+    top_ips = message.split("Top IPs:\n")[1].split("\nTop user agents")[0].splitlines()
+    assert len(top_ips) == 5
+    assert "curl/8.5.0" in message and "/api/places" in message
+
+    for _ in range(400):  # still busy: no second alert within 15 minutes
+        m.record("10.0.0.1", "curl/8.5.0", "/api/places", 200)
+    clock.now += 14 * 60
+    for _ in range(301):
+        m.record("10.0.0.1", "curl/8.5.0", "/api/places", 200)
+    assert len(sent) == 1
+    clock.now += 60
+    for _ in range(301):
+        m.record("10.0.0.1", "curl/8.5.0", "/api/places", 200)
+    assert len(sent) == 2
+
+
+def test_many_429s_send_their_own_alert():
+    clock, sent = FakeClock(1_000 * 60), []
+    m = monitor(clock, sent)
+    m.blocked("10.0.0.1", "curl/8.5.0", 15)  # a block alert doesn't hold back others
+    for _ in range(51):
+        m.record("10.0.0.1", "curl/8.5.0", "/api/area", 429)
+    assert [title for title, _ in sent] == ["nyc15min: block alert", "nyc15min: 429s alert"]
+    assert "51 429s" in sent[1][1]
+
+
+def test_alerts_go_to_the_ntfy_topic(monkeypatch):
+    posts = []
+    monkeypatch.setattr(traffic.httpx, "post", lambda url, **kw: posts.append((url, kw)))
+
+    class RunNow:  # run the background send right away
+        def __init__(self, target, args, daemon):
+            self.target, self.args = target, args
+
+        def start(self):
+            self.target(*self.args)
+
+    monkeypatch.setattr(traffic.threading, "Thread", RunNow)
+    ntfy_sender("my-topic")("nyc15min: block alert", "Blocked 10.0.0.1")
+    [(url, kw)] = posts
+    assert url == "https://ntfy.sh/my-topic"
+    assert kw["headers"]["Title"] == "nyc15min: block alert"
+    assert kw["content"] == b"Blocked 10.0.0.1"
+    ntfy_sender(None)("title", "only logged")  # no topic: nothing posted
+    assert len(posts) == 1

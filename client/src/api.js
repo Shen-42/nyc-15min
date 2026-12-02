@@ -1,7 +1,7 @@
 // Where the API lives.
 // In development this is empty: Vite forwards /api to localhost:8000 (see vite.config.js).
 // On Render, VITE_API_URL is set to the API service's address at build time,
-// for example https://nyc-15min-api.onrender.com
+// https://api.nyc15min.com
 const API_URL = (import.meta.env.VITE_API_URL ?? "").replace(/\/$/, "");
 
 // Give up on a request after this long (card 14). Longer than the API

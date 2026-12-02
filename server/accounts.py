@@ -80,7 +80,7 @@ def current_user(request: Request):
     # Counted by address before the token is checked, so made-up tokens are
     # limited too (checking one can mean a call to Supabase).
     if rate_check:
-        rate_check(f"{ip_of(request)}:account")
+        rate_check(request, f"{ip_of(request)}:account")
     header = request.headers.get("authorization", "")
     if not header.lower().startswith("bearer "):
         raise HTTPException(status_code=401, detail="Sign in to continue.", headers={"WWW-Authenticate": "Bearer"})
@@ -90,7 +90,7 @@ def current_user(request: Request):
         raise HTTPException(status_code=401, detail=err.message, headers={"WWW-Authenticate": "Bearer"}) from None
     user["role"] = "admin" if user["id"] in admin_ids else "user"
     if rate_check:
-        rate_check(f"{user['id']}:account")
+        rate_check(request, f"{user['id']}:account")
     return user
 
 

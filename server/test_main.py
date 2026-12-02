@@ -2,7 +2,9 @@ from fastapi.testclient import TestClient
 
 from main import app
 
-client = TestClient(app)
+# Tests act as a browser; a bare TestClient looks like a bot (traffic.py).
+BROWSER = {"User-Agent": "Mozilla/5.0 (Macintosh) Chrome/140.0", "Accept-Language": "en-US,en;q=0.9"}
+client = TestClient(app, headers=BROWSER)
 
 
 def test_health():
@@ -24,16 +26,19 @@ def test_rate_limit_allows_normal_use_then_says_wait():
     import pytest
     from fastapi import HTTPException
 
+    from starlette.requests import Request
+
     from main import SEARCHES_PER_MINUTE, check_rate_limit, rate_limiter
 
+    request = Request({"type": "http", "headers": [(k.lower().encode(), v.encode()) for k, v in BROWSER.items()], "client": ("127.0.0.1", 5000)})
     rate_limiter.counter.clear()
     for _ in range(SEARCHES_PER_MINUTE):
-        check_rate_limit("203.0.113.7")
+        check_rate_limit(request, "203.0.113.7")
     with pytest.raises(HTTPException) as err:
-        check_rate_limit("203.0.113.7")
+        check_rate_limit(request, "203.0.113.7")
     assert err.value.status_code == 429
     assert 1 <= int(err.value.headers["Retry-After"]) <= 60
-    check_rate_limit("198.51.100.1")  # a different visitor is unaffected
+    check_rate_limit(request, "198.51.100.1")  # a different visitor is unaffected
     rate_limiter.counter.clear()
 
 
@@ -48,7 +53,7 @@ def test_places_and_area_endpoints():
 
     rate_limiter.counter.clear()
     # "with" runs the startup code that loads the graph and places.
-    with TestClient(app) as c:
+    with TestClient(app, headers=BROWSER) as c:
         places = c.get("/api/places", params={"lat": 40.758, "lng": -73.9855})
         assert places.status_code == 200
         assert 0 <= places.json()["score"]["score"] <= 100
@@ -81,7 +86,7 @@ def test_places_takes_a_needs_profile():
 
     rate_limiter.counter.clear()
     times_square = {"lat": 40.758, "lng": -73.9855}
-    with TestClient(app) as c:
+    with TestClient(app, headers=BROWSER) as c:
         parent = c.get("/api/places", params={**times_square, "weights": "park:3,school:3,pharmacy:2,clinic:2"})
         assert parent.status_code == 200
         by_id = {cat["category"]: cat for cat in parent.json()["score"]["categories"]}
@@ -109,7 +114,7 @@ def test_places_checks_opening_hours_at_a_time():
 
     rate_limiter.counter.clear()
     times_square = {"lat": 40.758, "lng": -73.9855}
-    with TestClient(app) as c:
+    with TestClient(app, headers=BROWSER) as c:
         anytime = c.get("/api/places", params=times_square).json()
         assert all("status" not in p for p in anytime["amenities"])
 
@@ -135,7 +140,7 @@ def test_wheelchair_mode_reaches_less_and_rejects_unknown_modes():
 
     rate_limiter.counter.clear()
     times_square = {"lat": 40.758, "lng": -73.9855}
-    with TestClient(app) as c:
+    with TestClient(app, headers=BROWSER) as c:
         walk = c.get("/api/places", params=times_square).json()
         chair = c.get("/api/places", params={**times_square, "mode": "wheelchair"}).json()
         assert chair["mode"] == "wheelchair" and walk["barriers"] == []
@@ -162,7 +167,7 @@ def test_rank_against_the_borough_and_the_city():
 
     rate_limiter.counter.clear()
     times_square = {"lat": 40.758, "lng": -73.9855}
-    with TestClient(app) as c:
+    with TestClient(app, headers=BROWSER) as c:
         walk = c.get("/api/places", params=times_square).json()
         rank = walk["score"]["rank"]
         assert rank["name"] == "Manhattan"
@@ -187,7 +192,7 @@ def test_clicks_in_a_park_are_turned_away():
     from main import rate_limiter
 
     rate_limiter.counter.clear()
-    with TestClient(app) as c:
+    with TestClient(app, headers=BROWSER) as c:
         sheep_meadow = c.get("/api/places", params={"lat": 40.7716, "lng": -73.9750})
         assert sheep_meadow.status_code == 422
         assert "park" in sheep_meadow.json()["detail"].lower()
@@ -251,7 +256,7 @@ def test_areas_are_saved_to_redis_and_read_back():
     if not (Path(__file__).parent / "data" / "walk_graph.npz").exists():
         pytest.skip("run scripts/build_graph.py first")
     main.rate_limiter.counter.clear()
-    with TestClient(app) as c:
+    with TestClient(app, headers=BROWSER) as c:
         saved = main.shared_cache
         main.shared_cache = SharedCache(FakeRedis(), "test")
         try:
@@ -279,7 +284,7 @@ def test_clicks_on_islands_where_nobody_lives_are_turned_away():
     from main import rate_limiter
 
     rate_limiter.counter.clear()
-    with TestClient(app) as c:
+    with TestClient(app, headers=BROWSER) as c:
         for lat, lng in [(40.7934, -73.8845), (40.7890, -73.9205), (40.8008, -73.8990)]:
             res = c.get("/api/places", params={"lat": lat, "lng": lng})
             assert res.status_code == 422
@@ -307,7 +312,7 @@ def test_a_click_in_a_park_suggests_the_nearest_street_outside_it():
 
     rate_limiter.counter.clear()
     great_lawn = {"lat": 40.7812, "lng": -73.9665}
-    with TestClient(app) as c:
+    with TestClient(app, headers=BROWSER) as c:
         refused = c.get("/api/places", params=great_lawn)
         assert refused.status_code == 422
         assert refused.headers.get("X-Suggest") == "nearest-street"
@@ -324,11 +329,12 @@ def test_a_click_in_a_park_suggests_the_nearest_street_outside_it():
 def test_nearest_routes_are_rate_limited():
     """Security audit: these weren't limited, and /api/nearest-street can
     check up to 2,000 street points a request."""
-    from main import SEARCHES_PER_MINUTE, rate_limiter
+    from main import SEARCHES_PER_MINUTE, rate_limiter, watchlist
 
     times_square = {"lat": 40.758, "lng": -73.9855}
     for route in ("/api/nearest-street", "/api/nearest-node"):
         rate_limiter.counter.clear()
+        watchlist.clear()  # hitting the first route's limit flags the address
         for _ in range(SEARCHES_PER_MINUTE):
             assert client.get(route, params=times_square).status_code != 429
         res = client.get(route, params=times_square)

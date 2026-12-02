@@ -4,6 +4,7 @@ Run from this folder with:
     uvicorn main:app --reload --port 8000
 """
 
+import hmac
 import json
 import logging
 import os
@@ -34,6 +35,7 @@ from modes import NO_RAMP_PENALTY_MIN, SPEEDS, load_no_ramp_nodes, parse_mode
 from rate_limit import RateLimited, RateLimiter, make_counter
 from scoring import parse_weights, score_walk, settings_with_weights
 from shared_cache import fingerprint, make_shared_cache
+from traffic import TrafficMonitor, Watchlist, is_good_crawler, looks_like_bot, ntfy_sender
 from usage import make_usage
 from walk_area import BOROUGHS_FILE, NearestName, Outlines, big_land, empty_islands, in_open_ocean, load_waterways, water_phrase, load_boroughs, load_not_lived_on, load_parks, load_water, walking_area
 
@@ -231,6 +233,29 @@ def jsonable(errors):
     return [{k: e.get(k) for k in ("loc", "msg", "type")} for e in errors]
 
 
+# Turns away blocked addresses and counts every /api request for the traffic
+# alerts (traffic.py). Registered between the two middlewares around it, so
+# it sees the 500s caught above, and its 429s still get the security headers
+# below. The health check is left out: it is how Render checks the API is up.
+@app.middleware("http")
+async def watch_traffic(request, call_next):
+    path = request.url.path
+    if not path.startswith("/api/") or path == "/api/health":
+        return await call_next(request)
+    ip = client_ip(request)
+    wait = watchlist.blocked_for(ip)
+    if wait:
+        response = JSONResponse(
+            status_code=429,
+            content={"detail": f"Too many requests. Try again in {wait} seconds."},
+            headers={"Retry-After": str(wait)},
+        )
+    else:
+        response = await call_next(request)
+    traffic.record(ip, request.headers.get("user-agent"), path, response.status_code)
+    return response
+
+
 # Security headers on every API response. The API only returns JSON, so it
 # may not be framed or treated as a page, and browsers shouldn't guess types.
 SECURITY_HEADERS = {
@@ -301,7 +326,7 @@ def nearest_node(
     lng: float = Query(..., ge=-74.27, le=-73.68),
 ):
     """The graph node closest to a clicked point. Card 4 starts its search here."""
-    check_rate_limit(f"{client_ip(request)}:nearest")
+    check_rate_limit(request, f"{client_ip(request)}:nearest")
     graph = require_graph()
     node_id, dist = graph.nearest_node(lat, lng)
     node_lat, node_lng = graph.coords[node_id]
@@ -326,7 +351,7 @@ def nearest_street(
     """The nearest point on a street a search would accept: on land, and not
     in a park, a lake, or on an island where nobody lives. For the site's
     "Use the nearest street" after a click is turned away."""
-    check_rate_limit(f"{client_ip(request)}:nearest")
+    check_rate_limit(request, f"{client_ip(request)}:nearest")
     graph = require_graph()
     for node_id, node_lat, node_lng, dist in graph.nearby_nodes(lat, lng, NEARBY_CANDIDATES):
         spot = Point(node_lng, node_lat)
@@ -338,11 +363,26 @@ def nearest_street(
     raise HTTPException(status_code=404, detail="No street nearby. Pick a spot on the map.")
 
 
+def env_int(name, default):
+    return int(os.environ.get(name) or default)
+
+
 # Rate limit: each visitor (by IP address) gets SEARCHES_PER_MINUTE searches
 # a minute per route. Normal clicking stays far below it; a script hammering
 # the API gets a 429 instead of using up the server and Render's free
 # bandwidth. See rate_limit.py for where the counts are kept.
-SEARCHES_PER_MINUTE = 30
+SEARCHES_PER_MINUTE = env_int("RATE_LIMIT_PER_MINUTE", 30)
+# Requests that look like a bot (traffic.py), and addresses that hit the
+# normal limit in the last RECENTLY_LIMITED_MINUTES, get the strict limit
+# instead. Going over it blocks the address from /api for BLOCK_MINUTES.
+BOT_SEARCHES_PER_MINUTE = env_int("BOT_RATE_LIMIT_PER_MINUTE", 5)
+RECENTLY_LIMITED_MINUTES = env_int("RECENTLY_LIMITED_MINUTES", 10)
+BLOCK_MINUTES = env_int("BLOCK_MINUTES", 15)
+# Push notifications through ntfy (traffic.py). NTFY_TOPIC is set on Render
+# only: anyone who knows it can read the alerts.
+ALERT_REQUESTS_PER_MINUTE = env_int("ALERT_REQUESTS_PER_MINUTE", 300)
+ALERT_429S_PER_MINUTE = env_int("ALERT_429S_PER_MINUTE", 50)
+ALERT_COOLDOWN_MINUTES = env_int("ALERT_COOLDOWN_MINUTES", 15)
 
 
 def connect_redis():
@@ -359,14 +399,30 @@ def connect_redis():
 
 redis_client = connect_redis()
 rate_limiter = RateLimiter(SEARCHES_PER_MINUTE, make_counter(redis_client))
+# Shares the counter; its keys end in ":strict" so the two counts stay apart.
+strict_limiter = RateLimiter(BOT_SEARCHES_PER_MINUTE, rate_limiter.counter)
+watchlist = Watchlist(RECENTLY_LIMITED_MINUTES * 60, BLOCK_MINUTES * 60)
+traffic = TrafficMonitor(
+    ALERT_REQUESTS_PER_MINUTE, ALERT_429S_PER_MINUTE, ALERT_COOLDOWN_MINUTES * 60, ntfy_sender(os.environ.get("NTFY_TOPIC"))
+)
 # Requests per route per day, for the admin page (card 13).
 usage = make_usage(redis_client)
+
+
+# The value a Cloudflare Transform Rule adds as X-Proxy-Secret to every
+# request through https://api.nyc15min.com (docs/development.md). Set on
+# Render only.
+PROXY_SECRET = os.environ.get("CF_PROXY_SECRET")
 
 
 def client_ip(request):
     """The visitor's real address, for the rate limit.
 
-    On Render a request passes through Cloudflare, then Render's load
+    Through api.nyc15min.com, Cloudflare puts it in CF-Connecting-IP. That
+    header is only believed when X-Proxy-Secret matches: anyone can send it
+    to nyc-15min-api.onrender.com directly.
+
+    Otherwise, on Render a request passes through Cloudflare, then Render's load
     balancer, and each adds to the X-Forwarded-For list:
         [anything the visitor sent..., visitor, Cloudflare, Render]
     (measured October 2026). Entries a visitor sends themselves come first
@@ -374,20 +430,42 @@ def client_ip(request):
     Cloudflare and Render write. Locally there's no such header, and the
     connection's own address is used.
     """
+    cf_ip = request.headers.get("cf-connecting-ip", "").strip()
+    sent = request.headers.get("x-proxy-secret", "")
+    if PROXY_SECRET and cf_ip and hmac.compare_digest(sent.encode(), PROXY_SECRET.encode()):
+        return cf_ip
     hops = [h.strip() for h in request.headers.get("x-forwarded-for", "").split(",") if h.strip()]
     if len(hops) >= 3:
         return hops[-3]
     return request.client.host if request.client else "unknown"
 
 
-def check_rate_limit(key):
+def check_rate_limit(request, key):
+    """Count one request under `key`. Bots and addresses that hit the normal
+    limit lately get the strict limit; going over that blocks the address."""
+    ip = client_ip(request)
+    agent = request.headers.get("user-agent")
+    crawler = is_good_crawler(agent)
+    strict = looks_like_bot(agent, request.headers.get("accept-language")) or (
+        not crawler and watchlist.recently_limited(ip)
+    )
     try:
-        rate_limiter.check(key)
+        if strict:
+            strict_limiter.check(f"{key}:strict")
+        else:
+            rate_limiter.check(key)
     except RateLimited as limited:
+        retry_after = limited.retry_after
+        if strict:
+            watchlist.block(ip)
+            traffic.blocked(ip, agent, BLOCK_MINUTES)
+            retry_after = BLOCK_MINUTES * 60
+        elif not crawler:
+            watchlist.mark_limited(ip)
         raise HTTPException(
             status_code=429,
-            detail=f"Too many searches. Try again in {limited.retry_after} seconds.",
-            headers={"Retry-After": str(limited.retry_after)},
+            detail=f"Too many searches. Try again in {retry_after} seconds.",
+            headers={"Retry-After": str(retry_after)},
         )
 
 
@@ -398,7 +476,7 @@ def plan_walk(request, kind, lat, lng, minutes, timer, mode="walk"):
     Returns (start node, meters from the click to it, minutes left for the
     walk itself, {node: minutes}).
     """
-    check_rate_limit(f"{client_ip(request)}:{kind}")
+    check_rate_limit(request, f"{client_ip(request)}:{kind}")
     graph = require_graph()
 
     clicked = Point(lng, lat)  # shapely uses (x, y) = (lng, lat)
