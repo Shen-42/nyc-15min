@@ -1,49 +1,49 @@
 {
-  "tag": "data-2026-11-11-16",
-  "built": "2026-11-11",
+  "tag": "data-2026-12-02-17",
+  "built": "2026-12-02",
   "files": {
     "walk_graph.npz": {
-      "sha256": "7249d1d3b20ad6f32712a9e2684937bba71d650ed80beb41ad1310d01d8c524a",
-      "bytes": 37522574
+      "sha256": "ef157d10d4141754a5cdb19c247b042da66feddc82219d26ecb12c6f2f2a66fb",
+      "bytes": 37506582
     },
     "amenities.json": {
-      "sha256": "4250af367e442b96f073cfd3e080e0b2453a02c705e8de71833663325f9e78eb",
-      "bytes": 1855147
+      "sha256": "32b13d3d94b11863a069db4b464de915493f01d385dc788318cb47d958dec241",
+      "bytes": 1857401
     },
     "parks.json": {
-      "sha256": "429a0addb48693cde0cc6fa9cd49c7becedd09be1d6150bd51a875046b2a975b",
-      "bytes": 1039601
+      "sha256": "6c89bd11e434c17be2918767334232f933044bcf70e475c53b70573fbd5e9d82",
+      "bytes": 1036279
     },
     "water.json": {
-      "sha256": "f53a70c358c29068818fa2885a0c725b464d2a42aba5d4b7a12531551c595da5",
-      "bytes": 614401
+      "sha256": "dc0ae60c28664791c1df0496f993ffb7992b1db8c9ee9ffe653acdd0417385a3",
+      "bytes": 614624
     },
     "waterways.json": {
-      "sha256": "de8198c95ab2805d41da66607ed6546419c106bb19d3f7b9e18abb853b2743d4",
-      "bytes": 96676
+      "sha256": "6fb8abc0b4c0963fca7320a4c3bf76575cc75f27fa8e4fcd5a4cacc69c777c52",
+      "bytes": 96726
     },
     "ramps.json": {
-      "sha256": "58c6f8f4845f59b7c22e44e3ceba0f85d45dd586565a17b13101e856ceb95250",
-      "bytes": 7169260
+      "sha256": "9ea19ea5b4ecf24952047e0738468f51af1c8e8fbbfdc3ca193348b924f7cd26",
+      "bytes": 7168979
     },
     "grid-bronx.json": {
-      "sha256": "f21bcf87312dd5bfe20c7024bab484a17e443ac9e55287b3939f4ae48287a0c7",
-      "bytes": 424702
+      "sha256": "9abc650820a2dd986eb01cc5628b524b56a8d24f6e756bd66e458ee3f5bc7f08",
+      "bytes": 422361
     },
     "grid-brooklyn.json": {
-      "sha256": "5cbbb5a983f36a54c2cc14ea07941578b89ade0bee3c1ffa1c7e308119ac44d7",
-      "bytes": 598745
+      "sha256": "fe2453edb10a59b23ffe467b6de072683e31e0030414a45b3f2881501d9297ef",
+      "bytes": 598703
     },
     "grid-manhattan.json": {
-      "sha256": "51f0f744a3ac1d8a335a849dfb6a56b7d965a23abaadbbf6e74888148b35c36b",
-      "bytes": 238163
+      "sha256": "854d2d4c18dac86799a730f60cd29593fb02a6a376937cd55960533320c48449",
+      "bytes": 238167
     },
     "grid-queens.json": {
-      "sha256": "6f44b74bba0c88b489a68f331f590a446ebe91e3b24a60af6abc25d92c49f8d5",
-      "bytes": 981526
+      "sha256": "6f968cfa5e3c6e6ba2ea91c9bd35c4555a9fedd0c6ec390b6b36de165febe0b9",
+      "bytes": 981153
     },
     "grid-staten-island.json": {
-      "sha256": "0c26dc447a93779afe5a070aadbf507833b84736182b3c6b73b65c22ba8de362",
+      "sha256": "c1552ef00a7a951b37d8105df004154d0aff85b2d7b87ddd843927d6bdd2a7e6",
       "bytes": 815830
     }
   }
