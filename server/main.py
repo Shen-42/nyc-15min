@@ -35,7 +35,7 @@ from modes import NO_RAMP_PENALTY_MIN, SPEEDS, load_no_ramp_nodes, parse_mode
 from rate_limit import RateLimited, RateLimiter, make_counter
 from scoring import parse_weights, score_walk, settings_with_weights
 from shared_cache import fingerprint, make_shared_cache
-from traffic import TrafficMonitor, Watchlist, is_good_crawler, looks_like_bot, ntfy_sender
+from traffic import TrafficMonitor, Watchlist, alert_sender, email_sender, is_good_crawler, looks_like_bot, ntfy_sender
 from usage import make_usage
 from walk_area import BOROUGHS_FILE, NearestName, Outlines, big_land, empty_islands, in_open_ocean, load_waterways, water_phrase, load_boroughs, load_not_lived_on, load_parks, load_water, walking_area
 
@@ -378,8 +378,9 @@ SEARCHES_PER_MINUTE = env_int("RATE_LIMIT_PER_MINUTE", 30)
 BOT_SEARCHES_PER_MINUTE = env_int("BOT_RATE_LIMIT_PER_MINUTE", 5)
 RECENTLY_LIMITED_MINUTES = env_int("RECENTLY_LIMITED_MINUTES", 10)
 BLOCK_MINUTES = env_int("BLOCK_MINUTES", 15)
-# Push notifications through ntfy (traffic.py). NTFY_TOPIC and NTFY_TOKEN are set on Render
-# only: anyone who knows it can read the alerts.
+# Alerts by email through Resend and by push through ntfy (traffic.py).
+# RESEND_API_KEY, ALERT_EMAIL_TO, NTFY_TOPIC and NTFY_TOKEN are set on Render
+# only: anyone who knows the topic can read the alerts.
 ALERT_REQUESTS_PER_MINUTE = env_int("ALERT_REQUESTS_PER_MINUTE", 300)
 ALERT_429S_PER_MINUTE = env_int("ALERT_429S_PER_MINUTE", 50)
 ALERT_COOLDOWN_MINUTES = env_int("ALERT_COOLDOWN_MINUTES", 15)
@@ -402,9 +403,12 @@ rate_limiter = RateLimiter(SEARCHES_PER_MINUTE, make_counter(redis_client))
 # Shares the counter; its keys end in ":strict" so the two counts stay apart.
 strict_limiter = RateLimiter(BOT_SEARCHES_PER_MINUTE, rate_limiter.counter)
 watchlist = Watchlist(RECENTLY_LIMITED_MINUTES * 60, BLOCK_MINUTES * 60)
-traffic = TrafficMonitor(
-    ALERT_REQUESTS_PER_MINUTE, ALERT_429S_PER_MINUTE, ALERT_COOLDOWN_MINUTES * 60, ntfy_sender(os.environ.get("NTFY_TOPIC"), os.environ.get("NTFY_TOKEN"))
+# Each alert goes by email (Resend) and to ntfy.
+send_alert = alert_sender(
+    email_sender(os.environ.get("RESEND_API_KEY"), os.environ.get("ALERT_EMAIL_TO")),
+    ntfy_sender(os.environ.get("NTFY_TOPIC"), os.environ.get("NTFY_TOKEN")),
 )
+traffic = TrafficMonitor(ALERT_REQUESTS_PER_MINUTE, ALERT_429S_PER_MINUTE, ALERT_COOLDOWN_MINUTES * 60, send_alert)
 # Requests per route per day, for the admin page (card 13).
 usage = make_usage(redis_client)
 

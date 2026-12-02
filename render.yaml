@@ -59,6 +59,13 @@ services:
       # outbound IP, and without it ntfy answers 429.
       - key: NTFY_TOKEN
         sync: false
+      # Every alert is also emailed, as plain text from alerts@nyc15min.com,
+      # through Resend (nyc15min.com must be a verified domain there). Both
+      # are needed; without them alerts aren't emailed.
+      - key: RESEND_API_KEY
+        sync: false
+      - key: ALERT_EMAIL_TO
+        sync: false
       # The same random value Cloudflare's Transform Rule adds as
       # X-Proxy-Secret on api.nyc15min.com (docs/development.md).
       - key: CF_PROXY_SECRET

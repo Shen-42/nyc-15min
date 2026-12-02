@@ -192,6 +192,7 @@ Set these in each service's **Environment** page:
 | nyc-15min-api | `GH_REFRESH_TOKEN` | A fine-grained GitHub token with Actions read and write on this repo |
 | nyc-15min-api | `NTFY_TOPIC` | A long random ntfy topic for traffic alerts; anyone who knows it can read them |
 | nyc-15min-api | `NTFY_TOKEN` | An ntfy.sh access token (**Account > Access tokens**). Without it, ntfy.sh can refuse alerts with 429, because Render's free instances share their outbound IP |
+| nyc-15min-api | `RESEND_API_KEY`, `ALERT_EMAIL_TO` | A Resend API key with sending access, and the address that gets alert emails. Each alert is emailed as plain text from `alerts@nyc15min.com`, so nyc15min.com must be a verified domain in Resend. Without both, alerts go only to ntfy |
 | nyc-15min-api | `CF_PROXY_SECRET` | The random value Cloudflare's Transform Rule adds as `X-Proxy-Secret` (see The domain) |
 | nyc-15min | `VITE_API_URL` | The API's address: `https://api.nyc15min.com` |
 | nyc-15min | `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` | From the same Supabase page; the publishable key is public by design |
