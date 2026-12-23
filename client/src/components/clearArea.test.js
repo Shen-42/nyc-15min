@@ -41,6 +41,13 @@ it("keeps to the open position in the stylesheet, and above an iPhone's home bar
   expect(sheetOffsets(panel).peek).toBe(92);
 });
 
+it("leaves all of the hidden handle's label on screen with large text", () => {
+  const handle = document.querySelector(".sheet-handle");
+  handle.innerHTML = '<span class="sheet-handle__label"></span>';
+  sized(handle.firstChild, { offsetTop: 32, offsetHeight: 42 });
+  expect(sheetOffsets(document.querySelector(".panel")).hidden).toBe(602);
+});
+
 it("leaves the title out of the peek position when it's there only because the sheet is open", () => {
   const panel = document.querySelector(".panel");
   const peek = document.querySelector(".panel__peek");

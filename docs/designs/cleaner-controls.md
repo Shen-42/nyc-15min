@@ -56,7 +56,7 @@ The address box looks like a menu with no arrow. Delete buttons are primary, in 
 | --- | --- | --- |
 | Default | `#eef0f4`, or none | `#1f2430`, white text |
 | Hover (mouse only) | `#e2e5eb`; a text link's underline thickens | `#3a4150` |
-| Pressed | `#d3d7df`, within 120 ms; a text link greys | `#505868` |
+| Pressed | `#d3d7df`, within 120 ms | `#505868` |
 | Selected | Rows: `#eef0f4` and bold | The picked choice is dark |
 | Loading (the only disabled state) | Muted text, 5.4:1 ("Finding you…") | `#5a6172`, white text |
 
@@ -87,7 +87,7 @@ Before a score the title and Sign in show at peek too. After one, the title is o
 | Peek | Where its buttons end 8 px above the home bar | From open: Details, the handle, or a swipe down. From hidden: the handle, a swipe up, or the map |
 | Hidden | 44 px above the home bar: the handle, over the words "Show the score" | From peek: a swipe down |
 
-When that fills the sheet (large text, a short screen), Details and Share stick to the screen's bottom, the open sheet scrolls whole, and dragging works only on the handle.
+With large text, the grey lines under the score show only in the open sheet. When what shows at peek fills the sheet (large text, a short screen), Details and Share stick to the screen's bottom, the open sheet scrolls whole, and dragging works only on the handle.
 
 **Safari.** Heights use `dvh`, so the positions are measured again when its bars show or hide. The page reaches under the home bar (`viewport-fit=cover`), and safe-area insets keep controls clear of it. The keyboard covers the page without resizing it; if Safari also scrolls the page, it is scrolled back.
 
@@ -178,13 +178,13 @@ Paths are under `client/src/`. Six commits on `design/cleaner-controls`; each pa
 *   `components/clearArea.js`, `sheetOffsets`, in px of slide:
     *   `open` = the computed `scroll-padding-bottom`, or 0. The rule is then only in the stylesheet.
     *   `peek` = height − handle − peek's height − 8 − safe area, but not above `open`. Peek's height leaves out the title when it shows only because the sheet is open.
-    *   `hidden` = height − the larger of the handle and 44 − safe area.
+    *   `hidden` = height − the largest of the handle, its label's bottom edge and 44 − safe area.
     *   The label's position is no longer read.
 *   `components/ResultsPanel.jsx`:
     *   Details: `aria-expanded`, `aria-controls="panel-more"`, and one name ("Details" or "Settings"), so it's never confused with the handle.
     *   `searching` is a state here. While it's true the slide is 0, whatever `position` is; `position` doesn't change, so ending the search goes back to it.
     *   The part at peek fills the sheet when `peek − open` is under 88, and not while searching. A drag is kept between `open` (0 while searching) and `hidden`. A drag that starts while the sheet slides goes on from where the sheet is; today it jumps to where the slide would have ended.
-    *   While searching, on `visualViewport`'s `resize` and `scroll`, `window.scrollTo(0, 0)` if its `offsetTop` is over 0. Removed when the search ends.
+    *   While searching, on `visualViewport`'s `resize` and `scroll`, `window.scrollTo(0, 0)` if its `offsetTop` is over 0 and the page isn't zoomed. Removed when the search ends.
 *   `components/AddressSearch.jsx`: `searching` and `onSearching`.
 
     | Event | Search | Text | Focus |

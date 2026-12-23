@@ -98,6 +98,7 @@ export default function AddressSearch({ onPick, point, recent = [], searching = 
     setOpen(false);
     setActive(-1);
     if (searching) input.current?.blur(); // puts the keyboard and the sheet away
+    onSearching(false);
     onPick(result);
   }
 

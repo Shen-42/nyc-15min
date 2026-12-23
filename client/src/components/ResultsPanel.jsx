@@ -84,13 +84,19 @@ export default function ResultsPanel({
   useEffect(() => {
     if (view !== "gaps") setCompareOpen(false);
   }, [view]);
+  const open = sheetPosition === "open";
   const titleRef = useRef(null);
   const detailsRef = useRef(null);
   // On phones, the title makes way for the score: it's in the open sheet then.
   const titleInOpenSheet = sheet.mobile && Boolean(result || loading);
   // For after a button that goes away once pressed: the title, or the nearest
   // thing in sight.
-  const focusTop = () => (titleInOpenSheet && !open ? detailsRef : titleRef).current?.focus();
+  const titleHidden = titleInOpenSheet && !open;
+  const focusTop = () => (titleHidden ? detailsRef : titleRef).current?.focus();
+  // It can also go out of sight while it has the focus, when a search starts.
+  useLayoutEffect(() => {
+    if (titleHidden && document.activeElement === titleRef.current) detailsRef.current?.focus();
+  }, [titleHidden]);
   // The settings behind the score, named only when they differ from the
   // defaults (heuristic 1): "Using: Parent needs · By wheelchair · Open at 9 pm".
   const preset = matchingPreset(used.weights);
@@ -103,7 +109,6 @@ export default function ResultsPanel({
   // The back button can change the spot while the dialog is open.
   useEffect(() => setSpotsOpen(false), [selectedPoint]);
   const canCompare = result && comparable(result, recent).others.length > 0;
-  const open = sheetPosition === "open";
   // On phones, a tap on a category or place moves the sheet down to its first
   // part, where a row says what's picked. Focus goes to that row, because
   // what was tapped is now off screen.
@@ -177,7 +182,11 @@ export default function ResultsPanel({
           className="button button--expands"
           aria-expanded={open}
           aria-controls="panel-more"
-          onClick={() => onSheetChange(open ? "peek" : "open")}
+          onClick={() => {
+            // An iPhone leaves the focus in the box when a button is tapped.
+            if (searching) document.activeElement?.blur();
+            onSheetChange(open ? "peek" : "open");
+          }}
         >
           {starting ? "Settings" : "Details"}
           <Icon name="chevron" />
@@ -215,11 +224,12 @@ export default function ResultsPanel({
           className="sheet-handle"
           aria-expanded={open}
           aria-controls="panel-more"
+          // The box keeps the focus until the click, which then ends the search.
+          onMouseDown={(event) => searching && event.preventDefault()}
           onClick={sheet.onHandleClick}
         >
           <span className="sheet-handle__bar" aria-hidden="true" />
-          {/* In sight while the sheet is hidden, when it's all there is. */}
-          <span className={sheetPosition === "hidden" ? "sheet-handle__label" : "visually-hidden"}>
+          <span className="sheet-handle__label">
             {!result && sheetPosition === "hidden" ? "Show the search" : HANDLE_LABELS[sheetPosition]}
           </span>
         </button>
@@ -510,6 +520,8 @@ function useSheet(position, onChange, searching) {
     const observer = new ResizeObserver(measure);
     observer.observe(peekRef.current);
     observer.observe(panelRef.current);
+    // Its padding follows the height of the map's buttons, as the open position does.
+    observer.observe(panel.querySelector(".panel__more"), { box: "border-box" });
     return () => observer.disconnect();
   }, [mobile]);
 
@@ -518,18 +530,19 @@ function useSheet(position, onChange, searching) {
     if (mobile && position !== "open" && panelRef.current) panelRef.current.scrollTop = 0;
   }, [mobile, position]);
 
-  // An iPhone also pushes the page up to show the box. The sheet already has.
+  // An iPhone also pushes the page up to show the box, which the sheet already
+  // has. Not while zoomed in, when moving around the page does the same.
   useEffect(() => {
     const viewport = window.visualViewport;
-    if (!searching || !viewport) return;
-    const undo = () => viewport.offsetTop > 0 && window.scrollTo(0, 0);
+    if (!mobile || !searching || !viewport) return;
+    const undo = () => viewport.scale === 1 && viewport.offsetTop > 0 && window.scrollTo(0, 0);
     viewport.addEventListener("resize", undo);
     viewport.addEventListener("scroll", undo);
     return () => {
       viewport.removeEventListener("resize", undo);
       viewport.removeEventListener("scroll", undo);
     };
-  }, [searching]);
+  }, [mobile, searching]);
 
   const restOffset = searching ? 0 : offsets[position];
   // The top part fills the sheet: when open, it scrolls, and only the handle

@@ -406,6 +406,10 @@
     background-color: var(--color-ink-hover);
   }
 
+  .row[aria-pressed="true"]:hover {
+    background-color: var(--color-fill-hover);
+  }
+
   .button--danger:hover {
     background-color: var(--color-danger-hover);
   }
@@ -423,12 +427,16 @@
   background-color: var(--color-ink-press);
 }
 
+.row[aria-pressed="true"]:active {
+  background-color: var(--color-fill-press);
+}
+
 .button--danger:active {
   background-color: var(--color-danger-press);
 }
 
-.text-link:active {
-  color: var(--color-muted);
+:is(.text-link, .dialog a):active {
+  background-color: var(--color-fill-press);
 }
 
 :is(.button, .icon-button, .pick__option, .menu, .disclosure__summary, .row) {

@@ -179,7 +179,7 @@
 }
 
 .map-wrap .maplibregl-ctrl-bottom-left .maplibregl-ctrl {
-  margin: 0 0 var(--map-edge) var(--map-edge);
+  margin: 0 0 calc(var(--map-edge) + var(--safe-bottom)) var(--map-edge);
 }
 
 .map-wrap .maplibregl-ctrl-group {

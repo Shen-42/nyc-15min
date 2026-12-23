@@ -984,6 +984,28 @@ describe("The sheet on a phone", () => {
     expect(offset()).toBe(peek);
   });
 
+  it("opens with Details, and goes back with the handle, while the address box is in use", async () => {
+    await open("/?" + SPOT);
+    const peek = offset();
+    await act(async () => box().focus());
+    fireEvent.click(screen.getByRole("button", { name: "Details" })); // focus stays, as on an iPhone
+    expect(panel().className).toContain("panel--open");
+    expect(panel().className).not.toContain("panel--searching");
+    await press("Details");
+    await act(async () => box().focus());
+    const handle = document.querySelector(".sheet-handle");
+    expect(fireEvent.mouseDown(handle)).toBe(false); // so the box keeps the focus until the click
+    fireEvent.click(handle);
+    expect(offset()).toBe(peek);
+  });
+
+  it("doesn't leave the focus on a title that goes out of sight", async () => {
+    await open("/");
+    await act(async () => title().focus());
+    await mapClick([40.7282, -73.7949]);
+    expect(document.activeElement.textContent).toBe("Details");
+  });
+
   it("goes back down once an address is picked", async () => {
     localStorage.setItem("nyc15min.recentSpots", JSON.stringify([{ lat: 40.7081, lng: -74.0109, label: "120 Broadway" }]));
     await open("/");

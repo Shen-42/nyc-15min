@@ -41,7 +41,7 @@
 
 /* While a new search runs, the old result stays on screen in grey, still
    easy to read (6.2:1). */
-.panel__results[aria-busy="true"] :is(p, span, button):not(.glyph) {
+.panel__results[aria-busy="true"] :is(p, span, button:not(.button--primary)):not(.glyph) {
   color: var(--color-muted);
 }
 
@@ -78,11 +78,18 @@
   background: var(--color-control);
 }
 
+/* In sight while the sheet is hidden, when it's all there is. Always laid out,
+   so the sheet knows how much of itself to leave on screen for it. */
 .sheet-handle__label {
   position: absolute;
   inset: var(--space-4) 0 auto;
   font-size: var(--text-sm);
   line-height: 1.5;
+  white-space: nowrap;
+}
+
+.panel:not(.panel--hidden) .sheet-handle__label {
+  clip-path: inset(50%);
 }
 
 /* ---- Address search ----
@@ -552,6 +559,7 @@
 }
 
 .saved-list__go {
+  min-height: var(--tap-target);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -882,6 +890,11 @@
 
   .score-summary__max {
     display: inline;
+  }
+
+  /* At peek, only what fits whole: the rest is under "Details". */
+  .panel--peek .score-summary__note {
+    display: none;
   }
 
   .actions > .button {

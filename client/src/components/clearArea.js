@@ -6,7 +6,8 @@ const PHONE = "(max-width: 767px)";
 // only makes things worse.
 const MIN_CLEAR_PX = 120;
 
-// Hidden, the sheet shows a strip this tall: enough to tap the handle in.
+// Hidden, the sheet shows a strip at least this tall, to tap the handle in,
+// and all of the handle's label if large text makes that taller.
 const HIDDEN_PX = 44;
 
 // How far the sheet slides down for each of its positions. Worked out from
@@ -16,6 +17,8 @@ export function sheetOffsets(panel) {
   const style = getComputedStyle(panel);
   const height = panel.clientHeight;
   const handle = panel.querySelector(".sheet-handle").offsetHeight;
+  const label = panel.querySelector(".sheet-handle__label");
+  const strip = Math.max(handle, HIDDEN_PX, label ? label.offsetTop + label.offsetHeight + 4 : 0);
   const peek = panel.querySelector(".panel__peek").offsetHeight - openOnly(panel);
   // What layout.css keeps clear above the open sheet, and the iPhone's home bar.
   const open = parseFloat(style.scrollPaddingBottom) || 0;
@@ -23,7 +26,7 @@ export function sheetOffsets(panel) {
   return {
     open,
     peek: Math.max(open, height - handle - peek - 8 - safe),
-    hidden: Math.max(open, height - Math.max(handle, HIDDEN_PX) - safe),
+    hidden: Math.max(open, height - strip - safe),
   };
 }
 
