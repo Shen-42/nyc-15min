@@ -24,13 +24,20 @@ const STUDENT = "grocery:3,subway:3,pharmacy:1,clinic:1,park:2,school:0";
 const SPOT = "lat=40.72820&lng=-73.79490";
 
 const json = (body) => ({ ok: true, status: 200, headers: new Headers(), json: async () => body });
-const score = {
+const score = () => ({
   score: 45,
   rank: null,
   proximity_minutes: 5,
-  categories: Object.keys(DEFAULT_WEIGHTS).map((category) => ({ category, score: 45, counted: true, nearest: [] })),
-};
+  categories: Object.keys(DEFAULT_WEIGHTS).map((category) => ({
+    category,
+    score: 45,
+    counted: true,
+    nearest: listNearest(category),
+  })),
+});
 
+let amenities; // the places in reach
+let listNearest; // what the score lists for a category
 let requests; // every address asked for, in order
 let writes; // everything put in localStorage while the page was open
 const placesRequests = () => requests.filter((url) => url.includes("/api/places"));
@@ -41,9 +48,11 @@ beforeEach(() => {
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
   requests = [];
+  amenities = [];
+  listNearest = () => [];
   vi.stubGlobal("fetch", vi.fn(async (url) => {
     requests.push(String(url));
-    if (url.includes("/api/places")) return json({ amenities: [], score, mode: "walk", borough: "Queens" });
+    if (url.includes("/api/places")) return json({ amenities, score: score(), mode: "walk", borough: "Queens" });
     if (url.includes("/api/area")) return json({ area: { type: "Polygon", coordinates: [] } });
     if (url.includes("boroughs")) return json(land);
     return json({ files: {} });
@@ -289,5 +298,102 @@ describe("the page's address", () => {
     await back();
     expect(window.location.search).toBe(`?${SPOT}&view=gaps&gap=park&map=40.85000_-73.88000_13.00`);
     expect(map.props).toMatchObject({ view: "gaps", gapCategory: "park", selectedPoint: [40.7282, -73.7949] });
+  });
+});
+
+describe("picking a category or place in the panel", () => {
+  const place = (id, category, name, minutes) => ({ id, category, name, minutes, lat: 40.73, lng: -73.79 });
+  const row = () => screen.queryByRole("group", { name: /^On the map: / });
+  const panel = () => screen.getByRole("complementary").className;
+  const openSheet = () => press("Open settings and categories");
+  const onPhone = () =>
+    vi.stubGlobal("matchMedia", (query) => ({
+      matches: query.includes("max-width: 767px"),
+      addEventListener() {},
+      removeEventListener() {},
+    }));
+
+  beforeEach(() => {
+    amenities = [
+      place(1, "grocery", "Eataly", 4),
+      place(2, "grocery", "Met Fresh", 7),
+      place(1, "pharmacy", "Eataly", 4), // one place, two categories
+    ];
+    listNearest = (category) => amenities.filter((p) => p.category === category);
+  });
+
+  it("moves the sheet to peek on a phone, says what's picked, and moves focus there", async () => {
+    onPhone();
+    await open(`/?${SPOT}`);
+    await wait(500); // the handle ignores taps right after a swipe
+    await openSheet();
+    expect(panel()).toContain("panel--open");
+    await press(/Groceries/);
+    expect(panel()).toContain("panel--peek");
+    expect(row().getAttribute("aria-label")).toBe("On the map: Groceries, nearest 4 min walk");
+    expect(document.activeElement).toBe(row());
+    expect(map.props.selection).toEqual({ category: "grocery", place: null });
+
+    await openSheet();
+    await press("Met Fresh, 7 min walk");
+    expect(panel()).toContain("panel--peek");
+    expect(row().getAttribute("aria-label")).toBe("On the map: Met Fresh, 7 min walk");
+    expect(document.activeElement).toBe(row());
+    expect(map.props.selection).toEqual({ category: "grocery", place: "grocery:2" });
+
+    await press("Clear Met Fresh");
+    expect(row()).toBeNull();
+    expect(map.props.selection).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Open settings and categories" }));
+  });
+
+  it("leaves the sheet alone when a category is put back, or has nothing in reach", async () => {
+    onPhone();
+    await open(`/?${SPOT}`);
+    await wait(500); // the handle ignores taps right after a swipe
+    await openSheet();
+    await press(/Schools/);
+    expect(panel()).toContain("panel--open");
+    expect(row()).toBeNull();
+    await press(/Groceries Eataly/);
+    await openSheet();
+    await press(/Groceries Eataly/);
+    expect(panel()).toContain("panel--open");
+    expect(map.props.selection).toBeNull();
+  });
+
+  it("lists places as buttons on a wide screen, with no row and no change of focus", async () => {
+    await open(`/?${SPOT}`);
+    await press(/Groceries/);
+    const button = screen.getByRole("button", { name: "Met Fresh, 7 min walk" });
+    button.focus();
+    await press("Met Fresh, 7 min walk");
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    expect(document.activeElement).toBe(button);
+    expect(row()).toBeNull();
+    await press("Met Fresh, 7 min walk"); // again: back to the category
+    expect(map.props.selection).toEqual({ category: "grocery", place: null });
+  });
+
+  it("falls back to the category when the place is no longer open or in reach", async () => {
+    await open(`/?${SPOT}`);
+    await press(/Groceries/);
+    await press("Met Fresh, 7 min walk");
+    amenities = amenities.filter((p) => p.id !== 2);
+    await press("Parent"); // scores again
+    expect(map.props.selection).toEqual({ category: "grocery", place: null });
+  });
+
+  it("goes to Your walk from another view, and is cleared by leaving it or by a new spot", async () => {
+    await open(`/?${SPOT}&view=heat`);
+    await press(/Groceries/);
+    expect(map.props).toMatchObject({ view: "walk", selection: { category: "grocery" } });
+    await press("Gap finder");
+    expect(map.props.selection).toBeNull();
+    await press("Your walk");
+    await press(/Groceries/);
+    await act(async () => map.props.onMapClick([40.7291, -73.7951]));
+    await wait(0);
+    expect(map.props.selection).toBeNull();
   });
 });

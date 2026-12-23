@@ -11,17 +11,18 @@
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
 }
 
-/* When a category row is selected, fade the other markers. */
-.map-wrap[data-focus] .place-marker {
+/* When a category row is selected, fade the other markers. On what's
+   inside them, because MapLibre sets the markers' own opacity. */
+.map-wrap[data-focus] .place-marker > * {
   opacity: 0.2;
 }
 
-.map-wrap[data-focus="grocery"] .cat-grocery,
-.map-wrap[data-focus="subway"] .cat-subway,
-.map-wrap[data-focus="pharmacy"] .cat-pharmacy,
-.map-wrap[data-focus="clinic"] .cat-clinic,
-.map-wrap[data-focus="park"] .cat-park,
-.map-wrap[data-focus="school"] .cat-school {
+.map-wrap[data-focus="grocery"] .cat-grocery > *,
+.map-wrap[data-focus="subway"] .cat-subway > *,
+.map-wrap[data-focus="pharmacy"] .cat-pharmacy > *,
+.map-wrap[data-focus="clinic"] .cat-clinic > *,
+.map-wrap[data-focus="park"] .cat-park > *,
+.map-wrap[data-focus="school"] .cat-school > * {
   opacity: 1;
 }
 
@@ -90,7 +91,7 @@
 }
 
 /* When a category row is selected, corners fade with the other markers. */
-.map-wrap[data-focus] .barrier-marker {
+.map-wrap[data-focus] .barrier-marker > * {
   opacity: 0.2;
 }
 
@@ -260,6 +261,12 @@
 .map-wrap[data-focus="park"] .cat-park.place-marker--minor .glyph,
 .map-wrap[data-focus="school"] .cat-school.place-marker--minor .glyph {
   transform: none;
+  color: #fff;
+}
+
+/* The place picked in the panel: bigger than the rest of its category. */
+.map-wrap[data-focus] .place-marker.place-marker--chosen .glyph {
+  transform: scale(1.7);
   color: #fff;
 }
 

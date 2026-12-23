@@ -1,6 +1,6 @@
 import { CATEGORY_BY_ID } from "../data/categories";
 import { formatMinutes } from "../data/format";
-import { nearestPlaces } from "../data/nearest";
+import { nearestPlaces, placeKey } from "../data/nearest";
 import MapMarker from "./MapMarker";
 
 // A marker per place: full or small, with or without a "?" badge for places
@@ -11,10 +11,12 @@ function markerHtml(category, unknownHours) {
   return `<span class="glyph">${category.glyph}</span>${badge}`;
 }
 
-export default function PlaceMarkers({ places }) {
+// chosen: the key of the place picked in the panel, or null. It gets the
+// biggest marker, and its name stays up.
+export default function PlaceMarkers({ places, chosen }) {
   const nearest = nearestPlaces(places);
   return places.map((place) => {
-    const key = `${place.category}:${place.id}`;
+    const key = placeKey(place);
     const minor = !nearest.has(key);
     const category = CATEGORY_BY_ID[place.category];
     const unknown = place.status === "unknown";
@@ -25,11 +27,12 @@ export default function PlaceMarkers({ places }) {
         // and leaves one on the map after the walk moves.
         key={key}
         position={[place.lat, place.lng]}
-        className={`place-marker cat-${category.id}${minor ? " place-marker--minor" : ""}`}
+        className={`place-marker cat-${category.id}${minor ? " place-marker--minor" : ""}${key === chosen ? " place-marker--chosen" : ""}`}
         html={markerHtml(category, unknown)}
         size={22}
         // The nearest ones sit on top of the small dots.
-        onTop={!minor}
+        onTop={!minor || key === chosen}
+        tooltipStays={key === chosen}
         tooltip={`${place.name ?? category.label}, ${formatMinutes(place.minutes)}${unknown ? ", hours unknown" : ""}`}
       />
     );

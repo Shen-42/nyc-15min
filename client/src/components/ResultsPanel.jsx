@@ -3,6 +3,7 @@ import { CATEGORIES, verdict } from "../data/categories";
 import { useMediaQuery } from "../hooks";
 import AddressSearch from "./AddressSearch";
 import CategoryRow from "./CategoryRow";
+import SelectedRow from "./SelectedRow";
 import LayerInfo from "./LayerInfo";
 import Message from "./Message";
 import { rankText } from "./BoroughPicker";
@@ -26,8 +27,9 @@ export default function ResultsPanel({
   serverDown,
   onRetryHealth,
   waking,
-  focus,
-  onFocus,
+  places,
+  selection,
+  onSelect,
   sheet: sheetPosition,
   onSheetChange,
   weights,
@@ -79,6 +81,18 @@ export default function ResultsPanel({
     timeLabel ? `Open at ${timeLabel}` : null,
   ].filter(Boolean);
   const open = sheetPosition === "open";
+  // On phones, a tap on a category or place moves the sheet down to its first
+  // part, where a row says what's picked. Focus goes to that row, because
+  // what was tapped is now off screen.
+  const selectedRef = useRef(null);
+  const [focusRow, setFocusRow] = useState(0);
+  useLayoutEffect(() => {
+    if (focusRow) selectedRef.current?.focus({ preventScroll: true });
+  }, [focusRow]);
+  function select(next) {
+    onSelect(next);
+    if (next && (next.category !== selection?.category || next.place)) setFocusRow((n) => n + 1);
+  }
 
   return (
     <aside
@@ -225,6 +239,18 @@ export default function ResultsPanel({
               {result.score.rank == null && <HelpButton onClick={() => setHelpOpen(true)} />}
             </div>
           </div>
+          {/* While the sheet is open, the list itself shows it. */}
+          {sheet.mobile && !open && (
+            <SelectedRow
+              ref={selectedRef}
+              selection={selection}
+              places={places}
+              onClear={() => {
+                onSelect(null);
+                sheet.handleRef.current?.focus(); // the button is about to go
+              }}
+            />
+          )}
         </div>
       )}
       </div>
@@ -241,8 +267,9 @@ export default function ResultsPanel({
                 key={category.id}
                 category={category}
                 result={categoryById[category.id]}
-                selected={focus === category.id}
-                onSelect={onFocus}
+                places={places}
+                selection={selection}
+                onSelect={select}
                 hourLabel={timeLabel && formatHour(hour)}
               />
             ))}
