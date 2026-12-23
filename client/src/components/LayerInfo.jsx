@@ -28,7 +28,10 @@ export default function LayerInfo({
 
       {grid && view === "heat" && (
         <>
-          <p className="layer__text">How walkable each block is, based on your needs. Click a street to see its score.</p>
+          <p className="layer__text">
+            How walkable each block is, weighted by your needs. Always on foot, not by wheelchair, at any time of day.
+            Pick a street to see its score.
+          </p>
           {/* A gradient bar with numbers under it and words at both ends, so
               the colors never have to be told apart alone. */}
           <figure className="legend">

@@ -499,14 +499,14 @@ describe("picking a category or place in the panel", () => {
     expect(panel()).toContain("panel--open");
     await press(/Groceries/);
     expect(panel()).toContain("panel--peek");
-    expect(row().getAttribute("aria-label")).toBe("On the map: Groceries, nearest 4 min walk");
+    expect(row().getAttribute("aria-label")).toBe("On the map: Groceries, nearest 4 min");
     expect(document.activeElement).toBe(row());
     expect(map.props.selection).toEqual({ category: "grocery", place: null });
 
     await openSheet();
-    await press("Met Fresh, 7 min walk");
+    await press("Met Fresh, 7 min");
     expect(panel()).toContain("panel--peek");
-    expect(row().getAttribute("aria-label")).toBe("On the map: Met Fresh, 7 min walk");
+    expect(row().getAttribute("aria-label")).toBe("On the map: Met Fresh, 7 min");
     expect(document.activeElement).toBe(row());
     expect(map.props.selection).toEqual({ category: "grocery", place: "grocery:2" });
 
@@ -534,20 +534,20 @@ describe("picking a category or place in the panel", () => {
   it("lists places as buttons on a wide screen, with no row and no change of focus", async () => {
     await open(`/?${SPOT}`);
     await press(/Groceries/);
-    const button = screen.getByRole("button", { name: "Met Fresh, 7 min walk" });
+    const button = screen.getByRole("button", { name: "Met Fresh, 7 min" });
     button.focus();
-    await press("Met Fresh, 7 min walk");
+    await press("Met Fresh, 7 min");
     expect(button.getAttribute("aria-pressed")).toBe("true");
     expect(document.activeElement).toBe(button);
     expect(row()).toBeNull();
-    await press("Met Fresh, 7 min walk"); // again: back to the category
+    await press("Met Fresh, 7 min"); // again: back to the category
     expect(map.props.selection).toEqual({ category: "grocery", place: null });
   });
 
   it("falls back to the category when the place is no longer open or in reach", async () => {
     await open(`/?${SPOT}`);
     await press(/Groceries/);
-    await press("Met Fresh, 7 min walk");
+    await press("Met Fresh, 7 min");
     amenities = amenities.filter((p) => p.id !== 2);
     await press("Parent"); // scores again
     expect(map.props.selection).toEqual({ category: "grocery", place: null });
