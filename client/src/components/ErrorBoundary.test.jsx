@@ -59,3 +59,18 @@ it("renders its children when nothing goes wrong", () => {
   );
   expect(screen.queryByRole("alert")).toBeNull();
 });
+
+it("offers no reload when the browser can't draw maps", () => {
+  const onError = vi.fn();
+  function NoWebGL() {
+    throw Object.assign(new Error("no WebGL 2"), { name: "GPUInitializationError" });
+  }
+  render(
+    <ErrorBoundary name="map" onError={onError}>
+      <NoWebGL />
+    </ErrorBoundary>
+  );
+  expect(screen.getByRole("alert").textContent).toContain("This browser can't draw the map");
+  expect(screen.queryByRole("button")).toBeNull();
+  expect(onError).toHaveBeenCalledOnce();
+});

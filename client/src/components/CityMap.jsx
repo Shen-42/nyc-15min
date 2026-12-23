@@ -60,6 +60,8 @@ const EMPTY = { type: "FeatureCollection", features: [] };
 const walkColor = () => getComputedStyle(document.documentElement).getPropertyValue("--color-walk").trim();
 
 const FIT_PADDING = 20;
+// With no answer about the base map's style after this long, give up on it.
+const STYLE_TIMEOUT_MS = 30_000;
 
 // The box around a GeoJSON shape.
 function boundsOf(feature) {
@@ -346,6 +348,8 @@ export default function CityMap({
   // The map, once its style has loaded; nothing is drawn on it before then.
   const container = useRef(null);
   const [map, setMap] = useState(null);
+  // True if the base map's style couldn't be loaded.
+  const [failed, setFailed] = useState(false);
   // The position a link asked for, until something else moves the map.
   const pinned = useRef(start.map);
   // Requests made before the map was here. start already covers the latest.
@@ -385,13 +389,24 @@ export default function CityMap({
     // sheet on phones never covers it. Kept on one line, never folded into a button.
     m.addControl(new AttributionControl({ compact: false }), "top-right");
     m.addControl(new NavigationControl({ showCompass: false }), "top-left");
-    m.on("load", () => {
+    let styled = false;
+    const timer = setTimeout(() => setFailed(true), STYLE_TIMEOUT_MS);
+    m.on("error", ({ error }) => {
+      console.error(error); // MapLibre stops logging once there is a listener
+      if (!styled) setFailed(true);
+    });
+    // Not "load", which also waits for the first tiles: without them, clicks
+    // and everything drawn over the map still work.
+    m.once("style.load", () => {
+      styled = true;
+      clearTimeout(timer);
       m.addSource("outside-mask", { type: "geojson", data: MASK });
       m.addLayer({ id: "outside-mask", type: "fill", source: "outside-mask", paint: { "fill-color": "#333", "fill-opacity": 0.35 } });
       m.addLayer({ id: "outside-mask-edge", type: "line", source: "outside-mask", paint: { "line-color": "#666", "line-width": 1 } });
       setMap(m);
     });
     return () => {
+      clearTimeout(timer);
       setMap(null);
       // After the shapes and markers on it have taken themselves off.
       queueMicrotask(() => m.remove());
@@ -427,6 +442,9 @@ export default function CityMap({
       blank: [...grid.parks, ...grid.water],
     };
   }, [grid, view, weights, gapCategory]);
+
+  // Shown by the ErrorBoundary, like a map that couldn't be downloaded.
+  if (failed) throw Object.assign(new Error("The base map couldn't be loaded."), { name: "MapDownloadError" });
 
   const walking = view === "walk";
   // Each loaded borough's best spot for a new place.

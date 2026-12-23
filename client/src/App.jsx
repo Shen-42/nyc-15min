@@ -52,7 +52,7 @@ export default function App() {
   const [result, setResult] = useState(null);
   // { kind: "warn" | "error", text, retry? } or null. With retry, the
   // message shows a "Try again" button that calls it (card 14).
-  const [message, setMessage] = useState(null);
+  const [lastMessage, setMessage] = useState(null);
   // The category highlighted on the map, and maybe one place in it, as
   // { category, place: its key (data/nearest.js) or null }. Or null.
   const [picked, setPicked] = useState(null);
@@ -80,7 +80,12 @@ export default function App() {
   const settings = shared ?? { weights: ownWeights, mode: ownMode, hour: ownHour, weekday: null };
   const { weights, mode, hour, weekday } = settings;
   // What the map shows (card 12): "walk" (your walk), "heat" (score map), or "gaps".
-  const [view, setView] = useState(opened.view);
+  const [pickedView, setView] = useState(opened.view);
+  // True once the map has failed. Then only your walk is left, without the
+  // map's buttons. The address keeps the picked view, for a reload.
+  const [mapFailed, setMapFailed] = useState(false);
+  const view = mapFailed ? "walk" : pickedView;
+  const message = mapFailed && lastMessage?.action?.needsMap ? { ...lastMessage, action: undefined } : lastMessage;
   const [gapCategory, setGapCategory] = useState(opened.gap ?? "grocery");
   // The part of the city in view ({ bounds, center, zoom }), and the borough at its
   // middle, which the score map and gap finder describe (card 15).
@@ -133,7 +138,11 @@ export default function App() {
   resultRef.current = result;
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
-  const place = { point: selectedPoint, view, gap: gapCategory, map: position };
+  // The map's buttons are gone. If one had focus, on to the message's button.
+  useEffect(() => {
+    if (mapFailed && document.activeElement === document.body) document.querySelector(".map-wrap button")?.focus();
+  }, [mapFailed]);
+  const place = { point: selectedPoint, view: pickedView, gap: gapCategory, map: position };
   const placeRef = useRef(place);
   placeRef.current = place;
   const pointRef = useRef(null);
@@ -210,7 +219,7 @@ export default function App() {
     setPicked(next);
     if (!next) return;
     if (view !== "walk") setView("walk"); // where the markers are
-    if (more && openPlaces.some((p) => p.category === next.category)) setSheet("peek");
+    if (more && !mapFailed && openPlaces.some((p) => p.category === next.category)) setSheet("peek");
   }
 
   function pickBorough(name) {
@@ -449,6 +458,7 @@ export default function App() {
         text,
         action: {
           label: "Go to Manhattan",
+          needsMap: true,
           onClick: () => {
             setMessage(null);
             setMapNote(null);
@@ -484,7 +494,7 @@ export default function App() {
   useEffect(() => {
     addressTimer.current = setTimeout(writeAddress, ADDRESS_DELAY_MS);
     return () => clearTimeout(addressTimer.current);
-  }, [selectedPoint, view, gapCategory, position]);
+  }, [selectedPoint, pickedView, gapCategory, position]);
 
   // Opening a link: its view and position are already in place (useState
   // above, and start on the map), so only the spot is left to search. Its
@@ -535,7 +545,7 @@ export default function App() {
         // server's log doesn't hold someone's exact location.
         const point = [position.coords.latitude, position.coords.longitude].map((x) => Math.round(x * 1e4) / 1e4);
         if (isInCityLimits(point)) goToPlace({ lat: point[0], lng: point[1] });
-        else setMessage({ kind: "warn", text: "You're outside NYC. Search an address or pick a spot on the map." });
+        else setMessage({ kind: "warn", text: "You're outside NYC. Search an address or pick a spot in the city." });
       },
       (err) => {
         setLocating(false);
@@ -642,8 +652,8 @@ export default function App() {
         </>
       )}
       <div className="map-wrap" data-focus={selection?.category}>
-        <MapView view={view} onChange={changeView} onPickBorough={pickBorough} />
-        <ErrorBoundary name="map">
+        {!mapFailed && <MapView view={view} onChange={changeView} onPickBorough={pickBorough} />}
+        <ErrorBoundary name="map" onError={() => setMapFailed(true)}>
         {/* Until the map's code arrives, a blank map of the same size and color. */}
         <Suspense fallback={<div className="map" />}>
           <CityMap

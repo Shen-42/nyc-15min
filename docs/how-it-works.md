@@ -63,7 +63,7 @@
 12. **When things go wrong.** Every message appears in one place under the title, in one style, saying what happened and what to do next. Errors that a second try might fix (no connection, a timeout, a server error) come with a **Try again** button, and keyboard focus moves to it; refusals such as a click in a park or too many searches don't, since trying again wouldn't help. Pressing a message's button moves focus to the panel's title, because the button goes away.
     - Requests give up after 70 seconds, longer than the free API takes to wake up, instead of spinning forever.
     - The shaded area, the slowest request, is tried a second time before the panel says it couldn't be drawn; the score and places still show.
-    - Searching works before the map has downloaded. If the download fails, a message in the map's place says so, and the panel keeps working.
+    - Searching works before the map has downloaded. If the download fails, or the base map can't be fetched within 30 seconds, a message in the map's place says so, and the panel keeps working. A browser that can't draw the map (no WebGL 2) gets a message of its own, without a reload button. The map's buttons are hidden while there is no map.
     - A crash in the map or the panel shows a message and a **Reload the page** button in its place, instead of a blank page; the other part keeps working.
     - On the server, any error a route doesn't handle is logged with the request that caused it and answered with a plain message and a short request id (also in the `X-Request-ID` header of every response), so a visitor's report can be matched to the log. FastAPI's own input errors come back as one readable sentence.
 

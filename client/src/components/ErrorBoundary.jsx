@@ -9,6 +9,11 @@ const FALLBACK = {
     title: "The map couldn't load",
     text: "Search still works. Reload the page to try the map again.",
   },
+  noWebGL: {
+    title: "This browser can't draw the map",
+    text: "Search still works. To see the map, turn on hardware acceleration in the browser's settings, or use another browser.",
+    reload: false,
+  },
   panel: {
     title: "The panel stopped working",
     text: "Your settings are saved. Reload the page to start again.",
@@ -18,6 +23,10 @@ const FALLBACK = {
     text: "Reload the page to start again.",
   },
 };
+
+// Errors with a message of their own: a map that couldn't be loaded (App.jsx,
+// CityMap.jsx), and MapLibre's for a browser without WebGL 2.
+const BY_ERROR = { MapDownloadError: "mapDownload", GPUInitializationError: "noWebGL" };
 
 // Catches a crash in part of the page (card 14), so it shows a message with
 // a Reload button instead of going blank. The map and the panel each have
@@ -31,19 +40,19 @@ export default class ErrorBoundary extends Component {
 
   componentDidCatch(error, info) {
     console.error(`The ${this.props.name} crashed:`, error, info.componentStack);
+    this.props.onError?.();
   }
 
   render() {
     if (!this.state.error) return this.props.children;
-    // App.jsx gives a map that failed to download this name.
-    const name = this.state.error.name === "MapDownloadError" ? "mapDownload" : this.props.name;
+    const name = BY_ERROR[this.state.error.name] ?? this.props.name;
     return <Fallback name={name} className={this.props.className} />;
   }
 }
 
 function Fallback({ name, className = "" }) {
   const button = useRef(null);
-  const { title, text } = FALLBACK[name] ?? FALLBACK.app;
+  const { title, text, reload = true } = FALLBACK[name] ?? FALLBACK.app;
 
   // Move focus to the way out, so keyboard and screen reader users land on
   // it, unless they're busy elsewhere, such as typing an address.
@@ -55,9 +64,11 @@ function Fallback({ name, className = "" }) {
     <div className={`crash ${className}`} role="alert">
       <h2 className="crash__title">{title}</h2>
       <p>{text}</p>
-      <button ref={button} type="button" className="button button--primary" onClick={() => window.location.reload()}>
-        Reload the page
-      </button>
+      {reload && (
+        <button ref={button} type="button" className="button button--primary" onClick={() => window.location.reload()}>
+          Reload the page
+        </button>
+      )}
     </div>
   );
 }
