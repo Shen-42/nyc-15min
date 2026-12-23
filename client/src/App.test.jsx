@@ -418,6 +418,16 @@ describe("an old link, with only a spot", () => {
   });
 });
 
+describe("The first screen", () => {
+  it("explains the score, in your walk only", async () => {
+    await open("/");
+    expect(screen.getByText(/score out of 100/)).toBeTruthy();
+    cleanup();
+    await open("/?view=heat");
+    expect(screen.queryByText(/score out of 100/)).toBeNull();
+  });
+});
+
 describe("the page's address", () => {
   it("follows the view and the map, once they've settled", async () => {
     await open("/?code=abc");

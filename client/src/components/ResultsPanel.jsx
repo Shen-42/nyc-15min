@@ -184,8 +184,11 @@ export default function ResultsPanel({
 
       {/* Screen readers announce changes in this region (search started, finished, failed). */}
       <div role="status" aria-live="polite" className="panel__live">
-        {!result && !loading && !message && (
-          <p className="panel__intro">Pick a spot on the map to see what's within a 15-minute walk.</p>
+        {!result && !loading && !message && view === "walk" && (
+          <p className="panel__intro">
+            In a 15-minute city, groceries, transit, a pharmacy, a doctor, a park, and a school are all within a
+            15-minute walk. Search an address or pick a spot to see its score out of 100.
+          </p>
         )}
         {!result && loading && <p className="visually-hidden">Finding what's nearby…</p>}
         {result && (
