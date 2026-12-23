@@ -8,7 +8,7 @@ export default function Field({ id, label, error, hint, ...input }) {
         {label}
       </label>
       {hint && (
-        <p id={`${id}-hint`} className="field__hint">
+        <p id={`${id}-hint`} className="hint">
           {hint}
         </p>
       )}

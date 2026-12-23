@@ -151,11 +151,11 @@ export default function ResultsPanel({
         {/* Signing in is optional: searching never needs an account (card 13). */}
         {account.enabled &&
           (account.session ? (
-            <button type="button" className="button button--link" onClick={onOpenAccount}>
+            <button type="button" className="button button--quiet" onClick={onOpenAccount}>
               Account
             </button>
           ) : (
-            <button type="button" className="button button--link" onClick={() => onSignIn()}>
+            <button type="button" className="button button--quiet" onClick={() => onSignIn()}>
               Sign in
             </button>
           ))}
@@ -318,7 +318,7 @@ export default function ResultsPanel({
           {canCompare && (
             <button
               type="button"
-              className="button button--link spots-link"
+              className="button button--quiet spots-link"
               disabled={loading}
               onClick={() => setSpotsOpen(true)}
             >
@@ -336,7 +336,7 @@ export default function ResultsPanel({
         {account.session && <SavedPlaces places={savedPlaces} onGo={onGoToPlace} onRemove={onRemovePlace} />}
       </div>
       {/* At the end, after the settings: read once, so not in the header. */}
-      <button type="button" className="link-button panel__about" onClick={() => setAboutOpen(true)}>
+      <button type="button" className="text-link" onClick={() => setAboutOpen(true)}>
         About this map
       </button>
       </div>

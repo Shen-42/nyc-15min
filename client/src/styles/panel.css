@@ -119,7 +119,6 @@
   cursor: pointer;
 }
 
-
 .category-row[aria-pressed="true"] {
   background: var(--color-surface-sunk);
   box-shadow: inset 4px 0 0 var(--cat);
@@ -196,25 +195,6 @@
   list-style: none;
 }
 
-.nearest-list__place {
-  width: 100%;
-  min-height: var(--tap-target);
-  padding: var(--space-1) var(--space-2);
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.nearest-list__place[aria-pressed="true"] {
-  background: var(--color-surface-sunk);
-  box-shadow: inset 4px 0 0 var(--cat);
-  color: var(--color-ink);
-  font-weight: 700;
-}
-
 /* On phones, what's picked, under the score (SelectedRow.jsx). */
 .selected-row {
   display: grid;
@@ -229,16 +209,6 @@
   box-shadow: inset 4px 0 0 var(--cat);
 }
 
-.selected-row__clear {
-  width: var(--tap-target);
-  height: var(--tap-target);
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--color-ink);
-  cursor: pointer;
-}
-
 .nearest-list__heading {
   margin-top: var(--space-2);
   font-weight: 700;
@@ -249,29 +219,6 @@
 /* "Open" and "Needs" are two closed lines in a row; they share one rule. */
 .needs + .needs {
   border-top: 0;
-}
-
-/* Any time / Now / Pick a time, with the slider under them only for Pick a time. */
-.time__buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-/* Same look as the needs presets: one style for every toggle button. */
-.time__button {
-  min-height: var(--tap-target);
-  padding: 0 var(--space-4);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
-  cursor: pointer;
-}
-
-.time__button[aria-pressed="true"] {
-  border-color: var(--color-ink);
-  background: var(--color-ink);
-  color: var(--color-surface);
 }
 
 /* Tall enough to grab with a thumb. */
@@ -290,8 +237,6 @@
   color: var(--color-muted);
   font-size: var(--text-sm);
 }
-
-
 
 /* A category the person marked "Not needed": still listed, but grayed out.
    Gray, not opacity, so text and glyph keep 6.2:1 contrast. */
@@ -320,117 +265,11 @@
   padding-bottom: var(--space-4);
 }
 
-/* Padded on the sides and pulled out by the same amount, so the grey
-   under the mouse has room without moving the text. */
-.needs__summary {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-height: var(--tap-target);
-  margin-inline: calc(-1 * var(--space-2));
-  padding-inline: var(--space-2);
-  border-radius: var(--radius-sm);
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.needs__current {
-  font-weight: 400;
-  color: var(--color-muted);
-}
-
-/* "Change" at the end of the closed line says it opens; gone once open. */
-.needs__change {
-  margin-left: auto;
-  font-weight: 400;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.needs[open] > .needs__summary .needs__change {
-  display: none;
-}
-
-/* "Customize": the six importance menus, one more click in. */
-.needs__more-summary {
-  display: flex;
-  align-items: center;
-  min-height: var(--tap-target);
-  cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.needs__more[open] > .needs__more-summary {
-  margin-bottom: var(--space-2);
-}
-
-.needs__body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  padding-top: var(--space-2);
-}
-
 .needs fieldset {
   margin: 0;
   padding: 0;
   border: 0;
   min-width: 0;
-}
-
-.needs__presets {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.needs__preset {
-  min-height: var(--tap-target);
-  padding: 0 var(--space-4);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
-  cursor: pointer;
-}
-
-.needs__preset[aria-pressed="true"] {
-  border-color: var(--color-ink);
-  background: var(--color-ink);
-  color: var(--color-surface);
-}
-
-/* Same columns and side padding as .category-row, so the glyphs line up. */
-.needs__row {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: var(--tap-target);
-  padding: 0 var(--space-2);
-}
-
-/* Every menu (here, the gap finder's, and "Go to…" on the map) draws its
-   own arrow, so it sits the same distance inside the border in every
-   browser. The browser's own arrow ran into the right edge. */
-.needs__select,
-.map-select {
-  appearance: none;
-  min-height: var(--tap-target);
-  padding: 0 calc(var(--space-3) + 12px + var(--space-2)) 0 var(--space-3);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface)
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%231f2430' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
-    no-repeat right var(--space-3) center;
-  font: inherit;
-  color: var(--color-ink);
-  cursor: pointer;
-}
-
-.needs__note {
-  color: var(--color-muted);
-  font-size: var(--text-sm);
 }
 
 /* ---- Category glyphs (shared with the map markers) ---- */
@@ -453,23 +292,6 @@
   font-size: var(--text-sm);
   font-weight: 700;
   line-height: 1;
-}
-
-/* ---- Messages ---- */
-
-.message {
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-sm);
-}
-
-.message--warn {
-  background: var(--color-warn-bg);
-  color: var(--color-warn-ink);
-}
-
-.message--error {
-  background: var(--color-error-bg);
-  color: var(--color-error-ink);
 }
 
 /* ---- Motion, only for people who haven't asked to reduce it ---- */
@@ -518,23 +340,6 @@
   font-size: var(--text-sm);
 }
 
-/* "Show gaps for [Groceries]": the words on one line, the menu takes the rest. */
-.layer__select {
-  grid-template-columns: auto auto minmax(0, 1fr);
-  padding: 0;
-}
-
-.layer__select .needs__label {
-  white-space: nowrap;
-}
-
-/* A select is as wide as its longest option unless told otherwise, which
-   pushed it out of the box. Fill the column instead. */
-.layer__select .needs__select {
-  width: 100%;
-  min-width: 0;
-}
-
 .legend {
   margin: 0;
   font-size: var(--text-sm);
@@ -572,42 +377,6 @@
   gap: var(--space-3);
 }
 
-.message--ok {
-  background: var(--color-ok-bg);
-  color: var(--color-ok-ink);
-}
-
-/* One button style for the account screens, matching the panel's toggles. */
-.button {
-  min-height: var(--tap-target);
-  padding: 0 var(--space-4);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-}
-
-.button:disabled {
-  cursor: wait;
-  opacity: 0.6;
-}
-
-.button--primary {
-  border-color: var(--color-ink);
-  background: var(--color-ink);
-  color: var(--color-surface);
-}
-
-/* Set apart by color and position; only ever the second step's button
-   and the first step's entry point. */
-.button--danger {
-  border-color: var(--color-danger);
-  background: var(--color-danger);
-  color: #fff;
-}
-
 .button--link {
   padding: 0 var(--space-1);
   border: 0;
@@ -615,14 +384,6 @@
   color: var(--color-ink);
   text-decoration: underline;
   text-underline-offset: 3px;
-}
-
-/* Save spot: a text link under the score's last line. 32 px tall is past
-   WCAG's 24 px minimum and keeps the score block short. */
-.save-spot {
-  justify-self: start;
-  min-height: 32px;
-  padding: 0;
 }
 
 .save-spot__form {
@@ -675,98 +436,6 @@
   text-align: left;
 }
 
-/* Form fields: the label above, the error right below. */
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.field__label {
-  font-weight: 700;
-}
-
-.field__hint {
-  color: var(--color-muted);
-  font-size: var(--text-sm);
-}
-
-.field__input {
-  min-height: var(--tap-target);
-  padding: 0 var(--space-3);
-  border: 1px solid var(--color-muted);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
-  font: inherit;
-  color: inherit;
-}
-
-.field__input[aria-invalid="true"] {
-  border-color: var(--color-error-ink);
-}
-
-.field__error {
-  color: var(--color-error-ink);
-  font-size: var(--text-sm);
-}
-
-/* Dialogs */
-.dialog {
-  width: min(28rem, calc(100vw - 2 * var(--space-4)));
-  max-height: calc(100dvh - 2 * var(--space-4));
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  color: var(--color-ink);
-  box-shadow: 0 8px 32px rgb(31 36 48 / 0.3);
-}
-
-.dialog::backdrop {
-  background: rgb(31 36 48 / 0.45);
-}
-
-.dialog__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-4) var(--space-6) 0;
-}
-
-.dialog__title {
-  font-size: var(--text-lg);
-  font-weight: 700;
-}
-
-.dialog__close {
-  min-height: var(--tap-target);
-  padding: 0 var(--space-3);
-  border: 0;
-  background: transparent;
-  font: inherit;
-  color: var(--color-muted);
-  cursor: pointer;
-}
-
-.dialog__body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  padding: var(--space-4) var(--space-6) var(--space-6);
-}
-
-.dialog__body > .button {
-  align-self: flex-start;
-}
-
-.dialog__links {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
 /* Account dialog sections */
 .account__section {
   display: flex;
@@ -778,23 +447,6 @@
 
 .account__section > .button {
   align-self: flex-start;
-}
-
-/* A heading sits close to the text it introduces: 4 px, not the section's 12. */
-.account__heading {
-  margin-bottom: calc(var(--space-1) - var(--space-3));
-  font-size: var(--text-base);
-  font-weight: 700;
-}
-
-.account__danger .account__heading {
-  color: var(--color-danger);
-}
-
-.account__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
 }
 
 /* Admin usage table */
@@ -842,17 +494,6 @@
   border-top: 1px solid var(--color-line);
 }
 
-/* On the narrowest phones, or with large text, the menu goes under its label. */
-@media (max-width: 20.5rem) {
-  .dialog .layer__select {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-
-  .dialog .layer__select .needs__select {
-    grid-column: 1 / -1;
-  }
-}
-
 /* With larger text still, less space around the table, and "Close" on a line
    of its own. */
 @media (max-width: 18rem) {
@@ -868,32 +509,6 @@
   .gaps-table td {
     padding-right: var(--space-1);
   }
-}
-
-/* ---- Messages with a Try again button, and crash screens (card 14) ---- */
-
-.message {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-3);
-}
-
-.message__retry {
-  border-color: currentColor;
-  background: var(--color-surface);
-  color: var(--color-ink);
-}
-
-.messages {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.messages:empty {
-  display: none;
 }
 
 .crash {
@@ -923,18 +538,6 @@
   justify-self: start;
   padding: 0;
   font-size: var(--text-sm);
-}
-
-.spots-menu {
-  display: grid;
-  gap: var(--space-1);
-  font-size: var(--text-sm);
-}
-
-.spots-menu .needs__select {
-  width: 100%;
-  min-width: 0;
-  text-overflow: ellipsis;
 }
 
 .spots-table {
@@ -1014,46 +617,18 @@
    a click will hit. Only for a mouse: on touch screens a hover state sticks
    after a tap. */
 @media (hover: hover) {
-  .segmented__button,
-  .needs__preset,
-  .time__button,
-  .button,
-  .map-select,
-  .needs__select,
-  .needs__summary,
-  .needs__more-summary,
-  .category-row,
-  .nearest-list__place,
-  .selected-row__clear {
+  .category-row {
     transition: background-color 120ms ease-out;
   }
 
-  .segmented__button:hover,
-  .needs__preset:hover,
-  .time__button:hover,
   .button:not(.button--primary, .button--danger, .button--link):hover,
-  .map-select:hover,
-  .needs__select:hover,
-  .needs__summary:hover,
-  .category-row:hover,
-  .nearest-list__place:hover,
-  .selected-row__clear:hover {
+  .category-row:hover {
     background-color: var(--color-hover);
-  }
-
-  .segmented__button[aria-pressed="true"]:hover,
-  .needs__preset[aria-pressed="true"]:hover,
-  .time__button[aria-pressed="true"]:hover,
-  .button--primary:not(:disabled):hover {
-    border-color: var(--color-ink-hover);
-    background-color: var(--color-ink-hover);
   }
 
   /* Text links ("Save spot", "Sign in", "Change", "Customize") get a
      thicker underline instead of a grey box. */
-  .button--link:hover,
-  .needs__summary:hover .needs__change,
-  .needs__more-summary:hover {
+  .button--link:hover {
     text-decoration-thickness: 2px;
   }
 }
@@ -1107,54 +682,11 @@
   font-weight: 400;
 }
 
-/* ---- A button that reads as a link inside text: "How is this scored?",
-   "Use my location". Underlined like the other links, but inline, with no
-   box of its own. ---- */
-.link-button {
-  display: inline;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--color-ink);
-  font: inherit;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-
-.link-button:disabled {
-  color: var(--color-muted);
-  cursor: wait;
-}
-
-@media (hover: hover) {
-  .link-button:hover {
-    text-decoration-thickness: 2px;
-  }
-}
-
-/* "Use my location", right under the address box, pulled up close to it. */
-.starters__location {
-  align-self: flex-start;
-  margin-top: calc(var(--space-2) - var(--space-4));
-  font-size: var(--text-sm);
-}
-
-/* Empty groups take no room: without these, the panel's gap above and below
-   an empty message area or status line left a hole in the layout. The
-   status line stays in the page (empty), so screen readers still hear it. */
-.messages:empty {
-  display: none;
-}
-
 .panel__live:empty {
   margin-top: calc(-1 * var(--space-4));
 }
 
 @media (max-width: 767px) {
-  .starters__location {
-    margin-top: 0;
-  }
 
   .panel__live:empty {
     margin-top: calc(-1 * var(--space-2));
@@ -1289,21 +821,6 @@
   grid-column: 1 / -1;
 }
 
-.score-actions:has(.save-spot__form) .score-actions__share {
-  display: none;
-}
-
-/* ---- About: headings between its paragraphs ---- */
-.about__heading {
-  margin-bottom: calc(-1 * var(--space-2));
-  font-size: var(--text-base);
-  font-weight: 700;
-}
-
-.dialog {
-  overflow-y: auto;
-}
-
 /* ---- "Recent" over the remembered spots in the address list ---- */
 .search__heading {
   padding: var(--space-1) var(--space-3) 0;
@@ -1398,18 +915,11 @@
   height: 20px;
 }
 
-.share-form__buttons {
-  display: flex;
-  gap: var(--space-2);
-}
-
 /* A 44 px tall area to tap around these two short links, unseen. */
-.starters__location,
 .panel__about {
   position: relative;
 }
 
-.starters__location::after,
 .panel__about::after {
   content: "";
   position: absolute;
@@ -1456,30 +966,12 @@
     white-space: nowrap;
   }
 
-  .save-spot__row,
-  .share-form__buttons {
+  .save-spot__row {
     flex-wrap: wrap;
   }
 
   .save-spot__row .field__input {
     flex-basis: 100%;
-  }
-
-  /* Each menu goes under its label. */
-  .needs__row,
-  .layer__select {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-
-  .needs__row .needs__select {
-    grid-column: 1 / -1;
-    width: 100%;
-    min-width: 0;
-    margin-bottom: var(--space-2);
-  }
-
-  .layer__select .needs__label {
-    white-space: normal;
   }
 }
 
@@ -1490,7 +982,7 @@
     .score-summary {
       display: block;
     }
-  }
+}
 }
 
 @media (max-width: 767px) {
@@ -1498,17 +990,12 @@
     .score-summary {
       display: block;
     }
-  }
+}
 }
 
 /* As wide as the panel, not as its box and buttons would like to be. */
 .save-spot__form {
   min-width: 0;
-}
-
-/* "Change" goes to a second line when it doesn't fit. */
-.needs__summary {
-  flex-wrap: wrap;
 }
 
 /* ---- Unseen tap areas: 44 px where the text button is shorter ----

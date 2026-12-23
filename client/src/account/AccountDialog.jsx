@@ -55,12 +55,12 @@ export default function AccountDialog({ open, onClose, account, savedCount, onDe
 
         {/* Set apart from everything else, so it isn't pressed by mistake. */}
         <section className="account__section account__danger" aria-labelledby="delete-title">
-          <h3 id="delete-title" className="account__heading">
+          <h3 id="delete-title" className="dialog__heading">
             Delete account
           </h3>
           {!confirming ? (
             <>
-              <p className="field__hint">Removes your sign-in, saved places, and saved needs.</p>
+              <p className="hint">Removes your sign-in, saved places, and saved needs.</p>
               <button type="button" className="button button--danger" onClick={() => setConfirming(true)}>
                 Delete account…
               </button>
@@ -72,7 +72,7 @@ export default function AccountDialog({ open, onClose, account, savedCount, onDe
                 be undone.
               </p>
               {error && <p className="message message--error">{error}</p>}
-              <div className="account__actions">
+              <div className="actions">
                 <button type="button" className="button" onClick={() => setConfirming(false)} autoFocus>
                   Keep account
                 </button>

@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { findAddresses } from "../data/geosearch";
+import Icon from "./Icon";
 
 // Typing waits this long after the last key before asking for suggestions.
 const DEBOUNCE_MS = 250;
@@ -149,7 +150,7 @@ export default function AddressSearch({ onPick, point, recent = [] }) {
       {text && (
         <button
           type="button"
-          className="search__clear"
+          className="icon-button search__clear"
           aria-label="Clear the search"
           onClick={() => {
             setText("");
@@ -158,7 +159,7 @@ export default function AddressSearch({ onPick, point, recent = [] }) {
             input.current?.focus();
           }}
         >
-          ✕
+          <Icon name="close" />
         </button>
       )}
       </div>

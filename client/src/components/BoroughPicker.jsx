@@ -1,24 +1,32 @@
 import { BOROUGHS } from "../data/city";
+import Icon from "./Icon";
 
 // "Go to…": moves the map to a borough (card 15). It always reads "Go to…",
-// so picking the borough already in view still moves back to its middle.
+// so picking the borough already in view still moves back to its middle. On
+// phones it shows as a pin over "Go to", which leaves the views more room.
 export default function BoroughPicker({ onPick }) {
   return (
-    <select
-      className="map-select"
-      value=""
-      aria-label="Go to a borough"
-      onChange={(event) => event.target.value && onPick(event.target.value)}
-    >
-      <option value="" disabled>
-        Go to…
-      </option>
-      {BOROUGHS.map((b) => (
-        <option key={b.name} value={b.name}>
-          {b.name}
+    <span className="go-to">
+      <span className="go-to__face" aria-hidden="true">
+        <Icon name="pin" size={18} />
+        Go to
+      </span>
+      <select
+        className="menu"
+        value=""
+        aria-label="Go to a borough"
+        onChange={(event) => event.target.value && onPick(event.target.value)}
+      >
+        <option value="" disabled>
+          Go to…
         </option>
-      ))}
-    </select>
+        {BOROUGHS.map((b) => (
+          <option key={b.name} value={b.name}>
+            {b.name}
+          </option>
+        ))}
+      </select>
+    </span>
   );
 }
 

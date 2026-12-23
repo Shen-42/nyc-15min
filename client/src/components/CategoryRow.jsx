@@ -26,7 +26,7 @@ export default function CategoryRow({ category, result, places, selection, onSel
     <li>
       <button
         type="button"
-        className={`category-row cat-${category.id}${counted ? "" : " category-row--off"}`}
+        className={`row category-row cat-${category.id}${counted ? "" : " category-row--off"}`}
         aria-pressed={selected}
         onClick={() => onSelect(selected ? null : { category: category.id, place: null })}
       >
@@ -76,7 +76,7 @@ export default function CategoryRow({ category, result, places, selection, onSel
                   <li key={p.id}>
                     <button
                       type="button"
-                      className="nearest-list__place"
+                      className="row"
                       aria-pressed={chosen}
                       onClick={() => onSelect({ category: category.id, place: chosen ? null : placeKey(p) })}
                     >

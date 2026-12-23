@@ -1,7 +1,8 @@
 import { useState } from "react";
+import Icon from "./Icon";
 import { formatHour, nycNow } from "../data/time";
 
-// "Open: Any time". Closed, it's one line, like "Needs". Open, it has three
+// "Opening hours: Any time". Closed, it's one line, like "Needs". Open, it has three
 // buttons, Any time, Now, and Pick a time, and the hour slider only shows
 // for Pick a time. hour is null for Any time, when opening hours aren't checked.
 // weekday is null for today. Only a shared link sets another day, which moving
@@ -17,23 +18,21 @@ export default function TimeOfDay({ hour, weekday = null, onChange }) {
   }
 
   return (
-    <details className="needs time">
-      <summary className="needs__summary">
-        Open:{" "}
-        <span className="needs__current">{hour === null ? "Any time" : `at ${formatHour(hour)}${today ? "" : ` on ${weekday}`}`}</span>
-        <span className="needs__change" aria-hidden="true">
-          Change
-        </span>
+    <details className="disclosure">
+      <summary className="disclosure__summary">
+        Opening hours
+        <span className="disclosure__value">{hour === null ? "Any time" : `at ${formatHour(hour)}${today ? "" : ` on ${weekday}`}`}</span>
+        <Icon name="chevron" />
       </summary>
 
-      <div className="needs__body">
-        <div className="time__buttons" role="group" aria-label="Count places open at">
-          <button type="button" className="time__button" aria-pressed={hour === null} onClick={() => choose(false, null)}>
+      <div className="disclosure__body">
+        <div className="pick" role="group" aria-label="Count places open at">
+          <button type="button" className="pick__option" aria-pressed={hour === null} onClick={() => choose(false, null)}>
             Any time
           </button>
           <button
             type="button"
-            className="time__button"
+            className="pick__option"
             aria-pressed={hour !== null && !picking}
             onClick={() => choose(false, nycNow().hour)}
           >
@@ -41,7 +40,7 @@ export default function TimeOfDay({ hour, weekday = null, onChange }) {
           </button>
           <button
             type="button"
-            className="time__button"
+            className="pick__option"
             aria-pressed={hour !== null && picking}
             onClick={() => choose(true, hour ?? now.hour, weekday)}
           >
@@ -63,7 +62,7 @@ export default function TimeOfDay({ hour, weekday = null, onChange }) {
               aria-valuetext={formatHour(hour)}
               onChange={(event) => onChange(Number(event.target.value), weekday)}
             />
-            <div className="time__ends" aria-hidden="true">
+            <div className="time__ends hint" aria-hidden="true">
               <span>12 am</span>
               <span>11 pm</span>
             </div>
@@ -71,7 +70,7 @@ export default function TimeOfDay({ hour, weekday = null, onChange }) {
         )}
 
         {hour !== null && (
-          <p className="needs__note">
+          <p className="hint">
             NYC time. Places with unknown hours (?) count as open.
           </p>
         )}

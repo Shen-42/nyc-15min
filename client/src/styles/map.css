@@ -158,14 +158,6 @@
 /* Phones: the three views fill the first row and "Go to…" is on the
    second. No zoom buttons: phones pinch to zoom. */
 @media (max-width: 767px) {
-  .map-toolbar .segmented {
-    flex: 1 1 100%;
-  }
-
-  .map-toolbar .segmented__button {
-    flex: 1;
-    padding: 0 var(--space-2);
-  }
 
   .map-wrap .maplibregl-ctrl-attrib {
     font-size: 10px;
@@ -174,34 +166,6 @@
   .map-wrap .maplibregl-ctrl-group {
     display: none;
   }
-}
-
-/* Three views in one bar, the picked one dark, like the panel's toggles. */
-.segmented {
-  display: inline-flex;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
-  overflow: hidden;
-}
-
-.segmented__button {
-  min-height: var(--tap-target);
-  padding: 0 var(--space-3);
-  border: 0;
-  background: transparent;
-  font: inherit;
-  color: var(--color-ink);
-  cursor: pointer;
-}
-
-.segmented__button + .segmented__button {
-  border-left: 1px solid var(--color-line);
-}
-
-.segmented__button[aria-pressed="true"] {
-  background: var(--color-ink);
-  color: var(--color-surface);
 }
 
 /* .map-select ("Go to…") shares its look with the panel's menus: panel.css. */

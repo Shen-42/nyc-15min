@@ -39,15 +39,15 @@ export default function AdminPanel({ authFetch }) {
 
   return (
     <section className="account__section" aria-labelledby="admin-title">
-      <h3 id="admin-title" className="account__heading">
+      <h3 id="admin-title" className="dialog__heading">
         Admin
       </h3>
       {error && <p className="message message--error">{error}</p>}
-      {!usage && !error && <p className="field__hint">Loading…</p>}
+      {!usage && !error && <p className="hint">Loading…</p>}
       {usage && (
         <>
           <table className="usage">
-            <caption className="field__hint">Searches in the last 7 days</caption>
+            <caption className="hint">Searches in the last 7 days</caption>
             <thead>
               <tr>
                 <th scope="col">Day</th>
@@ -69,7 +69,7 @@ export default function AdminPanel({ authFetch }) {
               ))}
             </tbody>
           </table>
-          <p className="field__hint">
+          <p className="hint">
             {usage.totals.profiles.toLocaleString()} saved needs profiles,{" "}
             {usage.totals.saved_places.toLocaleString()} saved places.
           </p>

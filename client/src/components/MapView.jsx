@@ -31,12 +31,12 @@ export default function MapView({ view, onChange, onPickBorough }) {
 
   return (
     <div ref={ref} className="map-toolbar">
-      <div className="segmented" role="group" aria-label="Map view">
+      <div className="pick" role="group" aria-label="Map view">
         {VIEWS.map((v) => (
           <button
             key={v.id}
             type="button"
-            className="segmented__button"
+            className="pick__option"
             aria-pressed={view === v.id}
             onClick={() => onChange(v.id)}
           >

@@ -77,11 +77,11 @@ function Comparison({ result, recent, settingsUsed }) {
           This spot: <strong>{here}</strong>
         </p>
       )}
-      <label className="spots-menu">
+      <label className="field">
         Compare with
         <select
           ref={menu}
-          className="needs__select"
+          className="menu"
           value={picked}
           onChange={(e) => setPicked(Number(e.target.value))}
         >
@@ -121,11 +121,11 @@ function Comparison({ result, recent, settingsUsed }) {
       <p role="status" className={score || text ? "visually-hidden" : undefined}>
         {score ? `Other spot: ${score.score} out of 100.` : !text && "Finding what's nearby…"}
       </p>
-      <p className="field__hint">
+      <p className="hint">
         Each row has the minutes {result.mode === "wheelchair" ? "by wheelchair" : "on foot"} to the nearest place, then
         a score out of 100 that also counts the next few places.
       </p>
-      <p className="field__hint">
+      <p className="hint">
         {result.used.hour === null
           ? "“None” means none within 15 minutes in OpenStreetMap, which misses some places. "
           : "Places with unknown hours are counted. “None” means none open within 15 minutes in OpenStreetMap, which misses some places. "}
