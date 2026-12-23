@@ -159,11 +159,23 @@ function areaPadding(map, sheet) {
 }
 
 // Puts a link's position ({ center, zoom }) in the middle of the clear part
-// of the map (clearArea.js), at once.
-function showPosition(map, { center, zoom }) {
+// of the map (clearArea.js), at once unless a duration is given.
+function showPosition(map, { center, zoom }, duration = 0) {
   const [x, y] = clearMiddle(map);
   const { clientWidth: width, clientHeight: height } = map.getContainer();
-  map.easeTo({ center: lngLat(center), zoom, offset: [x - width / 2, y - height / 2], duration: 0 });
+  map.easeTo({ center: lngLat(center), zoom, offset: [x - width / 2, y - height / 2], duration });
+}
+
+// Shows a borough with its middle where showPosition puts it, the point that
+// names the borough in the panel. Not with fitBounds, which misses that point
+// when the borough doesn't fit even at the smallest zoom.
+function showBounds(map, corners, duration = 0) {
+  const bounds = new LngLatBounds(...corners.map(lngLat));
+  const fit = map.cameraForBounds(bounds, { padding: areaPadding(map, "peek") ?? FIT_PADDING });
+  const { lat, lng } = bounds.getCenter();
+  const position = { center: [lat, lng], zoom: Math.max(fit?.zoom ?? MIN_ZOOM, MIN_ZOOM) };
+  showPosition(map, position, duration);
+  return position;
 }
 
 // Goes back to a position from the browser's history, or to the spot if that
@@ -216,7 +228,7 @@ function FitTo({ target, skip, pinned }) {
   useEffect(() => {
     if (!target || skip.includes(target)) return;
     pinned.current = null;
-    map.fitBounds(target.bounds.map(lngLat), { duration: 600, padding: FIT_PADDING });
+    showBounds(map, target.bounds, 600);
   }, [map, target, skip, pinned]);
   return null;
 }
@@ -343,8 +355,6 @@ export default function CityMap({
       container: container.current,
       style: STYLE_URL,
       // Where a link or an early search says, or Manhattan. Only read once.
-      bounds: start.bounds?.map(lngLat),
-      fitBoundsOptions: { padding: FIT_PADDING },
       center: lngLat(start.point ?? CITY_CENTER),
       // MapLibre's zoom levels are one less than Leaflet's for the same view.
       zoom: start.point ? 14 : 12,
@@ -359,6 +369,7 @@ export default function CityMap({
     });
     // Before the style loads, so no tiles are asked for anywhere else.
     if (start.map) showPosition(m, start.map);
+    else if (start.bounds) pinned.current = showBounds(m, start.bounds); // the sheet is still growing
     else if (start.point && area && !pending && areaPadding(m, sheet)) {
       m.fitBounds(boundsOf(area), { padding: areaPadding(m, sheet), maxZoom: 15, duration: 0 });
     }
