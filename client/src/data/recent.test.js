@@ -20,3 +20,9 @@ it("names a map spot by its nearest subway station", () => {
   expect(describeSpot(places, "Manhattan")).toBe("Near 72nd Street, Manhattan");
   expect(describeSpot([], "Staten Island")).toBe("A spot in Staten Island");
 });
+
+it("leaves out stored spots without a position", () => {
+  const spot = { label: "Bryant Park", lat: 40.7536, lng: -73.9832 };
+  localStorage.setItem("nyc15min.recentSpots", JSON.stringify([{ label: "Broken" }, null, { ...spot, lat: "40.7" }, spot]));
+  expect(loadRecent()).toEqual([spot]);
+});

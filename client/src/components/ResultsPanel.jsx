@@ -3,6 +3,7 @@ import { CATEGORIES, verdict } from "../data/categories";
 import { useMediaQuery } from "../hooks";
 import AddressSearch from "./AddressSearch";
 import CategoryRow from "./CategoryRow";
+import CompareSpots, { comparable } from "./CompareSpots";
 import SelectedRow from "./SelectedRow";
 import LayerInfo from "./LayerInfo";
 import Message from "./Message";
@@ -88,6 +89,10 @@ export default function ResultsPanel({
     result?.mode === "wheelchair" ? "By wheelchair" : null,
     timeLabel ? `Open at ${timeLabel}` : null,
   ].filter(Boolean);
+  const [spotsOpen, setSpotsOpen] = useState(false);
+  // The back button can change the spot while the dialog is open.
+  useEffect(() => setSpotsOpen(false), [selectedPoint]);
+  const canCompare = result && comparable(result, recent).others.length > 0;
   const open = sheetPosition === "open";
   // On phones, a tap on a category or place moves the sheet down to its first
   // part, where a row says what's picked. Focus goes to that row, because
@@ -294,6 +299,16 @@ export default function ResultsPanel({
               />
             ))}
           </ul>
+          {canCompare && (
+            <button
+              type="button"
+              className="button button--link spots-link"
+              disabled={loading}
+              onClick={() => setSpotsOpen(true)}
+            >
+              Compare with a recent spot
+            </button>
+          )}
         </div>
       )}
 
@@ -340,6 +355,15 @@ export default function ResultsPanel({
           )}
         </div>
       </Dialog>
+      {canCompare && (
+        <CompareSpots
+          open={spotsOpen}
+          onClose={() => setSpotsOpen(false)}
+          result={result}
+          recent={recent}
+          settingsUsed={settingsUsed}
+        />
+      )}
     </aside>
   );
 }
