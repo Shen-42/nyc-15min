@@ -7,17 +7,21 @@ export const MAX_RECENT = 5;
 export function loadRecent() {
   try {
     const list = JSON.parse(localStorage.getItem(KEY) ?? "[]");
-    return Array.isArray(list) ? list.filter((s) => s && typeof s.label === "string").slice(0, MAX_RECENT) : [];
+    return Array.isArray(list) ? list.filter(isSpot).slice(0, MAX_RECENT) : [];
   } catch {
     return []; // private browsing, or storage turned off
   }
 }
 
+const isSpot = (s) => s && typeof s.label === "string" && Number.isFinite(s.lat) && Number.isFinite(s.lng);
+
+// Whether two spots are the same place, to about 10 m.
+export const samePlace = (a, b) => a.lat.toFixed(4) === b.lat.toFixed(4) && a.lng.toFixed(4) === b.lng.toFixed(4);
+
 // Puts a spot first, removes an older copy of it (same place to about 10 m),
 // keeps the newest MAX_RECENT, and returns the new list.
 export function addRecent(list, spot) {
-  const same = (a) => a.lat.toFixed(4) === spot.lat.toFixed(4) && a.lng.toFixed(4) === spot.lng.toFixed(4);
-  const next = [spot, ...list.filter((s) => !same(s))].slice(0, MAX_RECENT);
+  const next = [spot, ...list.filter((s) => !samePlace(s, spot))].slice(0, MAX_RECENT);
   try {
     localStorage.setItem(KEY, JSON.stringify(next));
   } catch {
