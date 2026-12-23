@@ -54,6 +54,7 @@
 
 /* A marker's hover text: a small box above it, which never catches the pointer. */
 .place-tooltip {
+  z-index: 2; /* above the markers (at most 1, MapMarker.jsx), below the controls (3) */
   pointer-events: none;
 }
 
@@ -61,7 +62,9 @@
   padding: 4px 8px;
   font-family: var(--font-body);
   font-size: var(--text-sm);
-  white-space: nowrap;
+  /* Long names wrap at the popup's max width (MapLibre's default, 240px). */
+  overflow-wrap: anywhere;
+  pointer-events: none; /* MapLibre sets auto here, which would block the markers below */
 }
 
 /* Corners with no listed curb ramp (card 11): a diamond, unlike the round
@@ -129,6 +132,11 @@
    in MapView.jsx. The map credit stays in the top right corner, above it. */
 .map-wrap .maplibregl-ctrl-top-left {
   top: var(--toolbar-space, 0px);
+}
+
+/* MapLibre's own value is 2, the same as .place-tooltip. */
+.map-wrap .maplibregl-control-container > div {
+  z-index: 3;
 }
 
 /* The credit box sits on one short line in the very top right
