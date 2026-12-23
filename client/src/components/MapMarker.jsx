@@ -21,9 +21,10 @@ export function useMapEvent(type, handler) {
 
 // An HTML marker at [lat, lng]: an element with className and html, size
 // pixels square, centered on the spot. With a tooltip, it shows that text in
-// a small box above it on hover (or a tap, on phones). Markers with a
-// tooltip catch their clicks, so clicking one doesn't search from there;
-// the others let clicks through to the map.
+// a small box above it on hover (or a tap, on phones), or beside or below it
+// where the map's edge would cut it off. Markers with a tooltip catch
+// their clicks, so clicking one doesn't search from there; the others let
+// clicks through to the map.
 export default function MapMarker({ position, className, html, size, tooltip, tooltipOffset = 12, onTop = false }) {
   const map = useMap();
   const [lat, lng] = position;
@@ -38,7 +39,7 @@ export default function MapMarker({ position, className, html, size, tooltip, to
     let tip = null;
     const show = () => {
       tip?.remove();
-      tip = new Popup({ closeButton: false, closeOnClick: false, anchor: "bottom", offset: tooltipOffset, className: "place-tooltip" })
+      tip = new Popup({ closeButton: false, closeOnClick: false, offset: tooltipOffset, className: "place-tooltip" })
         .setLngLat([lng, lat])
         .setText(tooltip)
         .addTo(map);
