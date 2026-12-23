@@ -39,7 +39,14 @@ export default function MapMarker({ position, className, html, size, tooltip, to
     let tip = null;
     const show = () => {
       tip?.remove();
-      tip = new Popup({ closeButton: false, closeOnClick: false, offset: tooltipOffset, className: "place-tooltip" })
+      // Keep clear of the toolbar and what sits under it in the map's top left
+      // corner, which starts at the toolbar's bottom edge (map.css): the zoom
+      // buttons, or on phones the wide key, which the tooltip goes below.
+      const box = map.getContainer().getBoundingClientRect();
+      const corner = map.getContainer().querySelector(".maplibregl-ctrl-top-left").getBoundingClientRect();
+      const phone = window.matchMedia("(max-width: 767px)").matches;
+      const padding = phone ? { top: corner.bottom - box.top } : { top: corner.top - box.top, left: corner.right - box.left };
+      tip = new Popup({ closeButton: false, closeOnClick: false, offset: tooltipOffset, padding, className: "place-tooltip" })
         .setLngLat([lng, lat])
         .setText(tooltip)
         .addTo(map);
