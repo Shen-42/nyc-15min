@@ -13,8 +13,9 @@ export default function CategoryRow({ category, result, places, selection, onSel
   const first = nearest[0];
   const counted = result?.counted !== false;
   // One line: "H Mart · 6 min". The full list opens with the row.
+  const time = first && `· ${Math.max(1, Math.round(first.minutes))} min`;
   const detail = first
-    ? `${placeName(first, category)} · ${Math.max(1, Math.round(first.minutes))} min`
+    ? placeName(first, category)
     : hourLabel && closedCount
       ? "None open within 15 min"
       : "None within 15 min";
@@ -32,10 +33,11 @@ export default function CategoryRow({ category, result, places, selection, onSel
         </span>
         {/* Label and nearest place on one line; a long name is cut with "…"
             (the title shows it whole on hover). */}
-        <span className="category-row__text" title={`${category.label}: ${detail}`}>
+        <span className="category-row__text" title={[`${category.label}: ${detail}`, time].filter(Boolean).join(" ")}>
           <span className="category-row__line">
             <span className="category-row__label">{category.label}</span>{" "}
-            <span className="category-row__detail">{detail}</span>
+            <span className="category-row__detail">{detail}</span>{" "}
+            {time && <span className="category-row__time">{time}</span>}
           </span>
           {hourLabel && closedCount > 0 && (
             <span className="category-row__open">

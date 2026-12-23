@@ -450,6 +450,16 @@ describe("the page's address", () => {
   });
 });
 
+describe("A category row", () => {
+  it("keeps the minutes apart from the name, so a long name can't cut them off", async () => {
+    listNearest = () => [{ name: "A long name for a shop", minutes: 2 }];
+    await open("/?" + SPOT);
+    await wait(1000);
+    const row = screen.getByRole("button", { name: /^Groceries A long name for a shop · 2 min/ });
+    expect(row.querySelector(".category-row__time").textContent).toBe("· 2 min");
+  });
+});
+
 describe("picking a category or place in the panel", () => {
   const place = (id, category, name, minutes) => ({ id, category, name, minutes, lat: 40.73, lng: -73.79 });
   const row = () => screen.queryByRole("group", { name: /^On the map: / });
