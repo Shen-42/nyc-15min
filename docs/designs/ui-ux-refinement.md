@@ -292,7 +292,7 @@ App.jsx  (state, requests; keeps the settings each result was made with (1))
 *   **More searches (Change 1).** Changing a setting after a failed search can send one full search, which counts toward the rate limit.
 *   **Privacy and security.** No new kinds of request, storage or URL parameters.
 *   **Performance.** No new downloads or libraries.
-*   Changes 1, 5, 6, 8 and 10 list limits of their own.
+*   Changes 5, 6, 8 and 10 list limits of their own.
 *   **Not tested:** see "Non-Goals". The Verification Plan lists what to check on a real phone.
 
 ## Decisions for Kevin
@@ -322,7 +322,7 @@ One slice per change, with the same number, in this order, each in its own commi
 *   Put each slice's tests in `src/App.test.jsx` where its section says. Tests from different slices placed next to each other would cause a conflict when one slice is reverted.
 *   Commit messages carry no co-author lines.
 
-A working version of the code and tests, without the docs, is in the local file `.egm/prototype.patch`. It applies to `main` at 8a3876f with `git apply --directory=client`, passes 105 tests and builds. Reverting any one of the ten slices from it left the tests and the build passing.
+Any one change can be reverted alone. Changes 1, 5 and 8 each have a later fix in a commit of its own, to revert first.
 
 ### Slice 0: Test helpers
 
@@ -532,7 +532,7 @@ Add before `describe("a shared link's settings")`:
 
 ### Verification Plan
 
-*   **Test counts:** 85 before any change, 105 after slice 10.
+*   **Test counts:** 85 before any change, 105 after slice 10, 108 after the review fixes.
 *   **By hand:** each change's pass/fail check in Chromium at 390 x 844 (touch emulation) and 1440 x 900 (mouse), with the API and site started as `docs/development.md` says. Also at 768 x 1024 with touch for Changes 3 and 10, by keyboard for Changes 1, 2, 6 and 8, and with reduced motion on for Changes 5 and 9.
 *   **Failures by hand:** block a host or go offline in the browser's developer tools (Network tab). For Change 8, stop the API.
 *   **Screenshots:** for each change that names one, retake it with the spot, view, settings and size in `.egm/evidence/README.md`. Changes 9 and 10 are measured instead.
