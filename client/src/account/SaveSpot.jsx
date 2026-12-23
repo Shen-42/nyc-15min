@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { errorText } from "./errors";
 
-// "Save spot", a link-style button under the score it saves (card 13).
+// "Save spot", a button under the score it saves (card 13).
 // Signed out, it asks to sign in first.
 export default function SaveSpot({ point, account, onNeedSignIn, onSaved }) {
   const [naming, setNaming] = useState(false);
@@ -22,7 +22,7 @@ export default function SaveSpot({ point, account, onNeedSignIn, onSaved }) {
     return (
       <button
         type="button"
-        className="button button--link save-spot"
+        className="button"
         onClick={() => (account.session ? setNaming(true) : onNeedSignIn("Sign in to save places."))}
       >
         Save spot

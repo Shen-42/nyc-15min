@@ -6,6 +6,10 @@
   box-sizing: border-box;
 }
 
+html {
+  -webkit-tap-highlight-color: transparent; /* pressed styles say it instead */
+}
+
 body {
   margin: 0;
   font-family: var(--font-body);
@@ -26,9 +30,20 @@ ul {
   margin: 0;
 }
 
-button {
+button,
+select,
+input {
   font: inherit;
   color: inherit;
+}
+
+/* No wait for a double tap, and no text selected by a long press. */
+button,
+select,
+summary {
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 /* A visible outline for keyboard users only (not on mouse clicks). */

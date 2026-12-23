@@ -19,10 +19,10 @@ export default function SharedNotice({ shared, onUseMine }) {
       .join(" ");
 
   return (
-    <div className={shared ? "message message--shared" : "shared-notice--none"}>
+    <div className={shared ? "message message--ok" : "shared-notice--none"}>
       <p role="status">{ready && text}</p>
       {shared && (
-        <button type="button" className="button message__retry" onClick={onUseMine}>
+        <button type="button" className="button" onClick={onUseMine}>
           Use mine
         </button>
       )}

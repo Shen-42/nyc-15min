@@ -4,7 +4,7 @@
 export default function Starters({ onUseLocation, locating }) {
   if (!("geolocation" in navigator)) return null;
   return (
-    <button type="button" className="link-button starters__location" onClick={onUseLocation} disabled={locating}>
+    <button type="button" className="button" onClick={onUseLocation} disabled={locating}>
       {locating ? "Finding you…" : "Use my location"}
     </button>
   );

@@ -5,7 +5,8 @@ import AddressSearch from "./AddressSearch";
 import CategoryRow from "./CategoryRow";
 import CompareSpots, { comparable } from "./CompareSpots";
 import SelectedRow from "./SelectedRow";
-import LayerInfo from "./LayerInfo";
+import Icon from "./Icon";
+import LayerInfo, { LayerMore } from "./LayerInfo";
 import Message from "./Message";
 import { rankText } from "./BoroughPicker";
 import NeedsProfile from "./NeedsProfile";
@@ -25,6 +26,7 @@ import { formatHour } from "../data/time";
 export default function ResultsPanel({
   status,
   result,
+  areaLabel,
   message,
   serverDown,
   onRetryHealth,
@@ -70,7 +72,9 @@ export default function ResultsPanel({
 }) {
   const loading = status === "loading";
   const categoryById = Object.fromEntries((result?.score.categories ?? []).map((c) => [c.category, c]));
-  const sheet = useSheet(sheetPosition, onSheetChange);
+  // The address box is in use. On phones, the sheet is then up at the top.
+  const [searching, setSearching] = useState(false);
+  const sheet = useSheet(sheetPosition, onSheetChange, searching);
   // "How is this scored?": a short explanation in a dialog, so it takes no
   // room in the panel until asked for.
   const [helpOpen, setHelpOpen] = useState(false);
@@ -80,8 +84,19 @@ export default function ResultsPanel({
   useEffect(() => {
     if (view !== "gaps") setCompareOpen(false);
   }, [view]);
+  const open = sheetPosition === "open";
   const titleRef = useRef(null);
-  const share = <ShareButton getLink={getLink} wheelchair={mode === "wheelchair"} />;
+  const detailsRef = useRef(null);
+  // On phones, the title makes way for the score: it's in the open sheet then.
+  const titleInOpenSheet = sheet.mobile && Boolean(result || loading);
+  // For after a button that goes away once pressed: the title, or the nearest
+  // thing in sight.
+  const titleHidden = titleInOpenSheet && !open;
+  const focusTop = () => (titleHidden ? detailsRef : titleRef).current?.focus();
+  // It can also go out of sight while it has the focus, when a search starts.
+  useLayoutEffect(() => {
+    if (titleHidden && document.activeElement === titleRef.current) detailsRef.current?.focus();
+  }, [titleHidden]);
   // The settings behind the score, named only when they differ from the
   // defaults (heuristic 1): "Using: Parent needs · By wheelchair · Open at 9 pm".
   const preset = matchingPreset(used.weights);
@@ -94,7 +109,6 @@ export default function ResultsPanel({
   // The back button can change the spot while the dialog is open.
   useEffect(() => setSpotsOpen(false), [selectedPoint]);
   const canCompare = result && comparable(result, recent).others.length > 0;
-  const open = sheetPosition === "open";
   // On phones, a tap on a category or place moves the sheet down to its first
   // part, where a row says what's picked. Focus goes to that row, because
   // what was tapped is now off screen.
@@ -121,12 +135,90 @@ export default function ResultsPanel({
     setFocusLayer((n) => n + 1);
   }
 
+  const layerMore = view !== "walk" && (
+    <LayerMore
+      view={view}
+      borough={borough}
+      boroughGrid={boroughGrid}
+      gapCategory={gapCategory}
+      onCompare={gapCounts && (() => setCompareOpen(true))}
+    />
+  );
+  // Save spot and Compare: beside Share, or on phones at the top of what the
+  // open sheet adds.
+  const canSave = result && account.enabled && selectedPoint;
+  const spotActions = (
+    <>
+      {canSave && (
+        <SaveSpot
+          key={selectedPoint.join(",")}
+          point={selectedPoint}
+          account={account}
+          onNeedSignIn={onSignIn}
+          onSaved={onPlaceSaved}
+        />
+      )}
+      {canCompare && (
+        <button
+          type="button"
+          className="button"
+          aria-label="Compare with a recent spot"
+          disabled={loading}
+          onClick={() => setSpotsOpen(true)}
+        >
+          Compare
+        </button>
+      )}
+    </>
+  );
+  // Before the first search: right under the address box, one tap to a result.
+  const starting = !result && !loading && view === "walk";
+  const actions = (
+    <div className="actions">
+      {sheet.mobile && (
+        <button
+          ref={detailsRef}
+          type="button"
+          className="button button--expands"
+          aria-expanded={open}
+          aria-controls="panel-more"
+          onClick={() => {
+            // An iPhone leaves the focus in the box when a button is tapped.
+            if (searching) document.activeElement?.blur();
+            onSheetChange(open ? "peek" : "open");
+          }}
+        >
+          {starting ? "Settings" : "Details"}
+          <Icon name="chevron" />
+        </button>
+      )}
+      {starting && (
+        <Starters
+          onUseLocation={() => {
+            onUseLocation();
+            titleRef.current?.focus(); // the button is about to go
+          }}
+          locating={locating}
+        />
+      )}
+      {(result || view !== "walk") && <ShareButton getLink={getLink} wheelchair={mode === "wheelchair"} />}
+      {!sheet.mobile && spotActions}
+    </div>
+  );
+  const help = <HelpButton onClick={() => setHelpOpen(true)} />;
+
   return (
     <aside
       ref={sheet.panelRef}
       className={sheet.className}
       style={sheet.style}
       aria-label="Walk results"
+      // During a search on a phone, pressing a button leaves the focus in the box,
+      // as an iPhone does. Otherwise the list of suggestions would close and move
+      // the button away before the click.
+      onMouseDown={(event) => {
+        if (sheet.mobile && searching && event.target.closest("button")) event.preventDefault();
+      }}
     >
       {/* On phones, the top of the bottom sheet: swipe it up or down, or tap
           the handle, to move the sheet between hidden, peek, and open. */}
@@ -141,48 +233,46 @@ export default function ResultsPanel({
           onClick={sheet.onHandleClick}
         >
           <span className="sheet-handle__bar" aria-hidden="true" />
-          <span className="visually-hidden">{HANDLE_LABELS[sheetPosition]}</span>
+          <span className="sheet-handle__label">
+            {!result && sheetPosition === "hidden" ? "Show the search" : HANDLE_LABELS[sheetPosition]}
+          </span>
         </button>
       )}
       {/* What shows at "peek": the title and the score. Inert while hidden. */}
       <div ref={sheet.peekRef} className="panel__peek" inert={sheet.mobile && sheetPosition === "hidden"}>
-      <div className="panel__header">
+      <div className={titleInOpenSheet ? "panel__header panel__header--open" : "panel__header"}>
         <h1 ref={titleRef} className="panel__title" tabIndex={-1}>NYC 15-Minute City Explorer</h1>
         {/* Signing in is optional: searching never needs an account (card 13). */}
-        {account.enabled &&
-          (account.session ? (
-            <button type="button" className="button button--link" onClick={onOpenAccount}>
-              Account
-            </button>
-          ) : (
-            <button type="button" className="button button--link" onClick={() => onSignIn()}>
-              Sign in
-            </button>
-          ))}
+        {account.enabled && (
+          <button
+            type="button"
+            className="button button--quiet"
+            onClick={() => (account.session ? onOpenAccount() : onSignIn())}
+          >
+            {account.session ? "Account" : "Sign in"}
+          </button>
+        )}
       </div>
 
       {/* Choosing a spot without the map: by address (keyboard and screen readers). */}
-      <AddressSearch onPick={onPickAddress} point={selectedPoint} recent={recent} />
-      {/* Before the first search, right under the box: one tap to a result. */}
-      {!result && !loading && view === "walk" && (
-        <Starters
-          onUseLocation={() => {
-            onUseLocation();
-            titleRef.current?.focus(); // the button is about to go
-          }}
-          locating={locating}
-        />
-      )}
+      <AddressSearch
+        onPick={onPickAddress}
+        point={selectedPoint}
+        recent={recent}
+        searching={sheet.mobile && searching}
+        onSearching={setSearching}
+      />
+      {starting && actions}
 
       <SharedNotice
         shared={shared}
         onUseMine={() => {
           onUseMine();
-          titleRef.current?.focus(); // the button is about to go
+          focusTop(); // the button is about to go
         }}
       />
       {/* Every message goes here, in one style (card 14). */}
-      <div className="messages" onClick={(event) => event.target.closest("button") && titleRef.current?.focus()}>
+      <div className="messages" onClick={(event) => event.target.closest("button") && focusTop()}>
         {serverDown && (
           <Message kind="error" text="Can't connect. The server may be starting up." onRetry={onRetryHealth} />
         )}
@@ -203,12 +293,11 @@ export default function ResultsPanel({
           gridError={gridError}
           gapCategory={gapCategory}
           onGapCategory={onGapCategory}
-          onCompare={gapCounts && (() => setCompareOpen(true))}
-          share={!result && share}
           titleRef={layerRef}
-        />
+        >
+          {!sheet.mobile && layerMore}
+        </LayerInfo>
       )}
-
 
       {/* Screen readers announce changes in this region (search started, finished, failed). */}
       <div role="status" aria-live="polite" className="panel__live">
@@ -231,7 +320,7 @@ export default function ResultsPanel({
           so it's clear something is on its way. */}
       {!result && loading && <ScoreSkeleton />}
 
-      {/* The score and the list are faded while a new search runs. The
+      {/* The score and the list turn grey while a new search runs. The
           settings come after the list: the answer first, then what changes it. */}
       {result && (
         <div className="panel__results" aria-busy={loading}>
@@ -240,43 +329,39 @@ export default function ResultsPanel({
               {result.score.score}
               <span className="score-summary__max">/100</span>
             </p>
-            <p className="score-summary__verdict" aria-hidden="true">
-              {verdict(result.score.score)}
-            </p>
-            {/* Cards 12 and 15. Only for walking at any time, which is how the grid was scored. */}
-            {/* The rank is the line people ask about, so the "?" sits at its end. */}
-            {result.score.rank != null && (
-              <p className="score-summary__rank">
-                {/* A no-break space, so the "?" never wraps away from the last word. */}
-                {rankText(result.score.rank)}{"\u00a0"}
-                <HelpButton onClick={() => setHelpOpen(true)} />
+            <div>
+              <p className="score-summary__verdict" aria-hidden="true">
+                {verdict(result.score.score)}
               </p>
-            )}
-            {settingsUsed.length > 0 && (
-              <p className="score-summary__settings">Using: {settingsUsed.join(" · ")}</p>
-            )}
-            {result.mode === "wheelchair" && result.barriers.length > 0 && (
-              <p className="score-summary__detail">
-                {result.barriers.length === 1 ? "1 corner" : `${result.barriers.length} corners`} nearby{" "}
-                {result.barriers.length === 1 ? "has" : "have"} no curb ramp (
-                <span className="barrier-key" aria-hidden="true" />
-                <span className="visually-hidden">dark diamonds on the map</span>).
-              </p>
-            )}
-            {/* One row of links under the text, beside the number. */}
-            <div className="score-actions">
-              {share}
-              {account.enabled && selectedPoint && (
-                <SaveSpot
-                  key={selectedPoint.join(",")}
-                  point={selectedPoint}
-                  account={account}
-                  onNeedSignIn={onSignIn}
-                  onSaved={onPlaceSaved}
-                />
+              {/* Cards 12 and 15. Only for walking at any time, which is how the grid was scored. */}
+              {result.score.rank != null && (
+                <p className="score-summary__note">
+                  <span className="before-help">{rankText(result.score.rank)}</span>
+                  {help}
+                </p>
               )}
-              {/* No rank (wheelchair mode, a time picked): the "?" goes here instead. */}
-              {result.score.rank == null && <HelpButton onClick={() => setHelpOpen(true)} />}
+              {settingsUsed.length > 0 && (
+                <p className="score-summary__note">
+                  <span className={result.score.rank == null ? "before-help" : undefined}>
+                    Using: {settingsUsed.join(" · ")}
+                  </span>
+                  {result.score.rank == null && help}
+                </p>
+              )}
+              {result.score.rank == null && settingsUsed.length === 0 && (
+                <p className="score-summary__note">
+                  <span className="before-help">How is this scored?</span>
+                  {help}
+                </p>
+              )}
+              {result.mode === "wheelchair" && result.barriers.length > 0 && (
+                <p className="score-summary__note">
+                  {result.barriers.length === 1 ? "1 corner" : `${result.barriers.length} corners`} nearby{" "}
+                  {result.barriers.length === 1 ? "has" : "have"} no curb ramp (
+                  <span className="barrier-key" aria-hidden="true" />
+                  <span className="visually-hidden">dark diamonds on the map</span>).
+                </p>
+              )}
             </div>
           </div>
           {/* While the sheet is open, the list itself shows it. */}
@@ -293,14 +378,23 @@ export default function ResultsPanel({
           )}
         </div>
       )}
+      {!starting && actions}
       </div>
       </div>
 
       {/* Off screen on phones while the sheet is closed, and then inert, so Tab skips it. */}
       <div id="panel-more" className="panel__more" inert={sheet.mobile && !open}>
+      {sheet.mobile && layerMore}
       {!result && loading && <RowsSkeleton />}
       {result && (
         <div className="panel__results" aria-busy={loading}>
+          {sheet.mobile && (canSave || canCompare) && <div className="actions">{spotActions}</div>}
+          {sheet.mobile && view === "walk" && result.area && (
+            <p className="map-key">
+              <span className="map-key__swatch" aria-hidden="true" />
+              Shaded: {areaLabel}
+            </p>
+          )}
           <ul className="category-list" id="category-list">
             {CATEGORIES.map((category) => (
               <CategoryRow
@@ -315,16 +409,6 @@ export default function ResultsPanel({
               />
             ))}
           </ul>
-          {canCompare && (
-            <button
-              type="button"
-              className="button button--link spots-link"
-              disabled={loading}
-              onClick={() => setSpotsOpen(true)}
-            >
-              Compare with a recent spot
-            </button>
-          )}
         </div>
       )}
 
@@ -336,9 +420,11 @@ export default function ResultsPanel({
         {account.session && <SavedPlaces places={savedPlaces} onGo={onGoToPlace} onRemove={onRemovePlace} />}
       </div>
       {/* At the end, after the settings: read once, so not in the header. */}
-      <button type="button" className="link-button panel__about" onClick={() => setAboutOpen(true)}>
-        About this map
-      </button>
+      <p className="panel__footer">
+        <button type="button" className="text-link" onClick={() => setAboutOpen(true)}>
+          About this map
+        </button>
+      </p>
       </div>
       {/* Out here and not in LayerInfo: that's in the part of the sheet a finger
           drags, where the dialog couldn't scroll. */}
@@ -401,11 +487,13 @@ const MIN_SCROLL_PX = 88;
 // How far a swipe must move, in pixels, before it counts as a swipe and not a tap.
 const SWIPE_START_PX = 8;
 
-// The bottom sheet on phones. It is always 85% of the screen tall and slides
-// down to show less: all of it ("open"), just the title and score ("peek"),
-// or just the handle ("hidden"). It follows the finger while dragging, then
-// snaps to the nearest position in the direction of the swipe.
-function useSheet(position, onChange) {
+// The bottom sheet on phones. It is nearly as tall as the screen and slides
+// down to show less: most of it ("open"), just the search box and score
+// ("peek"), or just the handle ("hidden"). It follows the finger while
+// dragging, then snaps to the nearest position in the direction of the swipe.
+// While the address box is in use (searching) it's all the way up, whatever
+// its position, and goes back to that after.
+function useSheet(position, onChange, searching) {
   const mobile = useMediaQuery("(max-width: 767px)");
   const panelRef = useRef(null);
   const handleRef = useRef(null);
@@ -436,6 +524,8 @@ function useSheet(position, onChange) {
     const observer = new ResizeObserver(measure);
     observer.observe(peekRef.current);
     observer.observe(panelRef.current);
+    // Its padding follows the height of the map's buttons, as the open position does.
+    observer.observe(panel.querySelector(".panel__more"), { box: "border-box" });
     return () => observer.disconnect();
   }, [mobile]);
 
@@ -444,15 +534,30 @@ function useSheet(position, onChange) {
     if (mobile && position !== "open" && panelRef.current) panelRef.current.scrollTop = 0;
   }, [mobile, position]);
 
-  const restOffset = offsets[position];
+  // An iPhone also pushes the page up to show the box, which the sheet already
+  // has. Not while zoomed in, when moving around the page does the same.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!mobile || !searching || !viewport) return;
+    const undo = () => viewport.scale === 1 && viewport.offsetTop > 0 && window.scrollTo(0, 0);
+    viewport.addEventListener("resize", undo);
+    viewport.addEventListener("scroll", undo);
+    return () => {
+      viewport.removeEventListener("resize", undo);
+      viewport.removeEventListener("scroll", undo);
+    };
+  }, [mobile, searching]);
+
+  const restOffset = searching ? 0 : offsets[position];
   // The top part fills the sheet: when open, it scrolls, and only the handle
   // moves the sheet (see layout.css).
-  const full = mobile && offsets.peek < MIN_SCROLL_PX;
-  const clamp = (y) => Math.min(offsets.hidden, Math.max(0, y));
+  const full = mobile && !searching && offsets.peek - offsets.open < MIN_SCROLL_PX;
+  const clamp = (y) => Math.min(offsets.hidden, Math.max(searching ? 0 : offsets.open, y));
 
   const dragHandlers = mobile
     ? {
         onPointerDown(event) {
+          if (event.target.closest(".search__list")) return; // it scrolls
           if (full && position === "open" && !handleRef.current.contains(event.target)) return;
           drag.current = { y: event.clientY, start: restOffset, moving: false, id: event.pointerId };
         },
@@ -463,6 +568,9 @@ function useSheet(position, onChange) {
           if (!d.moving) {
             if (Math.abs(dy) < SWIPE_START_PX) return;
             d.moving = true;
+            // Caught while it was still sliding: go on from where it is.
+            const panel = panelRef.current;
+            if (panel.getAnimations?.().length) d.start = panel.getBoundingClientRect().top - panel.offsetTop - dy;
             // Only now take over the pointer, so taps on buttons still work.
             event.currentTarget.setPointerCapture(d.id);
           }
@@ -481,6 +589,7 @@ function useSheet(position, onChange) {
           const [next] = ahead.sort((a, b) => Math.abs(a[1] - end) - Math.abs(b[1] - end))[0] ?? [up ? "open" : position];
           dragEndedAt.current = performance.now();
           setDragOffset(null);
+          if (searching) document.activeElement?.blur(); // which ends the search
           onChange(next);
         },
         onPointerCancel() {
@@ -498,11 +607,13 @@ function useSheet(position, onChange) {
     dragHandlers,
     onHandleClick() {
       if (performance.now() - dragEndedAt.current < 300) return;
+      if (searching) return document.activeElement?.blur();
       onChange(TAP_NEXT[position]);
     },
     className: [
       "panel",
       mobile && `panel--${position}`,
+      mobile && searching && "panel--searching",
       full && "panel--full",
       dragOffset !== null && "panel--dragging",
     ]

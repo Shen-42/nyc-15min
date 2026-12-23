@@ -65,7 +65,7 @@ export default function ShareButton({ getLink, wheelchair }) {
       <button
         ref={button}
         type="button"
-        className="button button--link score-actions__share"
+        className="button"
         aria-expanded={wheelchair ? open : undefined}
         onClick={() => (!wheelchair ? share(false) : open ? close() : ask())}
       >
@@ -95,10 +95,10 @@ export default function ShareButton({ getLink, wheelchair }) {
             />
             Include wheelchair mode
           </label>
-          <p id="share-form-note" className="needs__note">
+          <p id="share-form-note" className="hint">
             Without it, the score they see may differ. With it, anyone who sees the link can tell.
           </p>
-          <div className="share-form__buttons">
+          <div className="actions">
             <button type="submit" className="button button--primary">
               {usesShareSheet() ? "Share link" : "Copy link"}
             </button>

@@ -1,7 +1,8 @@
 import { CATEGORIES } from "../data/categories";
+import Icon from "./Icon";
 import { IMPORTANCE, MODES, PRESETS, hasAnyWeight, matchingPreset } from "../data/profiles";
 
-// "Needs: Default, walking". Closed, it's one line. Open, it shows how you
+// "Needs  Default, walking". Closed, it's one line. Open, it shows how you
 // get around and the presets, which is all most people change; the six
 // importance menus are one more click away, under "Customize".
 export default function NeedsProfile({ weights, onChange, mode, onModeChange }) {
@@ -14,24 +15,22 @@ export default function NeedsProfile({ weights, onChange, mode, onModeChange }) 
   }
 
   return (
-    <details className="needs">
-      <summary className="needs__summary">
-        Needs:{" "}
-        <span className="needs__current">
+    <details className="disclosure">
+      <summary className="disclosure__summary">
+        Needs
+        <span className="disclosure__value">
           {preset ? preset.label : "Custom"}, {mode === "wheelchair" ? "wheelchair" : "walking"}
         </span>
-        <span className="needs__change" aria-hidden="true">
-          Change
-        </span>
+        <Icon name="chevron" />
       </summary>
 
-      <div className="needs__body">
-        <div className="needs__presets" role="group" aria-label="Getting around">
+      <div className="disclosure__body">
+        <div className="pick" role="group" aria-label="Getting around">
           {MODES.map((m) => (
             <button
               key={m.id}
               type="button"
-              className="needs__preset"
+              className="pick__option"
               aria-pressed={mode === m.id}
               onClick={() => onModeChange(m.id)}
             >
@@ -40,12 +39,12 @@ export default function NeedsProfile({ weights, onChange, mode, onModeChange }) 
           ))}
         </div>
 
-        <div className="needs__presets" role="group" aria-label="Presets">
+        <div className="pick pick--four" role="group" aria-label="Presets">
           {PRESETS.map((p) => (
             <button
               key={p.id}
               type="button"
-              className="needs__preset"
+              className="pick__option"
               aria-pressed={preset?.id === p.id}
               onClick={() => onChange(p.weights)}
             >
@@ -54,21 +53,24 @@ export default function NeedsProfile({ weights, onChange, mode, onModeChange }) 
           ))}
         </div>
 
-        <details className="needs__more">
-          <summary className="needs__more-summary">Customize</summary>
-          <fieldset className="needs__weights">
+        <details className="disclosure">
+          <summary className="disclosure__summary">
+            Customize
+            <Icon name="chevron" />
+          </summary>
+          <fieldset className="importance">
             <legend className="visually-hidden">How much each kind of place matters</legend>
             {CATEGORIES.map((category) => {
               const value = weights[category.id];
               const onlyOneLeft = value > 0 && Object.values(weights).filter((w) => w > 0).length === 1;
               return (
-                <label key={category.id} className={`needs__row cat-${category.id}`}>
+                <label key={category.id} className={`choice cat-${category.id}`}>
                   <span className="glyph" aria-hidden="true">
                     {category.glyph}
                   </span>
-                  <span className="needs__label">{category.label}</span>
+                  <span className="choice__label">{category.label}</span>
                   <select
-                    className="needs__select"
+                    className="menu"
                     value={value}
                     onChange={(event) => setWeight(category.id, Number(event.target.value))}
                   >

@@ -1,4 +1,6 @@
 import { formatMinutes } from "../data/format";
+import { useMediaQuery } from "../hooks";
+import Icon from "./Icon";
 import { listedPlaces, placeKey } from "../data/nearest";
 
 // hourLabel: "9 pm" when a time is chosen (card 10), otherwise null.
@@ -13,6 +15,8 @@ export default function CategoryRow({ category, result, places, selection, onSel
   const closedCount = result?.closed_count ?? 0;
   const openCount = result?.count ?? 0;
   const first = nearest[0];
+  // On phones a tap shows the places on the map, not below the row.
+  const expands = !useMediaQuery("(max-width: 767px)");
   const counted = result?.counted !== false;
   // One line: "H Mart · 6 min". The full list opens with the row.
   const time = first && `· ${Math.max(1, Math.round(first.minutes))} min`;
@@ -26,7 +30,7 @@ export default function CategoryRow({ category, result, places, selection, onSel
     <li>
       <button
         type="button"
-        className={`category-row cat-${category.id}${counted ? "" : " category-row--off"}`}
+        className={`row category-row cat-${category.id}${counted ? "" : " category-row--off"}`}
         aria-pressed={selected}
         onClick={() => onSelect(selected ? null : { category: category.id, place: null })}
       >
@@ -55,10 +59,11 @@ export default function CategoryRow({ category, result, places, selection, onSel
         ) : (
           <span className="category-row__off">Off</span>
         )}
+        {expands && <Icon name="chevron" />}
       </button>
 
       {selected && !first && onShowGaps && (
-        <div className="nearest nearest--none">
+        <div className="nearest">
           <p>We found no {category.one} within a 15-minute walk, but OpenStreetMap misses some.</p>
           <button type="button" className="button" onClick={() => onShowGaps(category.id)}>
             Show other areas with no {category.one} nearby
@@ -69,14 +74,14 @@ export default function CategoryRow({ category, result, places, selection, onSel
       {selected && (listed.length > 0 || closed.length > 0) && (
         <div className="nearest">
           {listed.length > 0 && (
-            <ol className="nearest-list nearest-list--places" aria-label={`Nearest ${category.label.toLowerCase()}`}>
+            <ol className="nearest-list" aria-label={`Nearest ${category.label.toLowerCase()}`}>
               {listed.map((p) => {
                 const chosen = selection.place === placeKey(p);
                 return (
                   <li key={p.id}>
                     <button
                       type="button"
-                      className="nearest-list__place"
+                      className="row"
                       aria-pressed={chosen}
                       onClick={() => onSelect({ category: category.id, place: chosen ? null : placeKey(p) })}
                     >
@@ -90,7 +95,7 @@ export default function CategoryRow({ category, result, places, selection, onSel
           {closed.length > 0 && (
             <>
               <p className="nearest-list__heading">Closed at {hourLabel}</p>
-              <ul className="nearest-list nearest-list--closed">
+              <ul className="nearest-list">
                 {closed.map((p, i) => (
                   <li key={i}>
                     {placeName({ ...p, status: null }, category)}, {formatMinutes(p.minutes)}

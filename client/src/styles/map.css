@@ -7,7 +7,7 @@
   width: 22px;
   height: 22px;
   font-size: 11px;
-  border: 2px solid #fff; /* keeps markers visible on busy map tiles */
+  border: 2px solid var(--color-surface); /* keeps markers visible on busy map tiles */
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
 }
 
@@ -45,7 +45,7 @@
   width: 13px;
   height: 13px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--color-surface);
   color: var(--color-ink);
   font-size: 10px;
   font-weight: 700;
@@ -78,13 +78,13 @@
   margin: 2px;
   transform: rotate(45deg);
   background: var(--color-ink);
-  border: 2px solid #fff;
+  border: 2px solid var(--color-surface);
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
 }
 
 .barrier-marker__shape > span {
   transform: rotate(-45deg);
-  color: #fff;
+  color: var(--color-surface);
   font-size: 10px;
   font-weight: 700;
   line-height: 1;
@@ -102,7 +102,7 @@
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--color-surface);
   color: var(--color-ink);
   font-size: 20px;
   line-height: 1;
@@ -110,13 +110,28 @@
 }
 
 /* ---- The map's own controls (MapView.jsx) ----
-   Floating over the top of the map. The row itself lets clicks through to
-   the map; only its buttons and menu catch them. */
+   Floating over the top of the map, all on one left edge (--map-edge). The
+   row itself lets clicks through to the map; only its buttons and menu catch
+   them. The map credit is one short line in the top right corner, above it. */
+.map-wrap {
+  --credit-height: 18px;
+  --map-top: env(safe-area-inset-top, 0px);
+}
+
+.map-wrap .maplibregl-ctrl-attrib {
+  height: var(--credit-height);
+  margin: var(--map-top) 0 0;
+  padding: 0 5px;
+  font-size: 11px;
+  line-height: var(--credit-height);
+  white-space: nowrap;
+}
+
 .map-toolbar {
   position: absolute;
-  top: calc(var(--credit-height) + var(--space-2)); /* below the map credit */
-  left: var(--space-3);
-  right: var(--space-3);
+  top: calc(var(--map-top) + var(--credit-height) + var(--space-2));
+  left: var(--map-edge);
+  right: var(--map-edge);
   z-index: 1000; /* above the tiles and shapes, below the panel (1100) */
   display: flex;
   flex-wrap: wrap;
@@ -126,11 +141,30 @@
 
 .map-toolbar > * {
   pointer-events: auto;
-  box-shadow: 0 1px 4px rgb(31 36 48 / 0.25);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-float);
+}
+
+.map-toolbar .pick__option {
+  padding-inline: var(--space-3);
+}
+
+/* "Go to…", a menu of boroughs. */
+.go-to {
+  position: relative;
+  border-radius: var(--radius-sm);
+}
+
+.go-to .menu {
+  border-color: transparent;
+}
+
+.go-to__face {
+  display: none;
 }
 
 /* The zoom buttons go under the toolbar. --toolbar-space is measured
-   in MapView.jsx. The map credit stays in the top right corner, above it. */
+   in MapView.jsx. */
 .map-wrap .maplibregl-ctrl-top-left {
   top: var(--toolbar-space, 0px);
 }
@@ -140,31 +174,73 @@
   z-index: 3;
 }
 
-/* The credit box sits on one short line in the very top right
-   corner, and the toolbar starts just below it. */
-.map-wrap {
-  --credit-height: 18px;
+.map-wrap .maplibregl-ctrl-top-left .maplibregl-ctrl {
+  margin: var(--space-2) 0 0 var(--map-edge);
 }
 
-.map-wrap .maplibregl-ctrl-attrib {
-  height: var(--credit-height);
-  margin: 0;
-  padding: 0 5px;
-  font-size: 11px;
-  line-height: var(--credit-height);
-  white-space: nowrap;
+.map-wrap .maplibregl-ctrl-bottom-left .maplibregl-ctrl {
+  margin: 0 0 calc(var(--map-edge) + var(--safe-bottom)) var(--map-edge);
 }
 
-/* Phones: the three views fill the first row and "Go to…" is on the
-   second. No zoom buttons: phones pinch to zoom. */
-@media (max-width: 767px) {
-  .map-toolbar .segmented {
-    flex: 1 1 100%;
+.map-wrap .maplibregl-ctrl-group {
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-float);
+}
+
+.map-wrap .maplibregl-ctrl-group button {
+  width: var(--tap-target);
+  height: var(--tap-target);
+}
+
+.map-wrap .maplibregl-ctrl-group button:active {
+  background-color: var(--color-fill-press);
+}
+
+/* Where the map is narrow, "Go to" is a pin over two short words, so it fits
+   beside the views. The real menu lies over it, unseen. With large text it
+   takes a second row. */
+@media (max-width: 899px) {
+  .go-to__face {
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 2px;
+    min-width: 50px;
+    height: 100%;
+    min-height: var(--tap-target);
+    padding: var(--space-1) 6px;
+    font-size: 0.75rem;
+    line-height: 1;
+    white-space: nowrap;
   }
 
-  .map-toolbar .segmented__button {
-    flex: 1;
-    padding: 0 var(--space-2);
+  .go-to .menu {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    padding: 0;
+    opacity: 0;
+  }
+
+  .go-to:has(:focus-visible) {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  .go-to:active {
+    background: var(--color-fill-press);
+  }
+}
+
+/* Phones: the views fill the row. No zoom buttons: phones pinch to zoom. */
+@media (max-width: 767px) {
+  .map-toolbar .pick {
+    flex: 1 1 17rem;
+  }
+
+  .map-toolbar .pick__option {
+    padding-inline: 2px;
   }
 
   .map-wrap .maplibregl-ctrl-attrib {
@@ -175,36 +251,6 @@
     display: none;
   }
 }
-
-/* Three views in one bar, the picked one dark, like the panel's toggles. */
-.segmented {
-  display: inline-flex;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
-  overflow: hidden;
-}
-
-.segmented__button {
-  min-height: var(--tap-target);
-  padding: 0 var(--space-3);
-  border: 0;
-  background: transparent;
-  font: inherit;
-  color: var(--color-ink);
-  cursor: pointer;
-}
-
-.segmented__button + .segmented__button {
-  border-left: 1px solid var(--color-line);
-}
-
-.segmented__button[aria-pressed="true"] {
-  background: var(--color-ink);
-  color: var(--color-surface);
-}
-
-/* .map-select ("Go to…") shares its look with the panel's menus: panel.css. */
 
 /* Before any tile has loaded, the map shows this instead of a blank box:
    the land color of the OSM Bright tiles, so a gap reads as blank land. */
@@ -263,13 +309,13 @@
 .map-wrap[data-focus="park"] .cat-park.place-marker--minor .glyph,
 .map-wrap[data-focus="school"] .cat-school.place-marker--minor .glyph {
   transform: none;
-  color: #fff;
+  color: var(--color-surface);
 }
 
 /* The place picked in the panel: bigger than the rest of its category. */
 .map-wrap[data-focus] .place-marker.place-marker--chosen .glyph {
   transform: scale(1.7);
-  color: #fff;
+  color: var(--color-surface);
 }
 
 /* ---- While a spot's results load: a ring pulsing out from it ---- */
@@ -301,25 +347,36 @@
 
 /* ---- A note at a spot that was turned away ("That's in Central Park") ---- */
 .map-note .maplibregl-popup-content {
-  padding: var(--space-2) var(--space-6) var(--space-2) var(--space-3);
+  min-height: var(--tap-target);
+  padding: var(--space-2) var(--tap-target) var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
   font: inherit;
   font-size: var(--text-sm);
   line-height: 1.4;
 }
 
-/* ---- "Shaded: 15-minute walk" (CityMap.jsx, AreaKey) ----
-   A quiet legend in the bottom left corner, where maps keep theirs; on
-   phones, where the sheet covers the bottom, at the top left. */
+.map-note .maplibregl-popup-close-button {
+  width: var(--tap-target);
+  height: var(--tap-target);
+}
+
+/* ---- "Shaded: 15-minute walk" ----
+   In the map's bottom left corner (CityMap.jsx, AreaKey) or, on phones, where
+   the sheet covers it, over the list in the open sheet (ResultsPanel.jsx). */
 .map-key {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: 2px var(--space-2);
-  border-radius: var(--radius-sm);
-  background: rgb(255 255 255 / 0.85);
   color: var(--color-ink);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--text-sm);
+}
+
+.maplibregl-ctrl.map-key {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-float);
 }
 
 /* The same fill and outline as the walk area itself. */
@@ -329,21 +386,4 @@
   border: 2px solid var(--color-walk);
   border-radius: 2px;
   background: rgb(31 36 48 / 0.12);
-}
-
-.map-note .maplibregl-popup-content {
-  min-height: var(--tap-target);
-  padding-right: var(--tap-target);
-}
-
-.map-note .maplibregl-popup-close-button {
-  width: var(--tap-target);
-  height: var(--tap-target);
-}
-
-@media (pointer: coarse) {
-  .map-wrap .maplibregl-ctrl-group button {
-    width: var(--tap-target);
-    height: var(--tap-target);
-  }
 }

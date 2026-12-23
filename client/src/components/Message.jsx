@@ -17,12 +17,12 @@ export default function Message({ kind = "warn", text, onRetry, action }) {
     <div className={`message message--${kind}`} role={kind === "error" ? "alert" : "status"}>
       <p>{text}</p>
       {onRetry && (
-        <button ref={button} type="button" className="button message__retry" onClick={onRetry}>
+        <button ref={button} type="button" className="button" onClick={onRetry}>
           Try again
         </button>
       )}
       {!onRetry && action && (
-        <button ref={button} type="button" className="button message__retry" onClick={action.onClick}>
+        <button ref={button} type="button" className="button" onClick={action.onClick}>
           {action.label}
         </button>
       )}

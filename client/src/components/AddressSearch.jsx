@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { findAddresses } from "../data/geosearch";
+import Icon from "./Icon";
 
 // Typing waits this long after the last key before asking for suggestions.
 const DEBOUNCE_MS = 250;
@@ -17,7 +18,11 @@ const STATUS_TEXT = {
 // one, Escape closes the list (or clears the box if it's already closed).
 // With the box empty, the list shows the last few spots looked at
 // (heuristic 6), and pressing / anywhere jumps to the box (heuristic 7).
-export default function AddressSearch({ onPick, point, recent = [] }) {
+//
+// On phones the sheet moves up while the box is in use, so the suggestions
+// aren't behind the keyboard. onSearching(true or false) says when that starts
+// and ends, and searching, true meanwhile, adds a Cancel button.
+export default function AddressSearch({ onPick, point, recent = [], searching = false, onSearching = () => {} }) {
   const [text, setText] = useState("");
   const [results, setResults] = useState([]);
   const [status, setStatus] = useState(null); // a key of STATUS_TEXT, or null
@@ -92,6 +97,8 @@ export default function AddressSearch({ onPick, point, recent = [] }) {
     setText(result.label);
     setOpen(false);
     setActive(-1);
+    if (searching) input.current?.blur(); // puts the keyboard and the sheet away
+    onSearching(false);
     onPick(result);
   }
 
@@ -115,11 +122,17 @@ export default function AddressSearch({ onPick, point, recent = [] }) {
 
   const showList = open && options.length > 0;
   return (
-    <div className="search" role="search">
+    <div
+      className="search"
+      role="search"
+      onFocus={(event) => event.target === input.current && onSearching(true)}
+      onBlur={(event) => !event.currentTarget.contains(event.relatedTarget) && onSearching(false)}
+    >
       <label htmlFor={`${id}-input`} className="visually-hidden">
         Search an address in New York City
       </label>
       {/* The box, with an ✕ to clear it: phones don't all show one. */}
+      <div className="search__row">
       <div className="search__field">
       <input
         ref={input}
@@ -149,8 +162,10 @@ export default function AddressSearch({ onPick, point, recent = [] }) {
       {text && (
         <button
           type="button"
-          className="search__clear"
+          className="icon-button search__clear"
           aria-label="Clear the search"
+          // The box keeps the focus, so the sheet and keyboard stay put.
+          onMouseDown={(event) => event.preventDefault()}
           onClick={() => {
             setText("");
             setResults([]);
@@ -158,7 +173,21 @@ export default function AddressSearch({ onPick, point, recent = [] }) {
             input.current?.focus();
           }}
         >
-          ✕
+          <Icon name="close" />
+        </button>
+      )}
+      </div>
+      {searching && (
+        <button
+          type="button"
+          className="button button--quiet"
+          onClick={(event) => {
+            setOpen(false);
+            input.current?.blur();
+            event.currentTarget.blur();
+          }}
+        >
+          Cancel
         </button>
       )}
       </div>

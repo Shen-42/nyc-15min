@@ -2,6 +2,7 @@ import { CATEGORY_BY_ID } from "../data/categories";
 import { formatMinutes } from "../data/format";
 import { listedPlaces, placeKey } from "../data/nearest";
 import { placeName } from "./CategoryRow";
+import Icon from "./Icon";
 
 // On phones, what's picked, under the score: "Groceries · nearest 4 min"
 // or "Eataly · 4 min", with a button to clear it. Nothing when nothing
@@ -30,8 +31,8 @@ export default function SelectedRow({ ref, selection, places, onClear }) {
         <span className="category-row__label">{name}</span>
         <span className="category-row__detail">· {detail}</span>
       </span>
-      <button type="button" className="selected-row__clear" aria-label={`Clear ${name}`} onClick={onClear}>
-        ✕
+      <button type="button" className="icon-button" aria-label={`Clear ${name}`} onClick={onClear}>
+        <Icon name="close" />
       </button>
     </div>
   );

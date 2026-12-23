@@ -121,7 +121,7 @@ export default function AuthDialog({ open, onClose, reason, recovering, onRecove
               ? `If an account uses ${sentTo.email}, a link to reset the password is on its way.`
               : `We sent a confirmation link to ${sentTo?.email}. Open it to finish signing up.`}
           </p>
-          <p className="field__hint">It can take a few minutes. Check your spam folder too.</p>
+          <p className="hint">It can take a few minutes. Check your spam folder too.</p>
           <button type="button" className="button button--primary" onClick={() => go("signIn")}>
             Back to sign in
           </button>
@@ -138,7 +138,7 @@ export default function AuthDialog({ open, onClose, reason, recovering, onRecove
             </p>
           )}
           {unconfirmed && (
-            <button type="button" className="button button--link" onClick={resend} disabled={busy}>
+            <button type="button" className="button button--quiet" onClick={resend} disabled={busy}>
               Send the confirmation email again
             </button>
           )}
@@ -170,7 +170,7 @@ export default function AuthDialog({ open, onClose, reason, recovering, onRecove
           )}
 
           {mode === "signUp" && (
-            <p className="field__hint">
+            <p className="hint">
               You must be 13 or older to create an account. See what we keep in{" "}
               <a href="/privacy.html" target="_blank" rel="noreferrer">
                 Privacy and terms
@@ -185,16 +185,16 @@ export default function AuthDialog({ open, onClose, reason, recovering, onRecove
 
           {mode === "signIn" && (
             <div className="dialog__links">
-              <button type="button" className="button button--link" onClick={() => go("forgot")}>
+              <button type="button" className="button button--quiet" onClick={() => go("forgot")}>
                 Forgot your password?
               </button>
-              <button type="button" className="button button--link" onClick={() => go("signUp")}>
+              <button type="button" className="button button--quiet" onClick={() => go("signUp")}>
                 Create an account
               </button>
             </div>
           )}
           {(mode === "signUp" || mode === "forgot") && (
-            <button type="button" className="button button--link" onClick={() => go("signIn")}>
+            <button type="button" className="button button--quiet" onClick={() => go("signIn")}>
               Back to sign in
             </button>
           )}

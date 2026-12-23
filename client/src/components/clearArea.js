@@ -6,18 +6,42 @@ const PHONE = "(max-width: 767px)";
 // only makes things worse.
 const MIN_CLEAR_PX = 120;
 
+// Hidden, the sheet shows a strip at least this tall, to tap the handle in,
+// and all of the handle's label if large text makes that taller.
+const HIDDEN_PX = 44;
+
 // How far the sheet slides down for each of its positions. Worked out from
 // the heights of its parts and not from where it is on screen, so it's right
 // while the sheet is still sliding or has just gained a line.
 export function sheetOffsets(panel) {
+  const style = getComputedStyle(panel);
   const height = panel.clientHeight;
   const handle = panel.querySelector(".sheet-handle").offsetHeight;
-  const peek = panel.querySelector(".panel__peek").offsetHeight;
+  const label = panel.querySelector(".sheet-handle__label");
+  const strip = Math.max(handle, HIDDEN_PX, label ? label.offsetTop + label.offsetHeight + 4 : 0);
+  const peek = panel.querySelector(".panel__peek").offsetHeight - openOnly(panel);
+  // What layout.css keeps clear above the open sheet, and the iPhone's home bar.
+  const open = parseFloat(style.scrollPaddingBottom) || 0;
+  const safe = parseFloat(style.getPropertyValue("--safe-bottom")) || 0;
   return {
-    open: 0,
-    peek: Math.max(0, height - handle - peek - 8),
-    hidden: Math.max(0, height - handle),
+    open,
+    peek: Math.max(open, height - handle - peek - 8 - safe),
+    hidden: Math.max(open, height - strip - safe),
   };
+}
+
+// The room taken by what shows only because the sheet is open: the title and,
+// with large text, the grey lines under the score.
+function openOnly(panel) {
+  if (!panel.matches(".panel--open")) return 0;
+  const header = panel.querySelector(".panel__header--open");
+  const title = header ? header.nextElementSibling.offsetTop - header.offsetTop : 0;
+  const notes = [...panel.querySelectorAll(".score-summary__note")].filter((note) =>
+    getComputedStyle(note).getPropertyValue("--open-only"),
+  );
+  if (!notes.length) return title;
+  const bottom = (el) => el.offsetTop + el.offsetHeight;
+  return title + bottom(notes.at(-1)) - bottom(notes[0].previousElementSibling);
 }
 
 // How much is covered at the map's top and bottom, in pixels, with the sheet
@@ -25,16 +49,11 @@ export function sheetOffsets(panel) {
 function covered(map, sheet) {
   const container = map.getContainer();
   const app = container.closest(".app") ?? container;
-  const toolbar = parseFloat(getComputedStyle(app).getPropertyValue("--toolbar-space")) || 0;
+  const top = parseFloat(getComputedStyle(app).getPropertyValue("--toolbar-space")) || 0;
   const panel = app.querySelector(".panel");
   // Elsewhere the panel sits beside the map and covers nothing.
-  if (!window.matchMedia(PHONE).matches || !panel?.querySelector(".sheet-handle")) return { top: toolbar, bottom: 0 };
-  // On phones, the key to the shaded area sits under the toolbar.
-  const corner = container.querySelector(".maplibregl-ctrl-top-left")?.getBoundingClientRect().bottom ?? 0;
-  return {
-    top: Math.max(toolbar, corner - container.getBoundingClientRect().top),
-    bottom: panel.clientHeight - sheetOffsets(panel)[sheet],
-  };
+  if (!window.matchMedia(PHONE).matches || !panel?.querySelector(".sheet-handle")) return { top, bottom: 0 };
+  return { top, bottom: panel.clientHeight - sheetOffsets(panel)[sheet] };
 }
 
 // The clear part as { top, bottom, left, right } in pixels from the map's

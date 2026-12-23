@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef } from "react";
+import Icon from "../components/Icon";
 
 // A modal built on the native <dialog>: the browser keeps focus inside it,
 // Escape closes it, and the page behind can't be clicked.
@@ -27,8 +28,8 @@ export default function Dialog({ open, onClose, title, children }) {
         <h2 id={titleId} className="dialog__title">
           {title}
         </h2>
-        <button type="button" className="dialog__close" onClick={onClose}>
-          Close
+        <button type="button" className="icon-button" aria-label="Close" onClick={onClose}>
+          <Icon name="close" />
         </button>
       </div>
       {open && children}

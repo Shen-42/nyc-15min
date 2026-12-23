@@ -616,12 +616,16 @@ export default function App() {
   // says, or the link.
   const [start = opened] = [restoreTo, flyTo, fitTo].filter(Boolean).sort((a, b) => b.key - a.key);
 
+  // What the shading on the map is, once it's drawn.
+  const areaLabel = result?.mode === "wheelchair" ? "15 minutes by wheelchair" : "15-minute walk";
+
   return (
     <div className="app">
       <ErrorBoundary name="panel" className="panel">
       <ResultsPanel
         status={status}
         result={result}
+        areaLabel={areaLabel}
         message={message}
         serverDown={serverDown && status !== "loading" && !message?.retry} // else the search speaks for itself
         onRetryHealth={checkHealth}
@@ -704,7 +708,7 @@ export default function App() {
             areaKey={result?.id}
             // A pulsing ring at the spot until the shaded area is drawn.
             pending={status === "loading" || Boolean(result?.areaPending)}
-            areaLabel={result?.mode === "wheelchair" ? "15 minutes by wheelchair" : "15-minute walk"}
+            areaLabel={areaLabel}
             note={mapNote}
             onNoteClose={(key) => setMapNote((n) => (n?.key === key ? null : n))}
             places={openPlaces}
