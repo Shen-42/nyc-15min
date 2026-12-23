@@ -68,6 +68,13 @@
   background: var(--color-control);
 }
 
+.sheet-handle__label {
+  position: absolute;
+  inset: var(--space-4) 0 auto;
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
 /* ---- Address search ----
    The suggestions list sits in the panel's flow, under the box, rather than
    floating over it: on phones the panel clips anything that sticks out. */
@@ -124,6 +131,15 @@
   padding: var(--space-1) var(--space-3);
   line-height: 1.25;
   cursor: pointer;
+}
+
+/* On phones, four and a half rows, which end above the keyboard of a small
+   iPhone. The rest scroll. */
+.panel--searching .search__list {
+  max-height: 198px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
 }
 
 /* The suggestion the arrow keys or the mouse are on. */
@@ -719,6 +735,61 @@
   .panel__top .layer:has(~ .panel__results) {
     padding-bottom: var(--space-4);
     border-bottom: 1px solid var(--color-line);
+  }
+}
+
+/* ---- Phones: the sheet's top is what shows over the map, so it's kept short. ---- */
+@media (max-width: 767px) {
+  .panel {
+    --text-score: 2.75rem;
+    gap: 0;
+  }
+
+  .panel__peek {
+    position: relative; /* over the handle's lower part */
+    gap: var(--space-3);
+  }
+
+  .panel__peek > .panel__results {
+    gap: var(--space-3);
+  }
+
+  .panel__more {
+    padding-top: var(--space-4);
+  }
+
+  /* After a result the title only shows in the open sheet. It's always
+     there for screen readers. */
+  .panel--searching .panel__header,
+  .panel:not(.panel--open) .panel__header--open {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .panel--searching .panel__header .button,
+  .panel:not(.panel--open) .panel__header--open .button {
+    display: none;
+  }
+
+  .score-summary {
+    column-gap: var(--space-3);
+  }
+
+  .score-summary__verdict {
+    font-size: var(--text-base);
+  }
+
+  /* With a legend above it, the spot's score is smaller. */
+  .layer ~ .panel__results {
+    --text-score: 1.5rem;
+  }
+
+  .layer ~ .panel__results .score-summary__verdict {
+    font-size: var(--text-sm);
   }
 }
 

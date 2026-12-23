@@ -197,6 +197,61 @@
   background-color: var(--color-fill-press);
 }
 
+/* Where the map is narrow, "Go to" is a pin over two short words, so it fits
+   beside the views. The real menu lies over it, unseen. With large text it
+   takes a second row. */
+@media (max-width: 899px) {
+  .go-to__face {
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 2px;
+    min-width: 50px;
+    height: 100%;
+    min-height: var(--tap-target);
+    padding: var(--space-1) 6px;
+    font-size: 0.75rem;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .go-to .menu {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    padding: 0;
+    opacity: 0;
+  }
+
+  .go-to:has(:focus-visible) {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  .go-to:active {
+    background: var(--color-fill-press);
+  }
+}
+
+/* Phones: the views fill the row. No zoom buttons: phones pinch to zoom. */
+@media (max-width: 767px) {
+  .map-toolbar .pick {
+    flex: 1 1 17rem;
+  }
+
+  .map-toolbar .pick__option {
+    padding-inline: 2px;
+  }
+
+  .map-wrap .maplibregl-ctrl-attrib {
+    font-size: 10px;
+  }
+
+  .map-wrap .maplibregl-ctrl-group {
+    display: none;
+  }
+}
+
 /* Before any tile has loaded, the map shows this instead of a blank box:
    the land color of the OSM Bright tiles, so a gap reads as blank land. */
 .map-wrap .map {

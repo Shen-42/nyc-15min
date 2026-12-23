@@ -14,7 +14,7 @@ beforeEach(() => {
   document.body.innerHTML = `
     <div class="app" style="--toolbar-space: 124px">
       <aside class="panel"><button class="sheet-handle"></button><div class="panel__peek"></div></aside>
-      <div class="map"><div class="maplibregl-ctrl-top-left"></div></div>
+      <div class="map"></div>
     </div>`;
   const container = document.querySelector(".map");
   sized(container, { clientWidth: 375, clientHeight: 812 });
@@ -29,21 +29,37 @@ afterEach(() => {
 });
 
 it("works out where the sheet rests from the heights of its parts", () => {
-  expect(sheetOffsets(document.querySelector(".panel"))).toEqual({ open: 0, peek: 444, hidden: 652 });
+  expect(sheetOffsets(document.querySelector(".panel"))).toEqual({ open: 0, peek: 444, hidden: 636 });
+});
+
+it("keeps to the open position in the stylesheet, and above an iPhone's home bar", () => {
+  const panel = document.querySelector(".panel");
+  panel.style.scrollPaddingBottom = "92px";
+  panel.style.setProperty("--safe-bottom", "34px");
+  expect(sheetOffsets(panel)).toEqual({ open: 92, peek: 410, hidden: 602 });
+  sized(document.querySelector(".panel__peek"), { offsetHeight: 640 });
+  expect(sheetOffsets(panel).peek).toBe(92);
+});
+
+it("leaves the title out of the peek position when it's there only because the sheet is open", () => {
+  const panel = document.querySelector(".panel");
+  const peek = document.querySelector(".panel__peek");
+  peek.innerHTML = '<div class="panel__header--open"></div><div></div>';
+  sized(peek.lastChild, { offsetTop: 40 });
+  sized(peek.firstChild, { offsetTop: 0 });
+  panel.classList.add("panel--open");
+  expect(sheetOffsets(panel).peek).toBe(484);
+  panel.classList.remove("panel--open"); // out of the flow, so already not counted
+  expect(sheetOffsets(panel).peek).toBe(444);
 });
 
 it("leaves out what the toolbar and the sheet cover on phones", () => {
   expect(clearArea(map, "peek")).toEqual({ top: 124, bottom: 236, left: 0, right: 0 });
-  expect(clearArea(map, "hidden")).toEqual({ top: 124, bottom: 28, left: 0, right: 0 });
+  expect(clearArea(map, "hidden")).toEqual({ top: 124, bottom: 44, left: 0, right: 0 });
 });
 
 it("says there's no room with the sheet open", () => {
   expect(clearArea(map, "open")).toBe(null);
-});
-
-it("leaves out the key under the toolbar", () => {
-  document.querySelector(".maplibregl-ctrl-top-left").getBoundingClientRect = () => ({ bottom: 160 });
-  expect(clearArea(map, "peek").top).toBe(160);
 });
 
 it("counts only the toolbar on wide screens, where the panel is beside the map", () => {

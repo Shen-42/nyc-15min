@@ -19,26 +19,43 @@
   height: 100%;
 }
 
-/* On phones the panel is a bottom sheet, 85% of the screen tall. Closed, it
-   slides down to show only its top (handle, title, score), or only the
-   handle, so the whole map shows. The distance, --sheet-offset, is
-   measured in ResultsPanel.jsx. */
+/* Only the sheet itself reads it, so moving the sheet doesn't restyle
+   everything in it. */
+@property --sheet-offset {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* On phones the panel is a bottom sheet, nearly as tall as the screen, that
+   slides down by --sheet-offset to show less. ResultsPanel.jsx measures how
+   far for each position (clearArea.js):
+     search  all the way up, while the address box is in use
+     open    --sheet-top below the top: 15% of the screen, or 8 px below the
+             map's buttons if that's lower (--toolbar-space, MapView.jsx)
+     peek    the search box, the score, and the buttons under it
+     hidden  the handle
+   What's below the screen when it's open is made up for with padding. */
 .panel {
+  --sheet-top: max(15dvh, calc(var(--toolbar-space, 0px) + var(--space-2)));
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
   z-index: 1100; /* above the map and its controls */
-  /* 85% of the screen, but never over the map's buttons: on a short
-     phone, or when the buttons wrap to two rows, it stops 8 px below
-     them. --toolbar-space is measured in MapView.jsx. */
-  height: min(85dvh, calc(100dvh - var(--toolbar-space, 0px) - var(--space-2)));
+  height: calc(100dvh - var(--space-2));
   overflow-y: auto;
-  padding: 0 var(--space-4) var(--space-4);
+  overscroll-behavior: contain;
+  scroll-padding-bottom: calc(var(--sheet-top) - var(--space-2));
+  padding: 0 var(--panel-edge);
   background: var(--color-surface);
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-  box-shadow: 0 -2px 12px rgb(31 36 48 / 0.18);
-  transform: translateY(var(--sheet-offset, 0px));
+  box-shadow: var(--shadow-sheet);
+  transform: translateY(var(--sheet-offset));
+}
+
+.panel__more {
+  padding-bottom: calc(var(--sheet-top) + var(--space-2) + var(--safe-bottom));
 }
 
 .panel--peek,
@@ -46,9 +63,20 @@
   overflow: hidden;
 }
 
+/* Not even scrolled by the browser, to show the box: it's in sight. */
+.panel--searching {
+  overflow: clip;
+}
+
+/* Hidden, only the handle shows, in a strip tall enough to tap. */
+.panel--hidden:not(.panel--dragging) .panel__peek {
+  visibility: hidden;
+}
+
 /* A finger on the top part moves the sheet instead of scrolling it. When
    the sheet is open, the rest of it below still scrolls as usual. */
-.panel__top {
+.panel__top,
+.sheet-handle {
   touch-action: none;
 }
 
@@ -59,13 +87,23 @@
   touch-action: pan-y;
 }
 
-.sheet-handle {
-  touch-action: none;
+/* Then the buttons under the score stay in sight at the screen's bottom. */
+.panel--full .panel__peek > .actions {
+  position: sticky;
+  bottom: calc(var(--sheet-top) - var(--space-2) + var(--safe-bottom));
+  z-index: 2;
+  padding-block: var(--space-2);
+  background: var(--color-surface);
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .panel:not(.panel--dragging) {
-    transition: transform 250ms ease-out;
+    transition: transform var(--slide);
+  }
+
+  /* Gone once the sheet is down, back at once. */
+  .panel--hidden .panel__peek {
+    transition: visibility 0s 300ms;
   }
 }
 
@@ -73,6 +111,8 @@
   .app {
     display: grid;
     grid-template-columns: var(--panel-width) 1fr;
+    /* Beside an iPhone's notch when it's on its side. */
+    padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
   }
 
   .map-wrap {
@@ -83,11 +123,15 @@
   .panel {
     position: static;
     height: 100dvh;
-    padding: var(--space-6);
+    padding: var(--panel-edge);
     transform: none;
     border-radius: 0;
     border-right: 1px solid var(--color-line);
     box-shadow: none;
+  }
+
+  .panel__more {
+    padding-bottom: 0;
   }
 
   .panel__top {

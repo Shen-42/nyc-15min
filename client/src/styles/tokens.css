@@ -15,8 +15,6 @@
   --color-fill: #eef0f4;
   --color-fill-hover: #e2e5eb;
   --color-fill-press: #d3d7df;
-  --color-surface-sunk: #f3f4f7;
-  --color-hover: #e4e6eb;
   /* Dark controls under the mouse, then pressed. White on them is 10:1 and
      7.2:1. */
   --color-ink-hover: #3a4150;

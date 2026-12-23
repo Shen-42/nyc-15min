@@ -913,6 +913,106 @@ describe("Swiping the sheet on a phone", () => {
   });
 });
 
+describe("The sheet on a phone", () => {
+  let phone;
+  beforeEach(() => {
+    phone = true;
+    vi.stubGlobal("matchMedia", (query) => ({
+      matches: phone && query === "(max-width: 767px)",
+      addEventListener() {},
+      removeEventListener() {},
+    }));
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function () {
+      return this.className === "panel__peek" ? 200 : 24;
+    });
+  });
+  const panel = () => document.querySelector(".panel");
+  const offset = () => panel().style.getPropertyValue("--sheet-offset");
+  const box = () => screen.getByRole("combobox", { name: /^Search/ });
+  const title = () => screen.getByRole("heading", { level: 1, name: "NYC 15-Minute City Explorer" });
+
+  it("opens and closes with the Details button, apart from the handle", async () => {
+    await open("/?" + SPOT);
+    const details = screen.getByRole("button", { name: "Details" });
+    expect(details.closest(".sheet-handle")).toBeNull();
+    expect(details.getAttribute("aria-expanded")).toBe("false");
+    expect(document.getElementById(details.getAttribute("aria-controls")).hasAttribute("inert")).toBe(true);
+    await press("Details");
+    expect(panel().className).toContain("panel--open");
+    expect(details.getAttribute("aria-expanded")).toBe("true");
+    expect(document.getElementById("panel-more").hasAttribute("inert")).toBe(false);
+    await press("Details");
+    expect(panel().className).toContain("panel--peek");
+  });
+
+  it("calls the button Settings before there's a score", async () => {
+    await open("/");
+    expect(screen.queryByRole("button", { name: "Details" })).toBeNull();
+    await press("Settings");
+    expect(panel().className).toContain("panel--open");
+  });
+
+  it("keeps the title for screen readers, in sight only with the sheet open", async () => {
+    await open("/");
+    const header = () => title().closest(".panel__header").className;
+    expect(header()).toBe("panel__header");
+    await mapClick([40.7282, -73.7949]);
+    expect(header()).toContain("panel__header--open");
+    await press("Details");
+    expect(title()).toBeTruthy();
+  });
+
+  it("moves focus to Details when the title is out of sight", async () => {
+    await open(`/?v=2&${SPOT}&needs=${RETIREE}`);
+    await press("Use mine");
+    expect(document.activeElement.textContent).toBe("Details");
+  });
+
+  it("moves up while the address box is in use, and back after", async () => {
+    await open("/?" + SPOT);
+    const peek = offset();
+    expect(peek).not.toBe("0px");
+    await act(async () => box().focus());
+    expect(offset()).toBe("0px");
+    await press("Cancel");
+    expect(offset()).toBe(peek);
+    expect(document.activeElement).not.toBe(box());
+    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+    await act(async () => box().focus());
+    await act(async () => screen.getByRole("button", { name: "Share" }).focus());
+    expect(offset()).toBe(peek);
+  });
+
+  it("goes back down once an address is picked", async () => {
+    localStorage.setItem("nyc15min.recentSpots", JSON.stringify([{ lat: 40.7081, lng: -74.0109, label: "120 Broadway" }]));
+    await open("/");
+    await act(async () => box().focus());
+    expect(offset()).toBe("0px");
+    fireEvent.mouseDown(screen.getByRole("option", { name: /120 Broadway/ }));
+    await wait(1000);
+    expect(offset()).not.toBe("0px");
+    expect(document.activeElement).not.toBe(box());
+  });
+
+  it("stays put for a search on a wide screen", async () => {
+    phone = false;
+    await open("/?" + SPOT);
+    await act(async () => box().focus());
+    expect(panel().className).toBe("panel");
+    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+  });
+
+  it("says what the shading is in the sheet, which covers the map's own label", async () => {
+    await open("/?" + SPOT);
+    expect(document.getElementById("panel-more").textContent).toContain("Shaded: 15-minute walk");
+    cleanup();
+    phone = false;
+    await open("/?" + SPOT);
+    expect(screen.queryByText("Shaded: 15-minute walk")).toBeNull(); // the map says it
+  });
+});
+
 describe("With the server down", () => {
   it("doesn't blame the connection once the server has answered", async () => {
     answer((url) => {

@@ -19,6 +19,7 @@ import { smoothstep } from "../data/gridImage";
 import { clearArea, clearMiddle } from "./clearArea";
 import { MAX_ZOOM, MIN_ZOOM } from "../data/link";
 import { placeKey } from "../data/nearest";
+import { useMediaQuery } from "../hooks";
 import PlaceMarkers from "./PlaceMarkers";
 
 // The base map: Stadia Maps' "OSM Bright" style (green parks, blue water,
@@ -209,20 +210,21 @@ function Restore({ target, skip, pinned }) {
 }
 
 // A small key for the shaded area (heuristic 2: say what the grey means): in
-// the bottom left corner, where maps keep their legends, or on phones, where
-// the results sheet covers the bottom, at the top left under the map buttons.
+// the bottom left corner, where maps keep their legends. On phones the results
+// sheet covers that corner, and the key is in the sheet (ResultsPanel.jsx).
 function AreaKey({ label }) {
   const map = useMap();
+  const phone = useMediaQuery("(max-width: 767px)");
   useEffect(() => {
+    if (phone) return;
     const box = document.createElement("div");
     box.className = "maplibregl-ctrl map-key";
     box.innerHTML = '<span class="map-key__swatch" aria-hidden="true"></span><span class="map-key__label"></span>';
     box.querySelector(".map-key__label").textContent = `Shaded: ${label}`;
     const control = { onAdd: () => box, onRemove: () => box.remove() };
-    const phone = window.matchMedia("(max-width: 767px)").matches;
-    map.addControl(control, phone ? "top-left" : "bottom-left");
+    map.addControl(control, "bottom-left");
     return () => map.removeControl(control);
-  }, [map, label]);
+  }, [map, label, phone]);
   return null;
 }
 
@@ -480,7 +482,6 @@ export default function CityMap({
           {walking && selectedPoint && pending && (
             <MapMarker position={selectedPoint} className="pending-spot" html={PENDING_HTML} size={44} />
           )}
-          {/* The key first, so fitting leaves room for it. */}
           {walking && area && <AreaKey label={areaLabel} />}
           {walking && (
             <FitArea
