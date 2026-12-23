@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CATEGORIES, verdict } from "../data/categories";
 import { useMediaQuery } from "../hooks";
 import AddressSearch from "./AddressSearch";
@@ -74,6 +74,10 @@ export default function ResultsPanel({
   const [helpOpen, setHelpOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [compareOpen, setCompareOpen] = useState(false);
+  // The back button can leave the gap finder while the dialog is open.
+  useEffect(() => {
+    if (view !== "gaps") setCompareOpen(false);
+  }, [view]);
   const titleRef = useRef(null);
   const share = <ShareButton getLink={getLink} wheelchair={mode === "wheelchair"} />;
   // The settings behind the score, named only when they differ from the

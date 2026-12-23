@@ -49,7 +49,7 @@ In the grid built on December 2, 2026, the share of blocks with no grocery store
 >
 > Walking only. Opening hours are ignored. OpenStreetMap misses some places, so some of these blocks may have one. Counted December 2, 2026.
 
-*   Boroughs keep the order of the "Go to…" menu, so a row stays put when the category changes. 
+*   Boroughs keep the order of the "Go to…" menu, so a row stays put when the category changes.
 *   Shares have one decimal. "0%" is only for none at all; anything above it but below 0.1% reads "Under 0.1%" (parks in Manhattan: 1 of 4,667).
 *   The city's share is all its blocks with none over all its blocks, not an average of the five.
 
@@ -57,7 +57,7 @@ In the grid built on December 2, 2026, the share of blocks with no grocery store
 
 **States.** While the borough loads, "Loading…" shows, as now, without the link. If loading fails, the message with "Try again" shows, as now. The dialog itself loads nothing.
 
-**Links and back button.** The dialog isn't in the address, like the site's other dialogs. Its menu changes the map and the address behind it, as the panel's menu does.
+**Links and back button.** The dialog isn't in the address, like the site's other dialogs. Its menu changes the map and the address behind it, as the panel's menu does. Back closes it.
 
 **Accessibility.** A real table with a caption, column headers and row headers. The browser keeps focus in the dialog, Escape closes it, and focus returns to the link. No color or motion carries meaning.
 
@@ -67,14 +67,14 @@ In the grid built on December 2, 2026, the share of blocks with no grocery store
 *   **One share per borough hides differences inside it.** The map shows them.
 *   **OpenStreetMap may cover some boroughs better than others**, and its data can be older than the count. The note says places are missing.
 *   **If a release lacks a borough's grid,** the build leaves the counts out and the link doesn't show, so the city's total is never partial.
-*   **The phone's sheet at peek** grows by one line when a spot is chosen too. Swiping it down shows the map.
+*   **The phone's sheet at peek** is one line taller when a spot is chosen. Swiping it down shows the map.
 
 ## Alternatives Considered
 
 *   **All six categories in one table** (30 numbers). Too wide for a phone. The menu reaches all six.
-*   **Loading all five grid files in the browser.** The same numbers for 837 KB of downloads.
+*   **Loading all five grid files in the browser.** Same numbers, about 859 KB compressed.
 *   **The table in the panel instead of a dialog.** It would cover the map on a phone.
-*   **Only updating the table in the docs.** It is on GitHub, not on the site.
+*   **Only updating the table in the docs.** Few visitors see it.
 *   **Sorting by share.** Reads as a ranking, and rows would jump between categories.
 
 ## Decisions for Kevin
@@ -85,20 +85,20 @@ In the grid built on December 2, 2026, the share of blocks with no grocery store
 
 ## Detailed Implementation Plan
 
-Steps 1 and 2, then 3 to 6, then 7. 
+In this order:
 
-1.  **`client/scripts/gap-counts.mjs`** (create): `gapCounts(file)` returns `{ blocks: outside_park_count, grocery: cells, … }`. Separate, because `fetch-grid.mjs` runs when imported.
-2.  **`client/scripts/fetch-grid.mjs`**: after the loop, read every saved file once and, if there are five, set `index.gaps = { built, boroughs: { [slug]: counts } }`.
+1.  **`client/scripts/gap-counts.mjs`** (create): `gapCounts(file)` returns `{ blocks: outside_park_count, grocery: cells, … }`, and `allGapCounts` returns all five boroughs' or nothing.
+2.  **`client/scripts/fetch-grid.mjs`**: after the loop, read every saved file once and set `index.gaps = { built, boroughs: { [slug]: counts } }`.
 3.  **`client/src/data/useGrid.js`**, **`App.jsx`**: return `gapCounts` (or null) and pass it on.
 4.  **`client/src/components/GapCategory.jsx`** (create): the menu, moved out of `LayerInfo.jsx` unchanged. **`BoroughGaps.jsx`** (create): the dialog. It returns null without counts, sums the city, and formats the date in UTC, or New York would see the day before.
 5.  **`LayerInfo.jsx`**: the link, before Share. **`ResultsPanel.jsx`**: the open state, and `BoroughGaps` next to the other dialogs. Inside `LayerInfo` it would be in the part of the sheet that a finger drags, and couldn't scroll.
-6.  **`client/src/styles/panel.css`**: a `gaps-table` class beside `usage`, which the admin table shares.
+6.  **`client/src/styles/panel.css`**: a `gaps-table` class beside `usage`, which the admin table shares, and rules for narrow screens.
 7.  **`docs/how-it-works.md`, `docs/development.md`, `README.md`**: one sentence each.
 
 ### Tests
 
-*   `gap-counts.test.mjs`: the counts from a small file.
-*   `App.test.jsx`: all six rows, the date, "Under 0.1%", "0%", the menu, closing; no link on the Score map or without counts.
+*   `gap-counts.test.mjs`: the counts, and none unless all five are there.
+*   `App.test.jsx`: the five boroughs and the city, the date, closing on Back, "Under 0.1%", "0%", the menu, closing; no link on the Score map or without counts.
 
 ### Pass/fail checks
 
