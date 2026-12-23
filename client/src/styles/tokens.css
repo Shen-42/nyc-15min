@@ -5,13 +5,22 @@
   /* Text and surfaces. Ink on white is 15.5:1, muted on white 6.2:1. */
   --color-ink: #1f2430;
   --color-muted: #5a6172;
-  --color-line: #d9dce3;
   --color-surface: #ffffff;
+  /* Decorative lines between sections. */
+  --color-line: #d9dce3;
+  /* The edge of a box or menu: 3.4:1 on white (WCAG 1.4.11). */
+  --color-control: #858b99;
+  /* Grey controls and picked rows, then under the mouse, then pressed.
+     Ink on the darkest is still 10.7:1. */
+  --color-fill: #eef0f4;
+  --color-fill-hover: #e2e5eb;
+  --color-fill-press: #d3d7df;
   --color-surface-sunk: #f3f4f7;
-  /* Under the mouse: a light grey for white controls, a lighter ink for
-     dark (picked) ones. Ink on the grey is still 12.9:1. */
   --color-hover: #e4e6eb;
+  /* Dark controls under the mouse, then pressed. White on them is 10:1 and
+     7.2:1. */
   --color-ink-hover: #3a4150;
+  --color-ink-press: #505868;
   --color-focus: #1f2430;
 
   /* Messages */
@@ -24,6 +33,8 @@
 
   /* Destructive actions (delete account). White on it is 7.6:1. */
   --color-danger: #a4161a;
+  --color-danger-hover: #7f1013;
+  --color-danger-press: #5e0b0e;
 
   /* The walking area is neutral so the place colors stand out on the map. */
   --color-walk: #1f2430;
@@ -39,31 +50,48 @@
   --cat-school: #7a5c00;
 
   /* Type: Atkinson Hyperlegible, designed by the Braille Institute for
-     low-vision readers. Scale steps follow a 1.25 ratio. */
+     low-vision readers. */
   --font-body: "Atkinson Hyperlegible", system-ui, sans-serif;
   --text-sm: 0.875rem;
   --text-base: 1rem;
   --text-lg: 1.25rem;
-  --text-score: 4rem;
+  --text-score: 3.5rem;
 
-  /* Spacing, in steps of 4 px */
+  /* Spacing, in steps of 4 px. 8 inside a group, 16 between groups (12 in a
+     phone's sheet at peek), 24 between sections. */
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
   --space-4: 1rem;
   --space-6: 1.5rem;
 
-  --radius-sm: 4px;
-  --radius-lg: 16px;
+  /* The one left edge for everything on the map, and for the panel. */
+  --map-edge: 12px;
+  --panel-edge: var(--space-4);
+
+  --radius-sm: 8px; /* controls */
+  --radius-lg: 16px; /* the sheet and dialogs */
+
+  /* What floats: controls on the map, the sheet, dialogs. */
+  --shadow-float: 0 1px 4px rgb(31 36 48 / 0.28);
+  --shadow-sheet: 0 -2px 12px rgb(31 36 48 / 0.18);
+  --shadow-dialog: 0 8px 32px rgb(31 36 48 / 0.3);
+
+  /* Motion: a press or hover, and the sheet. */
+  --press: 120ms ease-out;
+  --slide: 300ms cubic-bezier(0.32, 0.72, 0, 1);
 
   /* 44 px meets Apple's tap-target guideline and WCAG 2.5.5 (AAA). */
   --tap-target: 44px;
   --panel-width: 360px;
+  /* The iPhone's home bar, when the page reaches under it. */
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 /* Wide screens: a wider panel, so place names fit on one line. */
 @media (min-width: 1280px) {
   :root {
     --panel-width: 400px;
+    --panel-edge: var(--space-6);
   }
 }
