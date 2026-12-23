@@ -140,7 +140,9 @@ Two outlines of the city are in git, since they barely change, with copies for t
 - `server/geo/boroughs.json`: each borough's land, cut to the shoreline, made by `server/scripts/make_boroughs.py` from the Department of City Planning's borough boundaries. Walking areas and the heat map are cut to it, and clicks off it are turned away.
 - `server/geo/city-outline.json`: the city's legal boundary, which runs through the water, made by `server/scripts/make_city_outline.py` from OpenStreetMap. The map greys out everything outside it.
 
-If you change one, the script writes the site's copy too; check that both changed.
+If you change one, the script writes the site's copy too; check that both changed. After changing `boroughs.json`, also update the boroughs' boxes in `client/src/data/city.js`; a site test fails until they match.
+
+The site is built in two parts, so that searching works before the map arrives: the main script, and the map (`CityMap.jsx` and MapLibre), which starts downloading at once but separately. Nothing that `App.jsx` or the panel imports may import `maplibre-gl`, or it all goes back into the main script. `boroughs.json` is downloaded only when the score map or gap finder first opens.
 
 ## Tests
 
@@ -172,7 +174,7 @@ The server tests cover:
 - accounts: missing, forged, expired, and wrong-project tokens; people only seeing and deleting their own places; the two-tab profile conflict; deleting an account; each admin route refused to users; and the exact requests sent to Supabase, with a fake server in place of it
 - unexpected errors: a crashing route answers with a plain message and a request id, keeps its security headers, and leaks nothing; bad input comes back as one sentence
 
-The site tests (Vitest, with jsdom standing in for the browser) cover the 70-second timeout, retrying the shaded area once, readable messages for every kind of failure, the **Try again** button and its focus, the crash screens, decoding the grid files, and finding the borough a spot is in. `App.test.jsx` runs the whole page with a mock in place of the map. It checks that a shared link's settings are never saved to the browser or the account, that old links still open with the visitor's own settings, and that wheelchair mode is in a link only when its box is ticked.
+The site tests (Vitest, with jsdom standing in for the browser) cover the 70-second timeout, retrying the shaded area once, readable messages for every kind of failure, the **Try again** button and its focus, the crash screens, decoding the grid files, and finding the borough a spot is in. `App.test.jsx` runs the whole page with a mock in place of the map. It checks that a shared link's settings are never saved to the browser or the account, that old links still open with the visitor's own settings, and that wheelchair mode is in a link only when its box is ticked. `App.loading.test.jsx` checks that searching works while the map downloads and when it can't be downloaded.
 
 ## Deploy (Render, free plan)
 

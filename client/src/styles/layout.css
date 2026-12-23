@@ -5,6 +5,9 @@
   position: relative;
   height: 100dvh;
   overflow: hidden;
+  /* Not scrolled by moving focus either, which "hidden" allows: focusing a
+     button in a sheet that's still on its way up pushed the toolbar off. */
+  overflow: clip;
 }
 
 .map-wrap {

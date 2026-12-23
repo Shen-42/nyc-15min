@@ -20,11 +20,11 @@ export default function LayerInfo({
   return (
     <section className="layer" aria-labelledby="layer-title">
       <h2 id="layer-title" className="layer__title">
-        {title}: {borough}
+        {borough ? `${title}: ${borough}` : title}
       </h2>
 
       {/* A failure to load shows with the panel's other messages (card 14). */}
-      {!boroughGrid && !gridError && <p className="needs__note">Loading {borough}…</p>}
+      {!boroughGrid && !gridError && <p className="needs__note">Loading{borough && ` ${borough}`}…</p>}
 
       {grid && view === "heat" && (
         <>

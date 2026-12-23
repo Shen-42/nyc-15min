@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { SLOW_REQUEST_MS, apiFetch } from "./api";
 import { fetchArea } from "./area";
 import ErrorBoundary from "./components/ErrorBoundary";
@@ -7,15 +7,25 @@ import AccountDialog from "./account/AccountDialog";
 import AuthDialog from "./account/AuthDialog";
 import { useAccount } from "./account/useAccount";
 import { useAccountData } from "./account/useAccountData";
-import CityMap from "./components/CityMap";
 import MapView from "./components/MapView";
 import ResultsPanel from "./components/ResultsPanel";
-import { BOROUGHS, boroughNear, isInCityLimits } from "./data/city";
+import { BOROUGHS, isInCityLimits } from "./data/city";
+import { boroughNear } from "./data/land";
 import { useGrid } from "./data/useGrid";
+import { useLand } from "./data/useLand";
 import { loadMode, loadWeights, saveMode, saveWeights, weightsToQuery } from "./data/profiles";
 import { pageAddress, readLink, shareLink } from "./data/link";
 import { atQuery, formatHour, nycNow } from "./data/time";
 import { addRecent, describeSpot, loadRecent } from "./data/recent";
+
+// The map's code (MapLibre) is most of the site's script, and searching
+// doesn't need it. So it's a download of its own, started right away, and the
+// panel works meanwhile. Nothing the panel imports may import maplibre-gl.
+const mapCode = import("./components/CityMap").catch((cause) => {
+  throw Object.assign(new Error("The map couldn't be downloaded.", { cause }), { name: "MapDownloadError" });
+});
+mapCode.catch(() => {}); // shown by the map's ErrorBoundary
+const CityMap = lazy(() => mapCode);
 
 const MINUTES = 15;
 // Wait this long after the last change to the needs form before re-scoring,
@@ -75,7 +85,11 @@ export default function App() {
   const [mapView, setMapView] = useState(null);
   // The map position for the page's address: from a link, or once the map has moved.
   const [position, setPosition] = useState(opened.map);
-  const [borough, setBorough] = useState(() => (opened.map ? boroughNear(opened.map.center).name : "Manhattan"));
+  const { land, landError } = useLand(view !== "walk");
+  // From the position alone, so a shared link names the same one. null until
+  // the boroughs' outlines are here to tell.
+  const center = (mapView ?? opened.map)?.center;
+  const borough = useMemo(() => (land && center ? boroughNear(center, land) : null), [land, center]);
   const { grid, boroughGrid, gridError } = useGrid(view, mapView, borough);
   // Where the map should fit to when a borough is picked.
   const [fitTo, setFitTo] = useState(null);
@@ -174,8 +188,6 @@ export default function App() {
   function handleMapMove(next) {
     setMapView(next);
     if (!next.first) setPosition({ center: next.center, zoom: next.zoom });
-    // From the position alone, so a shared link names the same one.
-    setBorough(boroughNear(next.center).name);
   }
 
   // The score map and gap finder explain themselves in the panel, so on
@@ -187,7 +199,6 @@ export default function App() {
 
   function pickBorough(name) {
     const b = BOROUGHS.find((x) => x.name === name);
-    setBorough(name);
     setFitTo({ bounds: b.bounds, key: Date.now() });
   }
 
@@ -458,7 +469,6 @@ export default function App() {
       setView(view);
       setGapCategory(gap ?? "grocery");
       setPosition(map);
-      if (map) setBorough(boroughNear(map.center).name);
       setRestoreTo({ map, point, key: Date.now() });
       if (!point) clearSpot();
       else if (String(point) !== String(pointRef.current)) searchFrom(point);
@@ -502,6 +512,10 @@ export default function App() {
     );
   }
 
+  // Where the map is created: where the latest request made before it arrived
+  // says, or the link.
+  const [start = opened] = [restoreTo, flyTo, fitTo].filter(Boolean).sort((a, b) => b.key - a.key);
+
   return (
     <div className="app">
       <ErrorBoundary name="panel" className="panel">
@@ -537,7 +551,7 @@ export default function App() {
         grid={grid}
         borough={borough}
         boroughGrid={boroughGrid}
-        gridError={gridError}
+        gridError={landError ?? gridError}
         gapCategory={gapCategory}
         onGapCategory={setGapCategory}
         selectedPoint={selectedPoint}
@@ -578,30 +592,34 @@ export default function App() {
       <div className="map-wrap" data-focus={focus ?? undefined}>
         <MapView view={view} onChange={changeView} onPickBorough={pickBorough} />
         <ErrorBoundary name="map">
-        <CityMap
-          selectedPoint={selectedPoint}
-          area={result?.area}
-          areaKey={result?.id}
-          // A pulsing ring at the spot until the shaded area is drawn.
-          pending={status === "loading" || Boolean(result?.areaPending)}
-          areaLabel={result?.mode === "wheelchair" ? "15 minutes by wheelchair" : "15-minute walk"}
-          note={mapNote}
-          onNoteClose={(key) => setMapNote((n) => (n?.key === key ? null : n))}
-          // Closed places leave the map; the panel still lists them.
-          places={(result?.places ?? []).filter((p) => p.status !== "closed")}
-          barriers={result?.barriers ?? []}
-          view={view}
-          grid={grid}
-          weights={weights}
-          gapCategory={gapCategory}
-          sheet={sheet}
-          start={opened}
-          restore={restoreTo}
-          flyTo={flyTo}
-          fitTo={fitTo}
-          onViewChange={handleMapMove}
-          onMapClick={handleMapClick}
-        />
+        {/* Until the map's code arrives, a blank map of the same size and color. */}
+        <Suspense fallback={<div className="map" />}>
+          <CityMap
+            selectedPoint={selectedPoint}
+            area={result?.area}
+            areaKey={result?.id}
+            // A pulsing ring at the spot until the shaded area is drawn.
+            pending={status === "loading" || Boolean(result?.areaPending)}
+            areaLabel={result?.mode === "wheelchair" ? "15 minutes by wheelchair" : "15-minute walk"}
+            note={mapNote}
+            onNoteClose={(key) => setMapNote((n) => (n?.key === key ? null : n))}
+            // Closed places leave the map; the panel still lists them.
+            places={(result?.places ?? []).filter((p) => p.status !== "closed")}
+            barriers={result?.barriers ?? []}
+            view={view}
+            grid={grid}
+            land={land}
+            weights={weights}
+            gapCategory={gapCategory}
+            sheet={sheet}
+            start={start}
+            restore={restoreTo}
+            flyTo={flyTo}
+            fitTo={fitTo}
+            onViewChange={handleMapMove}
+            onMapClick={handleMapClick}
+          />
+        </Suspense>
         </ErrorBoundary>
       </div>
     </div>

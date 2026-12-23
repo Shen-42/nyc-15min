@@ -22,6 +22,21 @@ it("shows a message and a Reload button instead of a blank page", () => {
   expect(document.activeElement).toBe(screen.getByRole("button", { name: "Reload the page" }));
 });
 
+it("says when the map couldn't be downloaded, without taking focus from someone typing", () => {
+  function NoMap() {
+    throw Object.assign(new Error("offline"), { name: "MapDownloadError" });
+  }
+  render(<input aria-label="Search" />);
+  screen.getByLabelText("Search").focus();
+  render(
+    <ErrorBoundary name="map">
+      <NoMap />
+    </ErrorBoundary>
+  );
+  expect(screen.getByRole("alert").textContent).toContain("Search still works.");
+  expect(document.activeElement).toBe(screen.getByLabelText("Search"));
+});
+
 it("keeps the rest of the page working", () => {
   render(
     <>

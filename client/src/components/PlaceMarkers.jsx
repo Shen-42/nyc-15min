@@ -1,4 +1,5 @@
 import { CATEGORY_BY_ID } from "../data/categories";
+import { formatMinutes } from "../data/format";
 import { nearestPlaces } from "../data/nearest";
 import MapMarker from "./MapMarker";
 
@@ -33,9 +34,4 @@ export default function PlaceMarkers({ places }) {
       />
     );
   });
-}
-
-export function formatMinutes(minutes) {
-  const rounded = Math.max(1, Math.round(minutes));
-  return `${rounded} min walk`;
 }
