@@ -234,6 +234,16 @@ export default function App() {
     if (more && !mapFailed && openPlaces.some((p) => p.category === next.category)) setSheet("peek");
   }
 
+  // From a category with nothing in reach to the gap finder for it, with the
+  // spot in the middle and a few kilometers around it. Restored, not fitted, so
+  // it stays in the middle while the panel grows on phones.
+  function showGaps(category) {
+    setGapCategory(category);
+    changeView("gaps");
+    setSheet("peek"); // it was open
+    setRestoreTo({ map: { center: selectedPoint, zoom: 12.5 }, key: Date.now() });
+  }
+
   function pickBorough(name) {
     const b = BOROUGHS.find((x) => x.name === name);
     setFitTo({ bounds: b.bounds, key: Date.now() });
@@ -647,6 +657,7 @@ export default function App() {
         gridError={landError ?? gridError}
         gapCategory={gapCategory}
         onGapCategory={setGapCategory}
+        onShowGaps={mapFailed ? undefined : showGaps}
         selectedPoint={selectedPoint}
         account={account}
         savedPlaces={saved.places}

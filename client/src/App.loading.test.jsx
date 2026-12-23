@@ -76,6 +76,17 @@ it("keeps search working when the map can't be downloaded", async () => {
   expect(screen.getByRole("combobox", { name: /address/i })).toBeTruthy();
 });
 
+it("offers the gap finder for a category with nothing in reach, unless there's no map", async () => {
+  window.history.replaceState(null, "", "/?lat=40.67820&lng=-73.94420");
+  await open();
+  await scoreShown();
+  fireEvent.click(screen.getByRole("button", { name: /^Pharmacies/ }));
+  expect(screen.getByRole("button", { name: "Show other areas with no pharmacy nearby" })).toBeTruthy();
+  map.fail();
+  await screen.findByRole("alert");
+  expect(screen.queryByRole("button", { name: "Show other areas with no pharmacy nearby" })).toBeNull();
+});
+
 it("offers to try again when the boroughs' outlines can't be downloaded, and keeps the map", async () => {
   landWorks = false;
   window.history.replaceState(null, "", "/?view=heat");

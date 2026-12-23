@@ -3,7 +3,9 @@ import { listedPlaces, placeKey } from "../data/nearest";
 
 // hourLabel: "9 pm" when a time is chosen (card 10), otherwise null.
 // selection: what's picked, { category, place }, or null (App.jsx).
-export default function CategoryRow({ category, result, places, selection, onSelect, hourLabel }) {
+// onShowGaps: opens the gap finder for a category, or undefined when it can't
+// answer for this score (by wheelchair, or at a chosen time).
+export default function CategoryRow({ category, result, places, selection, onSelect, hourLabel, onShowGaps }) {
   const selected = selection?.category === category.id;
   const nearest = result?.nearest ?? [];
   const listed = listedPlaces(places, category.id, nearest.length);
@@ -54,6 +56,15 @@ export default function CategoryRow({ category, result, places, selection, onSel
           <span className="category-row__off">Off</span>
         )}
       </button>
+
+      {selected && !first && onShowGaps && (
+        <div className="nearest nearest--none">
+          <p>We found no {category.one} within a 15-minute walk, but OpenStreetMap misses some.</p>
+          <button type="button" className="button" onClick={() => onShowGaps(category.id)}>
+            Show other areas with no {category.one} nearby
+          </button>
+        </div>
+      )}
 
       {selected && (listed.length > 0 || closed.length > 0) && (
         <div className="nearest">

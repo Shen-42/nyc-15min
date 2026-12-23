@@ -16,13 +16,14 @@ export default function LayerInfo({
   onGapCategory,
   onCompare,
   share,
+  titleRef,
 }) {
   const title = view === "heat" ? "Score map" : "Gap finder";
   const compare = onCompare && boroughGrid && view === "gaps";
 
   return (
     <section className="layer" aria-labelledby="layer-title">
-      <h2 id="layer-title" className="layer__title">
+      <h2 id="layer-title" ref={titleRef} className="layer__title" tabIndex={-1}>
         {borough ? `${title}: ${borough}` : title}
       </h2>
 

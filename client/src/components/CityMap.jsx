@@ -471,8 +471,9 @@ export default function CityMap({
             />
           ))}
 
-          {/* Your walk's layers. Hidden in the score map and gap finder, which cover the whole city. */}
-          <WalkShapes area={walking ? area : null} point={walking ? selectedPoint : null} />
+          {/* Your walk's layers. Hidden in the score map and gap finder, which cover the whole city.
+              The gap finder keeps the dot, so you can tell if the spot is in a gap. */}
+          <WalkShapes area={walking ? area : null} point={view === "heat" ? null : selectedPoint} />
           {walking && <BarrierMarkers barriers={barriers} />}
           {walking && <PlaceMarkers places={places} chosen={selection?.place} />}
 

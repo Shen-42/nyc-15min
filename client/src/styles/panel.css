@@ -173,6 +173,19 @@
   font-size: var(--text-sm);
 }
 
+/* Nothing in reach: a sentence, and a button to the gap finder. */
+.nearest--none {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}
+
+.nearest--none .button {
+  padding-block: var(--space-2);
+  color: var(--color-ink);
+  text-align: left;
+}
+
 .nearest-list {
   padding-left: 1.25em;
 }
