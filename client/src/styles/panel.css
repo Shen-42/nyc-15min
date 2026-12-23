@@ -39,6 +39,16 @@
   position: absolute;
 }
 
+/* While a new search runs, the old result stays on screen in grey, still
+   easy to read (6.2:1). */
+.panel__results[aria-busy="true"] :is(p, span, button):not(.glyph) {
+  color: var(--color-muted);
+}
+
+.panel__results[aria-busy="true"] .glyph {
+  opacity: 0.5;
+}
+
 /* The handle at the top of the bottom sheet (phones only). It answers taps
    over 44 px; the search box covers the lower part of that. */
 .sheet-handle {

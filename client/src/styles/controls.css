@@ -48,6 +48,17 @@
   background: transparent;
 }
 
+/* Working on it. The label says so, and stays readable (over 5:1). */
+.button:disabled {
+  color: var(--color-muted);
+  cursor: wait;
+}
+
+:is(.button--primary, .button--danger):disabled {
+  background: var(--color-muted);
+  color: var(--color-surface);
+}
+
 .icon {
   display: block;
   flex: none;
@@ -376,5 +387,65 @@
 
   .dialog__body {
     padding-inline: var(--space-3);
+  }
+}
+
+/* ---- Pressed, on every screen, and under the mouse. On touch screens a
+   hover style would stick after a tap. ---- */
+
+@media (hover: hover) {
+  :is(.button, .icon-button, .pick__option, .disclosure__summary, .row):hover {
+    background-color: var(--color-fill-hover);
+  }
+
+  .menu:hover {
+    background-color: var(--color-fill);
+  }
+
+  :is(.button--primary, .pick__option[aria-pressed="true"]):hover {
+    background-color: var(--color-ink-hover);
+  }
+
+  .button--danger:hover {
+    background-color: var(--color-danger-hover);
+  }
+
+  :is(.text-link, .dialog a):hover {
+    text-decoration-thickness: 2px;
+  }
+}
+
+:is(.button, .icon-button, .pick__option, .menu, .disclosure__summary, .row):active {
+  background-color: var(--color-fill-press);
+}
+
+:is(.button--primary, .pick__option[aria-pressed="true"]):active {
+  background-color: var(--color-ink-press);
+}
+
+.button--danger:active {
+  background-color: var(--color-danger-press);
+}
+
+.text-link:active {
+  color: var(--color-muted);
+}
+
+:is(.button, .icon-button, .pick__option, .menu, .disclosure__summary, .row) {
+  transition: background-color var(--press);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .button,
+  .icon-button {
+    transition: background-color var(--press), transform var(--press);
+  }
+
+  :is(.button, .icon-button):active:not(:disabled) {
+    transform: scale(0.98);
+  }
+
+  .icon--chevron {
+    transition: transform 160ms ease-out;
   }
 }

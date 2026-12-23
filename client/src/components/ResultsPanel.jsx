@@ -306,7 +306,7 @@ export default function ResultsPanel({
           so it's clear something is on its way. */}
       {!result && loading && <ScoreSkeleton />}
 
-      {/* The score and the list are faded while a new search runs. The
+      {/* The score and the list turn grey while a new search runs. The
           settings come after the list: the answer first, then what changes it. */}
       {result && (
         <div className="panel__results" aria-busy={loading}>
