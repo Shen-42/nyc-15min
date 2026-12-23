@@ -100,6 +100,20 @@ const back = async () => {
 const moveMap = (center, zoom) =>
   act(async () => map.props.onViewChange({ bounds: [[40.5, -74.2], [40.6, -74.1]], center, zoom, first: false }));
 
+const mapClick = async (point) => {
+  await act(async () => map.props.onMapClick(point));
+  await wait(1000);
+};
+// Answers some requests differently; undefined leaves a request as it was.
+const answer = (other) => {
+  const usual = fetch.getMockImplementation();
+  fetch.mockImplementation(async (url) => (await other(String(url))) ?? usual(url));
+};
+const failure = (status, body, headers) => ({ ok: false, status, headers: new Headers(headers), json: async () => body });
+const failPlaces = () => answer((url) => (url.includes("/api/places") ? failure(503, {}) : undefined));
+const inPark = () => failure(422, { detail: "That's in Central Park." }, { "X-Suggest": "nearest-street" });
+const oldScore = () => screen.queryByText(/^Score 45 out of 100/);
+
 describe("a shared link's settings", () => {
   const link = `/?v=2&${SPOT}&view=gaps&gap=pharmacy&map=40.58010_-74.15000_11.25&needs=${RETIREE}&at=tue-21`;
 
