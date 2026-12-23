@@ -455,6 +455,112 @@ describe("The first screen", () => {
   });
 });
 
+describe("Compare with a recent spot", () => {
+  const LINK = "Compare with a recent spot";
+  const table = () =>
+    [...screen.getByRole("table").querySelectorAll("tbody tr")].map((tr) => [...tr.children].map((td) => td.textContent));
+  const other = () => table()[0][2];
+  const compare = () => placesRequests().slice(2); // after the two searches
+  const twoSpots = async () => {
+    await open();
+    await mapClick([40.75, -73.98]);
+    await mapClick([40.76, -73.97]);
+  };
+
+  // jsdom doesn't open dialogs.
+  beforeEach(() => {
+    HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+    HTMLDialogElement.prototype.close = function () { this.open = false; };
+  });
+  afterEach(() => {
+    delete HTMLDialogElement.prototype.showModal;
+    delete HTMLDialogElement.prototype.close;
+  });
+
+  it("needs a second spot, and asks for the first one as the score on screen was asked for", async () => {
+    own(weightsOf("student"));
+    await open();
+    await mapClick([40.75, -73.98]);
+    expect(screen.queryByRole("button", { name: LINK })).toBeNull();
+    await mapClick([40.76, -73.97]);
+    await press("Now");
+    const before = { address: window.location.href, stored: writes.length, props: map.props.places };
+    const last = placesRequests().at(-1);
+    const count = placesRequests().length;
+    vi.setSystemTime(new Date("2026-12-24T17:00:00Z")); // the next day
+    listNearest = (category) => (category === "park" ? [] : [{ name: "A place", minutes: 6.4, status: null }]);
+    await press("Score map"); // draws the panel again
+    await press("Your walk");
+    before.address = window.location.href;
+    await press(LINK);
+
+    expect(placesRequests()).toHaveLength(count + 1);
+    const [was, now] = [last, placesRequests().at(-1)].map((url) => new URLSearchParams(url.split("?")[1]));
+    expect(now.get("lat")).toBe("40.75");
+    expect(now.get("lng")).toBe("-73.98");
+    for (const key of ["minutes", "weights", "at"]) expect(now.get(key)).toBe(was.get(key));
+    expect(table().slice(0, 2)).toEqual([["Score", "45", "45"], ["Groceries", "None · 45", "6\u00a0min · 45"]]);
+    expect(screen.getByText("Other spot: 45 out of 100.")).toBeTruthy();
+    expect(screen.getAllByText(/^Using: Student needs · Open at 12 pm on Wednesday$/)).toHaveLength(2);
+    expect({ address: window.location.href, stored: writes.length, props: map.props.places }).toEqual(before);
+  });
+
+  it("numbers names that repeat, and says Off for a category that isn't needed", async () => {
+    const usual = score;
+    answer((url) => {
+      if (!url.includes("/api/places")) return undefined;
+      const off = usual();
+      off.categories.at(-1).counted = false;
+      return json({ amenities: [], score: off, mode: "walk", borough: "Queens" });
+    });
+    await twoSpots();
+    await press(LINK);
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.querySelector("p").textContent).toBe("This spot: A spot in Queens");
+    expect(dialog.querySelector("select").textContent).toBe("A spot in Queens (2)");
+    expect(table().at(-1)).toEqual(["Schools", "None · Off", "None · Off"]);
+  });
+
+  it("offers to try again when that could help", async () => {
+    await twoSpots();
+    const usual = fetch.getMockImplementation();
+    failPlaces();
+    await press(LINK);
+    expect(other()).toBe("…");
+    fetch.mockImplementation(usual);
+    await press("Try again");
+    expect(other()).toBe("45");
+    expect(document.activeElement).toBe(screen.getByRole("dialog").querySelector("select"));
+    await press("Close");
+
+    answer((url) => (url.includes("/api/places") ? failure(429, { detail: "Too many searches." }) : undefined));
+    await press(LINK);
+    expect(screen.getByText("Too many searches.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(oldScore()).toBeTruthy();
+  });
+
+  it("ignores a late answer for a spot no longer picked, and closes with Back", async () => {
+    await twoSpots();
+    await mapClick([40.77, -73.96]);
+    let late;
+    answer((url) => {
+      if (!url.includes("lat=40.76&")) return undefined;
+      return new Promise((done) => (late = () => done(json({ score: { ...score(), score: 99 } }))));
+    });
+    await press(LINK);
+    fireEvent.change(screen.getByRole("dialog").querySelector("select"), { target: { value: "1" } });
+    await wait(0);
+    expect(other()).toBe("45");
+    late();
+    await wait(0);
+    expect(other()).toBe("45");
+    expect(compare().at(-1)).toContain("lat=40.75&");
+    await back();
+    expect(screen.queryByRole("table")).toBeNull();
+  });
+});
+
 describe("the page's address", () => {
   it("follows the view and the map, once they've settled", async () => {
     await open("/?code=abc");

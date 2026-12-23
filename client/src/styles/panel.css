@@ -856,6 +856,59 @@
   height: 100%;
 }
 
+/* ---- Compare spots: a link under the categories, and a .usage table across
+   the whole dialog. ---- */
+.spots-link {
+  align-self: flex-start;
+  justify-self: start;
+  padding: 0;
+  font-size: var(--text-sm);
+}
+
+.spots-menu {
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+}
+
+.spots-menu .needs__select {
+  width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
+.spots-table {
+  width: 100%;
+}
+
+.spots-table tr > :last-child {
+  padding-right: 0;
+}
+
+.spots-table__score {
+  font-weight: 700;
+}
+
+.spots-table thead td {
+  border-bottom: 1px solid var(--color-line);
+}
+
+/* On the narrowest phones, or with large text, less space around the table. */
+@media (max-width: 20.5rem) {
+  .dialog:has(.spots-table) > * {
+    padding-inline: var(--space-3);
+  }
+
+  .dialog:has(.spots-table) .dialog__header {
+    flex-wrap: wrap;
+  }
+
+  .spots-table th,
+  .spots-table td {
+    padding-right: var(--space-2);
+  }
+}
+
 /* ---- Phones: the sheet's top (handle, title, score) is what shows over the
    map, so it's kept short: tighter spacing, a smaller number and title. ---- */
 @media (max-width: 767px) {

@@ -48,7 +48,7 @@ The browser already keeps the last five spots looked at (`client/src/data/recent
 >
 > "None" means none within 15 minutes in OpenStreetMap, which misses some places. Its data is refreshed every month.
 
-*   The menu lists the other recent spots, newest first, and starts at the newest. Map clicks are named after the nearest station, so names can repeat; the second gets "(2)".
+*   The menu lists the other recent spots, newest first, and starts at the newest. Map clicks are named after the nearest station, so names can repeat; the second gets "(2)". A spot from a shared link has no name, so "This spot" is left out.
 *   Settings that aren't the defaults are named as in the panel: "Using: Parent needs · Open at 9 pm on Tuesday".
 *   In wheelchair mode the first note says "by wheelchair". With a time chosen, the second begins: "Places with unknown hours are counted. 'None' means none open within 15 minutes…"
 *   A category that is "Not needed" shows "Off" for its score, as in the panel.
@@ -65,15 +65,15 @@ The browser already keeps the last five spots looked at (`client/src/data/recent
 
 ### Accessibility
 
-The native dialog keeps focus inside, Escape closes it, and focus returns to the link. The table has headers and a hidden caption. When the answer arrives, a hidden status line says "Other spot: 63 out of 100." "Try again" moves focus to the menu.
+The native dialog keeps focus inside, Escape closes it, and focus then returns to the link. The table has headers and a hidden caption. When the answer arrives, a hidden status line says "Other spot: 63 out of 100." "Try again" moves focus to the menu.
 
 ### Privacy
 
-Recent spots stay in the browser, as now. The comparison sends the API the position and settings, as any search does. Nothing goes in the address.
+Recent spots stay in the browser, as now. The comparison sends the API the position and settings, as any search does.
 
 ## Risks & Mitigations
 
-*   **It uses the visitor's search limit** (30 a minute). Opening the dialog or picking another spot sends one request; nothing else does.
+*   **It uses the visitor's search limit** (30 a minute). Opening the dialog, picking another spot, or "Try again" sends one request.
 *   **A first-time visitor won't see it** until a second spot. A spot opened from a shared link isn't kept in the recent list, so it doesn't count.
 *   **A shop missing from OpenStreetMap looks like a difference between the spots.** The note says places are missing.
 
@@ -90,11 +90,9 @@ Recent spots stay in the browser, as now. The comparison sends the API the posit
 
 ## Detailed Implementation Plan
 
-Steps 1 to 5 with the tests, then 6. 
-
 1.  **`client/src/data/recent.js`**: export `samePlace(a, b)`, now inside `addRecent`. `loadRecent` also drops entries without a numeric position.
-2.  **`client/src/App.jsx`**: keep the query behind each score in `result.asked`, from both a search and a re-score.
-3.  **`client/src/components/CompareSpots.jsx`** (create): the dialog. Its position comes from `result.asked`, not the selected spot, which changes before the score does. Closing resets the menu. The request goes through `apiFetch`, with errors from `errors.js` shown by `Message.jsx`. The effect depends on the address asked for and a retry count, and its cleanup makes a late answer ignored. Cells use `score.categories[]` and `formatMinutes`.
+2.  **`client/src/App.jsx`**: keep the query behind each score in `result.asked`, and its day in `result.used`, from both a search and a re-score.
+3.  **`client/src/components/CompareSpots.jsx`** (create): the dialog. Its position comes from `result.asked`, not the selected spot, which changes before the score does. The request goes through `apiFetch`, with errors from `errors.js` shown by `Message.jsx`. The effect depends on the address asked for and a retry count, and its cleanup makes a late answer ignored. Cells use `score.categories[]` and `formatMinutes`.
 4.  **`client/src/components/ResultsPanel.jsx`**: the link in `panel-more`; the dialog beside "How the score works", because `panel-more` is inert when a phone's sheet isn't open.
 5.  **`client/src/styles/panel.css`**: `spots-table`, beside the admin table's `usage`, and rules for narrow screens.
 6.  **`docs/how-it-works.md`**, **`README.md`**: one sentence each.

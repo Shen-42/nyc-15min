@@ -250,6 +250,12 @@ export default function App() {
     return `lat=${point[0]}&lng=${point[1]}&minutes=${MINUTES}${how}`;
   }
 
+  // The settings a score is made with, and the day, which goes on being its day
+  // after midnight.
+  function settingsToday() {
+    return { ...settingsRef.current, weekday: settingsRef.current.weekday ?? nycNow().weekday };
+  }
+
   function placesQuery(point) {
     const { weights, hour, weekday } = settingsRef.current;
     const at = hour === null ? "" : `&at=${atQuery(hour, weekday)}`;
@@ -266,7 +272,8 @@ export default function App() {
     const point = pointRef.current;
     const searchId = latestRequest.current;
     const rescoreId = ++latestRescore.current;
-    const used = settingsRef.current;
+    const used = settingsToday();
+    const asked = placesQuery(point);
     // A new click, or a newer re-score, makes this one out of date.
     const current = () => searchId === latestRequest.current && rescoreId === latestRescore.current;
     // False if the latest search failed or is still running. It then speaks for
@@ -274,7 +281,7 @@ export default function App() {
     const hasScore = () => resultRef.current?.id === searchId;
     if (hasScore()) setStatus("loading");
     try {
-      const res = await apiFetch(`/api/places?${placesQuery(point)}`).catch((err) => {
+      const res = await apiFetch(`/api/places?${asked}`).catch((err) => {
         if (hasScore()) throw err;
       });
       if (!current()) return;
@@ -300,7 +307,7 @@ export default function App() {
       }
       setMessage(null);
       setResult((r) =>
-        r?.id === searchId ? { ...r, used, places: data.amenities, score: data.score, barriers: data.barriers ?? [] } : r
+        r?.id === searchId ? { ...r, used, asked, places: data.amenities, score: data.score, barriers: data.barriers ?? [] } : r
       );
     } catch (err) {
       if (current()) setMessage({ kind: "error", text: failureText(err), retry: tryRescoreAgain });
@@ -315,7 +322,8 @@ export default function App() {
     clearTimeout(rescoreTimer.current); // and one still waiting would repeat this search
     pointRef.current = point;
     const query = baseQuery(point);
-    const used = settingsRef.current;
+    const used = settingsToday();
+    const asked = placesQuery(point);
     setStatus("loading");
     setMessage(null);
     const slow = setTimeout(() => {
@@ -331,7 +339,7 @@ export default function App() {
     );
 
     try {
-      const res = await apiFetch(`/api/places?${placesQuery(point)}`);
+      const res = await apiFetch(`/api/places?${asked}`);
       if (requestId !== latestRequest.current) return;
       if (!res.ok) {
         // 422: the server turned the click away (water, a park, no path
@@ -358,6 +366,7 @@ export default function App() {
       setResult({
         id: requestId,
         used, // the settings it was scored with
+        asked, // the whole query, for asking the same of another spot
         area: null,
         places: data.amenities,
         score: data.score,
@@ -618,7 +627,7 @@ export default function App() {
         weekday={weekday}
         onTimeChange={(nextHour, nextWeekday) => changeSettings({ hour: nextHour, weekday: nextWeekday })}
         used={used}
-        timeLabel={used.hour === null ? null : `${formatHour(used.hour)} on ${used.weekday ?? nycNow().weekday}`}
+        timeLabel={used.hour === null ? null : `${formatHour(used.hour)} on ${used.weekday}`}
         mode={mode}
         onModeChange={(next) => changeSettings({ mode: next })}
         shared={
