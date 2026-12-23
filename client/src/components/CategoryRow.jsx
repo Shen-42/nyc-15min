@@ -1,4 +1,4 @@
-import { formatMinutes } from "./PlaceMarkers";
+import { formatMinutes } from "../data/format";
 
 // hourLabel: "9 pm" when a time is chosen (card 10), otherwise null.
 export default function CategoryRow({ category, result, selected, onSelect, hourLabel }) {

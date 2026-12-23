@@ -1,5 +1,5 @@
 import MapMarker from "./MapMarker";
-import { formatMinutes } from "./PlaceMarkers";
+import { formatMinutes } from "../data/format";
 
 // Corners with no listed curb ramp, in wheelchair mode (card 11). A dark
 // diamond with "!", so the shape alone tells them apart from the round

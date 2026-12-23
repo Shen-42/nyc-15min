@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
+import land from "./data/boroughs.json";
 import { DEFAULT_WEIGHTS, PRESETS } from "./data/profiles";
 
 // The map needs a graphics card, so a mock stands in for it. It keeps the
@@ -44,6 +45,7 @@ beforeEach(() => {
     requests.push(String(url));
     if (url.includes("/api/places")) return json({ amenities: [], score, mode: "walk", borough: "Queens" });
     if (url.includes("/api/area")) return json({ area: { type: "Polygon", coordinates: [] } });
+    if (url.includes("boroughs")) return json(land);
     return json({ files: {} });
   }));
   localStorage.clear();

@@ -5,6 +5,10 @@ const FALLBACK = {
     title: "The map stopped working",
     text: "Your settings are saved. Reload the page to start the map again.",
   },
+  mapDownload: {
+    title: "The map couldn't load",
+    text: "Search still works. Reload the page to try the map again.",
+  },
   panel: {
     title: "The panel stopped working",
     text: "Your settings are saved. Reload the page to start again.",
@@ -31,7 +35,9 @@ export default class ErrorBoundary extends Component {
 
   render() {
     if (!this.state.error) return this.props.children;
-    return <Fallback name={this.props.name} className={this.props.className} />;
+    // App.jsx gives a map that failed to download this name.
+    const name = this.state.error.name === "MapDownloadError" ? "mapDownload" : this.props.name;
+    return <Fallback name={name} className={this.props.className} />;
   }
 }
 
@@ -39,8 +45,11 @@ function Fallback({ name, className = "" }) {
   const button = useRef(null);
   const { title, text } = FALLBACK[name] ?? FALLBACK.app;
 
-  // Move focus to the way out, so keyboard and screen reader users land on it.
-  useEffect(() => button.current?.focus(), []);
+  // Move focus to the way out, so keyboard and screen reader users land on
+  // it, unless they're busy elsewhere, such as typing an address.
+  useEffect(() => {
+    if (document.activeElement === document.body) button.current?.focus();
+  }, []);
 
   return (
     <div className={`crash ${className}`} role="alert">

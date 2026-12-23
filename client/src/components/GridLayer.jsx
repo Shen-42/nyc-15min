@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useMap, useMapEvent } from "./MapMarker";
 import { gridImage } from "../data/gridImage";
-import { LAND_POLYGONS } from "../data/city";
 
 // How much more than the view to draw, on each side, as a share of the
 // view's width and height. Half on each side makes the image twice as wide
@@ -38,7 +37,7 @@ const covers = (outer, inner) =>
 // it or zooms in two levels or more (when it would start to look soft).
 // During a zoom the map stretches the image that's there, so there's never
 // an empty map while the new one is drawn.
-export default function GridLayer({ cells, meta, blank, fill, valueFor, colorFor, sigma, opacity = 0.8 }) {
+export default function GridLayer({ land, cells, meta, blank, fill, valueFor, colorFor, sigma, opacity = 0.8 }) {
   const map = useMap();
   // The area and zoom of the image on the map, or null before the first one.
   const [drawn, setDrawn] = useState(null);
@@ -57,7 +56,7 @@ export default function GridLayer({ cells, meta, blank, fill, valueFor, colorFor
 
   useEffect(() => {
     const area = drawn ?? { ...padded(viewOf(map)), zoom: map.getZoom() };
-    const image = gridImage({ cells, meta, view: area, valueFor, colorFor, sigma, land: LAND_POLYGONS, blank, fill });
+    const image = gridImage({ cells, meta, view: area, valueFor, colorFor, sigma, land, blank, fill });
     // The canvas goes on the map as it is, its corners pinned to the area.
     // The new one goes on before the old one comes off, so nothing flickers.
     const old = shown.current;
@@ -83,7 +82,7 @@ export default function GridLayer({ cells, meta, blank, fill, valueFor, colorFor
       shown.current = id;
     }
     if (old) removeImage(map, old);
-  }, [map, drawn, cells, meta, blank, fill, valueFor, colorFor, sigma, opacity]);
+  }, [map, drawn, land, cells, meta, blank, fill, valueFor, colorFor, sigma, opacity]);
 
   // Take the image away when the layer goes.
   useEffect(

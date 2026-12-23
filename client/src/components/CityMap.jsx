@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 // drawing each frame on the graphics card, instead of stretching a picture
 // and redrawing once the zoom ends.
 import { AttributionControl, LngLatBounds, Map as MapLibreMap, NavigationControl, Popup, setWorkerUrl } from "maplibre-gl";
-import "maplibre-gl/dist/maplibre-gl.css";
 // MapLibre parses tiles in a web worker, which it looks for next to its own
 // file. Vite bundles that file elsewhere, so give it the worker's address.
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
@@ -59,6 +58,8 @@ const EMPTY = { type: "FeatureCollection", features: [] };
 // The walk color, from styles/tokens.css, for the shapes MapLibre draws.
 const walkColor = () => getComputedStyle(document.documentElement).getPropertyValue("--color-walk").trim();
 
+const FIT_PADDING = 20;
+
 // The box around a GeoJSON shape.
 function boundsOf(feature) {
   const bounds = new LngLatBounds();
@@ -69,13 +70,13 @@ function boundsOf(feature) {
 
 // Moves the map to a point, e.g. a saved place (card 13). key changes on
 // every request, so picking the same place twice still moves the map.
-function FlyTo({ target, pinned }) {
+function FlyTo({ target, skip, pinned }) {
   const map = useMap();
   useEffect(() => {
-    if (!target) return;
+    if (!target || skip.includes(target)) return;
     pinned.current = null;
     map.flyTo({ center: lngLat(target.point), zoom: Math.max(map.getZoom(), 14), duration: 600 });
-  }, [map, target, pinned]);
+  }, [map, target, skip, pinned]);
   return null;
 }
 
@@ -88,15 +89,14 @@ function FitArea({ area, areaKey, point, sheet, pinned }) {
   const map = useMap();
   useEffect(() => {
     if (!area) return;
-    const clear = clearArea(map, sheet);
-    if (!clear) return; // sheet open: little map to fit into
+    const padding = areaPadding(map, sheet);
+    if (!padding) return; // sheet open: little map to fit into
     const { clientWidth: width, clientHeight: height } = map.getContainer();
     if (pinned.current && point) {
       const { x, y } = map.project(lngLat(point));
-      if (x > 0 && x < width && y > clear.top && y < height - clear.bottom) return;
+      if (x > 0 && x < width && y > padding.top && y < height - padding.bottom) return;
       pinned.current = null;
     }
-    const padding = { top: clear.top + 8, left: 16, right: 16, bottom: clear.bottom + 16 };
     const bounds = boundsOf(area);
     const visible = new LngLatBounds(
       map.unproject([padding.left, height - padding.bottom]),
@@ -106,6 +106,12 @@ function FitArea({ area, areaKey, point, sheet, pinned }) {
     map.fitBounds(bounds, { padding, maxZoom: 15, duration: 600 });
   }, [map, areaKey]); // eslint-disable-line react-hooks/exhaustive-deps
   return null;
+}
+
+// The room to leave around a walking area, or null if there's too little map.
+function areaPadding(map, sheet) {
+  const clear = clearArea(map, sheet);
+  return clear && { top: clear.top + 8, left: 16, right: 16, bottom: clear.bottom + 16 };
 }
 
 // Puts a link's position ({ center, zoom }) in the middle of the clear part
@@ -120,14 +126,14 @@ function showPosition(map, { center, zoom }) {
 // entry has no position. On phones, the top of the sheet grows as results
 // arrive, so a pinned position is put back in the middle each time it does,
 // until the visitor moves the map.
-function Restore({ target, pinned }) {
+function Restore({ target, skip, pinned }) {
   const map = useMap();
   useEffect(() => {
-    if (!target) return;
+    if (!target || skip.includes(target)) return;
     pinned.current = target.map;
     if (target.map) showPosition(map, target.map);
     else if (target.point) map.easeTo({ center: lngLat(target.point), zoom: Math.max(map.getZoom(), 14), duration: 0 });
-  }, [map, target, pinned]);
+  }, [map, target, skip, pinned]);
   // MapLibre passes on the mouse, touch, or key event behind a visitor's move.
   useMapEvent("movestart", (e) => {
     if (e.originalEvent) pinned.current = null;
@@ -161,13 +167,13 @@ function AreaKey({ label }) {
 }
 
 // Moves the map to a borough picked in the panel (card 15).
-function FitTo({ target, pinned }) {
+function FitTo({ target, skip, pinned }) {
   const map = useMap();
   useEffect(() => {
-    if (!target) return;
+    if (!target || skip.includes(target)) return;
     pinned.current = null;
-    map.fitBounds(target.bounds.map(lngLat), { duration: 600, padding: 20 });
-  }, [map, target, pinned]);
+    map.fitBounds(target.bounds.map(lngLat), { duration: 600, padding: FIT_PADDING });
+  }, [map, target, skip, pinned]);
   return null;
 }
 
@@ -261,6 +267,7 @@ export default function CityMap({
   barriers = [],
   view = "walk",
   grid = null,
+  land = null,
   weights,
   gapCategory,
   sheet = "peek",
@@ -280,11 +287,15 @@ export default function CityMap({
   const [map, setMap] = useState(null);
   // The position a link asked for, until something else moves the map.
   const pinned = useRef(start.map);
+  // Requests made before the map was here. start already covers the latest.
+  const [skip] = useState([restore, flyTo, fitTo]);
   useEffect(() => {
     const m = new MapLibreMap({
       container: container.current,
       style: STYLE_URL,
-      // Where a link says, or Manhattan. Only read once.
+      // Where a link or an early search says, or Manhattan. Only read once.
+      bounds: start.bounds?.map(lngLat),
+      fitBoundsOptions: { padding: FIT_PADDING },
       center: lngLat(start.point ?? CITY_CENTER),
       // MapLibre's zoom levels are one less than Leaflet's for the same view.
       zoom: start.point ? 14 : 12,
@@ -299,6 +310,9 @@ export default function CityMap({
     });
     // Before the style loads, so no tiles are asked for anywhere else.
     if (start.map) showPosition(m, start.map);
+    else if (start.point && area && !pending && areaPadding(m, sheet)) {
+      m.fitBounds(boundsOf(area), { padding: areaPadding(m, sheet), maxZoom: 15, duration: 0 });
+    }
     m.touchZoomRotate.disableRotation();
     // Faster than MapLibre's defaults (1/450 for a mouse wheel, 1/100 for a
     // trackpad), which feel slow. A wheel notch zooms about 0.7 levels, near
@@ -362,7 +376,7 @@ export default function CityMap({
     <div ref={container} className="map">
       {map && (
         <MapContext.Provider value={map}>
-          {layer && <GridLayer cells={grid.cells} meta={grid.meta} {...layer} />}
+          {layer && land && <GridLayer land={land.polygons} cells={grid.cells} meta={grid.meta} {...layer} />}
 
           {stars.map(({ borough, spot }) => (
             <MapMarker
@@ -392,9 +406,9 @@ export default function CityMap({
 
           {note && <Note key={note.key} note={note} onClose={onNoteClose} />}
 
-          <Restore target={restore} pinned={pinned} />
-          <FlyTo target={flyTo} pinned={pinned} />
-          <FitTo target={fitTo} pinned={pinned} />
+          <Restore target={restore} skip={skip} pinned={pinned} />
+          <FlyTo target={flyTo} skip={skip} pinned={pinned} />
+          <FitTo target={fitTo} skip={skip} pinned={pinned} />
           <ViewWatcher onViewChange={onViewChange} />
           <ClickHandler
             onMapClick={(point) => {

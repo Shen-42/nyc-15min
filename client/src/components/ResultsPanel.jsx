@@ -232,6 +232,7 @@ export default function ResultsPanel({
 
       {/* Off screen on phones while the sheet is closed, and then inert, so Tab skips it. */}
       <div id="panel-more" className="panel__more" inert={sheet.mobile && !open}>
+      {!result && loading && <RowsSkeleton />}
       {result && (
         <div className="panel__results" aria-busy={loading}>
           <ul className="category-list" id="category-list">
@@ -310,6 +311,8 @@ function useSheet(position, onChange) {
   const handleRef = useRef(null);
   const peekRef = useRef(null);
   const drag = useRef(null);
+  const positionRef = useRef(position);
+  positionRef.current = position;
   // When the last drag ended. The click that follows a drag isn't a tap.
   const dragEndedAt = useRef(0);
   // How far down the sheet slides for each position, measured.
@@ -323,6 +326,13 @@ function useSheet(position, onChange) {
       if (panelRef.current) setOffsets(sheetOffsets(panelRef.current));
     };
     measure();
+    // The first time, straight there: it was drawn open to be measured, and
+    // would otherwise slide down on every visit.
+    const panel = panelRef.current;
+    panel.style.transition = "none";
+    panel.style.setProperty("--sheet-offset", `${sheetOffsets(panel)[positionRef.current]}px`);
+    panel.getBoundingClientRect(); // applies it before the transition is back
+    panel.style.transition = "";
     const observer = new ResizeObserver(measure);
     observer.observe(peekRef.current);
     observer.observe(panelRef.current);
@@ -392,9 +402,10 @@ function useSheet(position, onChange) {
   };
 }
 
-// Grey blocks shaped like the score and the six category rows, shown while
-// the first search runs. Hidden from screen readers, which hear "Finding
-// what's nearby…" instead.
+// Grey blocks shaped like the score, and below it the six category rows, shown
+// while the first search runs. Each is in the part of the sheet where the real
+// ones go, so nothing moves when they arrive. Hidden from screen readers,
+// which hear "Finding what's nearby…" instead.
 function ScoreSkeleton() {
   return (
     <div className="skeleton" aria-hidden="true">
@@ -405,6 +416,13 @@ function ScoreSkeleton() {
           <span className="skeleton__block skeleton__line skeleton__line--short" />
         </span>
       </div>
+    </div>
+  );
+}
+
+function RowsSkeleton() {
+  return (
+    <div className="skeleton" aria-hidden="true">
       {CATEGORIES.map((c) => (
         <div key={c.id} className="skeleton__row">
           <span className="skeleton__block skeleton__dot" />
