@@ -14,12 +14,10 @@ export default function LayerInfo({
   gridError,
   gapCategory,
   onGapCategory,
-  onCompare,
-  share,
   titleRef,
+  children,
 }) {
   const title = view === "heat" ? "Score map" : "Gap finder";
-  const compare = onCompare && boroughGrid && view === "gaps";
 
   return (
     <section className="layer" aria-labelledby="layer-title">
@@ -32,10 +30,6 @@ export default function LayerInfo({
 
       {grid && view === "heat" && (
         <>
-          <p className="layer__text">
-            How walkable each block is, weighted by your needs. Always on foot, not by wheelchair, at any time of day.
-            Pick a street to see its score.
-          </p>
           {/* A gradient bar with numbers under it and words at both ends, so
               the colors never have to be told apart alone. */}
           <figure className="legend">
@@ -56,23 +50,14 @@ export default function LayerInfo({
               </span>
             </figcaption>
           </figure>
+          <p className="layer__text">Always on foot, not by wheelchair, at any time of day.</p>
         </>
       )}
 
       {boroughGrid && view === "gaps" && (
         <GapText grid={boroughGrid} borough={borough} categoryId={gapCategory} onCategory={onGapCategory} />
       )}
-      {/* With no spot there's no score, so Share goes here instead of under it. */}
-      {(compare || share) && (
-        <div className="score-actions">
-          {compare && (
-            <button type="button" className="button button--link" onClick={onCompare}>
-              Compare boroughs
-            </button>
-          )}
-          {share}
-        </div>
-      )}
+      {children}
     </section>
   );
 }
@@ -81,32 +66,50 @@ function GapText({ grid, borough, categoryId, onCategory }) {
   const category = CATEGORY_BY_ID[categoryId];
   const gap = grid.gaps[categoryId];
   const total = grid.meta.outside_park_count ?? grid.meta.cell_count;
-  const best = gap.best;
-  const where = best && (best.near ? `near ${best.near}` : `at ${best.lat.toFixed(4)}, ${best.lng.toFixed(4)}`);
 
   return (
     <>
       <GapCategory value={categoryId} onChange={onCategory} />
-
       {gap.cells === 0 ? (
         <p className="layer__text">
           Every part of {borough} has a {category.one} within a 15-minute walk.
         </p>
       ) : (
-        <>
-          <p className="layer__text">
-            <strong>
-              {gap.cells.toLocaleString()} of {total.toLocaleString()}
-            </strong>{" "}
-            blocks in {borough} have no {category.one} within a 15-minute walk. They're shaded on the map.
-          </p>
-          {best && (
-            <p className="layer__text">
-              The best spot for a new one (★) is {where}. It would reach{" "}
-              <strong>{best.fixes.toLocaleString()}</strong> blocks that have none.
-            </p>
-          )}
-        </>
+        <p className="layer__text">
+          <strong>
+            {gap.cells.toLocaleString()} of {total.toLocaleString()}
+          </strong>{" "}
+          blocks in {borough} have no {category.one} within a 15-minute walk. They're shaded on the map.
+        </p>
+      )}
+    </>
+  );
+}
+
+// The rest of the explanation, and "Compare boroughs". Right under LayerInfo
+// or, on phones, at the top of what the open sheet adds.
+export function LayerMore({ view, borough, boroughGrid, gapCategory, onCompare }) {
+  if (!boroughGrid) return null;
+  if (view === "heat")
+    return (
+      <p className="layer__text">
+        How walkable each block is, weighted by your needs. Pick a street to see its score.
+      </p>
+    );
+  const { best } = boroughGrid.gaps[gapCategory];
+  const where = best && (best.near ? `near ${best.near}` : `at ${best.lat.toFixed(4)}, ${best.lng.toFixed(4)}`);
+  return (
+    <>
+      {best && (
+        <p className="layer__text">
+          The best spot for a new {CATEGORY_BY_ID[gapCategory].one} in {borough} (★) is {where}. It would reach{" "}
+          <strong>{best.fixes.toLocaleString()}</strong> blocks that have none.
+        </p>
+      )}
+      {onCompare && (
+        <button type="button" className="button" onClick={onCompare}>
+          Compare boroughs
+        </button>
       )}
     </>
   );

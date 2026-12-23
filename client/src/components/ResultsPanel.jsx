@@ -5,7 +5,7 @@ import AddressSearch from "./AddressSearch";
 import CategoryRow from "./CategoryRow";
 import CompareSpots, { comparable } from "./CompareSpots";
 import SelectedRow from "./SelectedRow";
-import LayerInfo from "./LayerInfo";
+import LayerInfo, { LayerMore } from "./LayerInfo";
 import Message from "./Message";
 import { rankText } from "./BoroughPicker";
 import NeedsProfile from "./NeedsProfile";
@@ -81,7 +81,6 @@ export default function ResultsPanel({
     if (view !== "gaps") setCompareOpen(false);
   }, [view]);
   const titleRef = useRef(null);
-  const share = <ShareButton getLink={getLink} wheelchair={mode === "wheelchair"} />;
   // The settings behind the score, named only when they differ from the
   // defaults (heuristic 1): "Using: Parent needs · By wheelchair · Open at 9 pm".
   const preset = matchingPreset(used.weights);
@@ -121,6 +120,60 @@ export default function ResultsPanel({
     setFocusLayer((n) => n + 1);
   }
 
+  const layerMore = view !== "walk" && (
+    <LayerMore
+      view={view}
+      borough={borough}
+      boroughGrid={boroughGrid}
+      gapCategory={gapCategory}
+      onCompare={gapCounts && (() => setCompareOpen(true))}
+    />
+  );
+  // Save spot and Compare, beside Share.
+  const canSave = result && account.enabled && selectedPoint;
+  const spotActions = (
+    <>
+      {canSave && (
+        <SaveSpot
+          key={selectedPoint.join(",")}
+          point={selectedPoint}
+          account={account}
+          onNeedSignIn={onSignIn}
+          onSaved={onPlaceSaved}
+        />
+      )}
+      {canCompare && (
+        <button
+          type="button"
+          className="button"
+          aria-label="Compare with a recent spot"
+          disabled={loading}
+          onClick={() => setSpotsOpen(true)}
+        >
+          Compare
+        </button>
+      )}
+    </>
+  );
+  // Before the first search: right under the address box, one tap to a result.
+  const starting = !result && !loading && view === "walk";
+  const actions = (
+    <div className="actions">
+      {starting && (
+        <Starters
+          onUseLocation={() => {
+            onUseLocation();
+            titleRef.current?.focus(); // the button is about to go
+          }}
+          locating={locating}
+        />
+      )}
+      {(result || view !== "walk") && <ShareButton getLink={getLink} wheelchair={mode === "wheelchair"} />}
+      {spotActions}
+    </div>
+  );
+  const help = <HelpButton onClick={() => setHelpOpen(true)} />;
+
   return (
     <aside
       ref={sheet.panelRef}
@@ -149,30 +202,24 @@ export default function ResultsPanel({
       <div className="panel__header">
         <h1 ref={titleRef} className="panel__title" tabIndex={-1}>NYC 15-Minute City Explorer</h1>
         {/* Signing in is optional: searching never needs an account (card 13). */}
-        {account.enabled &&
-          (account.session ? (
-            <button type="button" className="button button--quiet" onClick={onOpenAccount}>
-              Account
-            </button>
-          ) : (
-            <button type="button" className="button button--quiet" onClick={() => onSignIn()}>
-              Sign in
-            </button>
-          ))}
+        {account.enabled && (
+          <button
+            type="button"
+            className="button button--quiet"
+            onClick={() => (account.session ? onOpenAccount() : onSignIn())}
+          >
+            {account.session ? "Account" : "Sign in"}
+          </button>
+        )}
       </div>
 
       {/* Choosing a spot without the map: by address (keyboard and screen readers). */}
-      <AddressSearch onPick={onPickAddress} point={selectedPoint} recent={recent} />
-      {/* Before the first search, right under the box: one tap to a result. */}
-      {!result && !loading && view === "walk" && (
-        <Starters
-          onUseLocation={() => {
-            onUseLocation();
-            titleRef.current?.focus(); // the button is about to go
-          }}
-          locating={locating}
-        />
-      )}
+      <AddressSearch
+        onPick={onPickAddress}
+        point={selectedPoint}
+        recent={recent}
+      />
+      {starting && actions}
 
       <SharedNotice
         shared={shared}
@@ -203,12 +250,11 @@ export default function ResultsPanel({
           gridError={gridError}
           gapCategory={gapCategory}
           onGapCategory={onGapCategory}
-          onCompare={gapCounts && (() => setCompareOpen(true))}
-          share={!result && share}
           titleRef={layerRef}
-        />
+        >
+          {layerMore}
+        </LayerInfo>
       )}
-
 
       {/* Screen readers announce changes in this region (search started, finished, failed). */}
       <div role="status" aria-live="polite" className="panel__live">
@@ -231,7 +277,7 @@ export default function ResultsPanel({
           so it's clear something is on its way. */}
       {!result && loading && <ScoreSkeleton />}
 
-      {/* The score and the list are faded while a new search runs. The
+      {/* The score and the list turn grey while a new search runs. The
           settings come after the list: the answer first, then what changes it. */}
       {result && (
         <div className="panel__results" aria-busy={loading}>
@@ -240,43 +286,39 @@ export default function ResultsPanel({
               {result.score.score}
               <span className="score-summary__max">/100</span>
             </p>
-            <p className="score-summary__verdict" aria-hidden="true">
-              {verdict(result.score.score)}
-            </p>
-            {/* Cards 12 and 15. Only for walking at any time, which is how the grid was scored. */}
-            {/* The rank is the line people ask about, so the "?" sits at its end. */}
-            {result.score.rank != null && (
-              <p className="score-summary__rank">
-                {/* A no-break space, so the "?" never wraps away from the last word. */}
-                {rankText(result.score.rank)}{"\u00a0"}
-                <HelpButton onClick={() => setHelpOpen(true)} />
+            <div>
+              <p className="score-summary__verdict" aria-hidden="true">
+                {verdict(result.score.score)}
               </p>
-            )}
-            {settingsUsed.length > 0 && (
-              <p className="score-summary__settings">Using: {settingsUsed.join(" · ")}</p>
-            )}
-            {result.mode === "wheelchair" && result.barriers.length > 0 && (
-              <p className="score-summary__detail">
-                {result.barriers.length === 1 ? "1 corner" : `${result.barriers.length} corners`} nearby{" "}
-                {result.barriers.length === 1 ? "has" : "have"} no curb ramp (
-                <span className="barrier-key" aria-hidden="true" />
-                <span className="visually-hidden">dark diamonds on the map</span>).
-              </p>
-            )}
-            {/* One row of links under the text, beside the number. */}
-            <div className="score-actions">
-              {share}
-              {account.enabled && selectedPoint && (
-                <SaveSpot
-                  key={selectedPoint.join(",")}
-                  point={selectedPoint}
-                  account={account}
-                  onNeedSignIn={onSignIn}
-                  onSaved={onPlaceSaved}
-                />
+              {/* Cards 12 and 15. Only for walking at any time, which is how the grid was scored. */}
+              {result.score.rank != null && (
+                <p className="score-summary__note">
+                  <span className="before-help">{rankText(result.score.rank)}</span>
+                  {help}
+                </p>
               )}
-              {/* No rank (wheelchair mode, a time picked): the "?" goes here instead. */}
-              {result.score.rank == null && <HelpButton onClick={() => setHelpOpen(true)} />}
+              {settingsUsed.length > 0 && (
+                <p className="score-summary__note">
+                  <span className={result.score.rank == null ? "before-help" : undefined}>
+                    Using: {settingsUsed.join(" · ")}
+                  </span>
+                  {result.score.rank == null && help}
+                </p>
+              )}
+              {result.score.rank == null && settingsUsed.length === 0 && (
+                <p className="score-summary__note">
+                  <span className="before-help">How is this scored?</span>
+                  {help}
+                </p>
+              )}
+              {result.mode === "wheelchair" && result.barriers.length > 0 && (
+                <p className="score-summary__note">
+                  {result.barriers.length === 1 ? "1 corner" : `${result.barriers.length} corners`} nearby{" "}
+                  {result.barriers.length === 1 ? "has" : "have"} no curb ramp (
+                  <span className="barrier-key" aria-hidden="true" />
+                  <span className="visually-hidden">dark diamonds on the map</span>).
+                </p>
+              )}
             </div>
           </div>
           {/* While the sheet is open, the list itself shows it. */}
@@ -293,6 +335,7 @@ export default function ResultsPanel({
           )}
         </div>
       )}
+      {!starting && actions}
       </div>
       </div>
 
@@ -315,16 +358,6 @@ export default function ResultsPanel({
               />
             ))}
           </ul>
-          {canCompare && (
-            <button
-              type="button"
-              className="button button--quiet spots-link"
-              disabled={loading}
-              onClick={() => setSpotsOpen(true)}
-            >
-              Compare with a recent spot
-            </button>
-          )}
         </div>
       )}
 
@@ -336,9 +369,11 @@ export default function ResultsPanel({
         {account.session && <SavedPlaces places={savedPlaces} onGo={onGoToPlace} onRemove={onRemovePlace} />}
       </div>
       {/* At the end, after the settings: read once, so not in the header. */}
-      <button type="button" className="text-link" onClick={() => setAboutOpen(true)}>
-        About this map
-      </button>
+      <p className="panel__footer">
+        <button type="button" className="text-link" onClick={() => setAboutOpen(true)}>
+          About this map
+        </button>
+      </p>
       </div>
       {/* Out here and not in LayerInfo: that's in the part of the sheet a finger
           drags, where the dialog couldn't scroll. */}
