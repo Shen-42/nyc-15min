@@ -235,6 +235,12 @@ export default function App() {
     return `${baseQuery(point)}&weights=${weightsToQuery(weights)}${at}`;
   }
 
+  // Clears the message first, so that its button gets focus if this fails too.
+  function tryRescoreAgain() {
+    setMessage(null);
+    rescore();
+  }
+
   async function rescore() {
     const point = pointRef.current;
     const searchId = latestRequest.current;
@@ -254,7 +260,7 @@ export default function App() {
       if (!res.ok) {
         if (!hasScore()) return; // the search's own message stays, with its button
         const text = await errorText(res, `Couldn't update the score (error ${res.status}).`);
-        const retry = worthRetrying(res.status) ? rescore : undefined;
+        const retry = worthRetrying(res.status) ? tryRescoreAgain : undefined;
         setMessage({ kind: retry ? "error" : "warn", text, retry });
         return;
       }
@@ -271,7 +277,7 @@ export default function App() {
         r?.id === searchId ? { ...r, used, places: data.amenities, score: data.score, barriers: data.barriers ?? [] } : r
       );
     } catch (err) {
-      if (current()) setMessage({ kind: "error", text: failureText(err), retry: rescore });
+      if (current()) setMessage({ kind: "error", text: failureText(err), retry: tryRescoreAgain });
     } finally {
       if (current() && hasScore()) setStatus("done");
     }

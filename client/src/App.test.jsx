@@ -218,6 +218,33 @@ describe("a shared link's settings", () => {
   });
 });
 
+describe("Focus", () => {
+  it("moves to the title when a message's button goes", async () => {
+    await open("/");
+    let refuse = true;
+    answer((url) => {
+      if (url.includes("/api/nearest-street")) {
+        refuse = false;
+        return json({ lat: 40.7, lng: -73.9 });
+      }
+      return refuse && url.includes("/api/places") ? inPark() : undefined;
+    });
+    await mapClick([40.772, -73.975]);
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Use the nearest street" }));
+    await press("Use the nearest street");
+    expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 }));
+  });
+
+  it("returns to Try again when trying again fails the same way", async () => {
+    await open("/?" + SPOT);
+    await wait(1000);
+    failPlaces();
+    await press("Student");
+    await press("Try again");
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Try again" }));
+  });
+});
+
 describe("wheelchair mode", () => {
   const WARNING = "This score is for walking, not wheelchair access.";
 

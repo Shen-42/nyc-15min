@@ -288,11 +288,15 @@ function Note({ note, onClose }) {
   const latest = useRef(onClose);
   latest.current = onClose;
   useEffect(() => {
-    const popup = new Popup({ className: "map-note", maxWidth: "260px" })
+    const popup = new Popup({ className: "map-note", maxWidth: "260px", focusAfterOpen: false })
       .setLngLat(lngLat(note.point))
       .setText(note.text)
       .addTo(map);
-    const closed = () => latest.current(note.key);
+    const closed = () => {
+      // The close button had focus and is gone: on to the map, not the page.
+      if (document.activeElement === document.body) map.getCanvas().focus({ preventScroll: true });
+      latest.current(note.key);
+    };
     popup.on("close", closed);
     return () => {
       popup.off("close", closed);
