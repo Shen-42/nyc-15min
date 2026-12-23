@@ -129,6 +129,8 @@ export default function App() {
   const rescoreTimer = useRef(null);
   const addressTimer = useRef(null);
   // Read inside async code, where the state values could be stale.
+  const resultRef = useRef(result);
+  resultRef.current = result;
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
   const place = { point: selectedPoint, view, gap: gapCategory, map: position };
@@ -237,13 +239,20 @@ export default function App() {
     const point = pointRef.current;
     const searchId = latestRequest.current;
     const rescoreId = ++latestRescore.current;
+    const used = settingsRef.current;
     // A new click, or a newer re-score, makes this one out of date.
     const current = () => searchId === latestRequest.current && rescoreId === latestRescore.current;
-    setStatus("loading");
+    // False if the latest search failed or is still running. It then speaks for
+    // itself, so this one stays quiet.
+    const hasScore = () => resultRef.current?.id === searchId;
+    if (hasScore()) setStatus("loading");
     try {
-      const res = await apiFetch(`/api/places?${placesQuery(point)}`);
-      if (!current()) return;
+      const res = await apiFetch(`/api/places?${placesQuery(point)}`).catch((err) => {
+        if (hasScore()) throw err;
+      });
+      if (!res || !current()) return;
       if (!res.ok) {
+        if (!hasScore()) return; // the search's own message stays, with its button
         const text = await errorText(res, `Couldn't update the score (error ${res.status}).`);
         const retry = worthRetrying(res.status) ? rescore : undefined;
         setMessage({ kind: retry ? "error" : "warn", text, retry });
@@ -251,14 +260,20 @@ export default function App() {
       }
       const data = await res.json();
       if (!current()) return;
+      // The latest search has no score to update: it failed, or is still
+      // waiting with older settings. Search in full.
+      if (!hasScore()) {
+        findWalkingArea(point);
+        return;
+      }
       setMessage(null);
       setResult((r) =>
-        r?.id === searchId ? { ...r, places: data.amenities, score: data.score, barriers: data.barriers ?? [] } : r
+        r?.id === searchId ? { ...r, used, places: data.amenities, score: data.score, barriers: data.barriers ?? [] } : r
       );
     } catch (err) {
       if (current()) setMessage({ kind: "error", text: failureText(err), retry: rescore });
     } finally {
-      if (current()) setStatus("done");
+      if (current() && hasScore()) setStatus("done");
     }
   }
 
@@ -268,6 +283,7 @@ export default function App() {
     clearTimeout(rescoreTimer.current); // and one still waiting would repeat this search
     pointRef.current = point;
     const query = baseQuery(point);
+    const used = settingsRef.current;
     setStatus("loading");
     setMessage(null);
     const slow = setTimeout(() => {
@@ -308,6 +324,7 @@ export default function App() {
       // sits under the new dot.
       setResult({
         id: requestId,
+        used, // the settings it was scored with
         area: null,
         places: data.amenities,
         score: data.score,
@@ -333,6 +350,7 @@ export default function App() {
       if (requestId !== latestRequest.current) return;
       // fetch() throws when the server can't be reached at all, or when the
       // request timed out.
+      setResult(null);
       setMessage({ kind: "error", text: failureText(err), retry: () => findWalkingArea(point) });
       setStatus("done");
       return;
@@ -529,6 +547,8 @@ export default function App() {
 
   // Closed places leave the map; the panel still lists them.
   const openPlaces = (result?.places ?? []).filter((p) => p.status !== "closed");
+  // The settings behind the score on screen.
+  const used = result?.used ?? settings;
   // What's picked. A place that a new time or way of getting around has
   // closed or put out of reach gives way to its category.
   const selection = picked && {
@@ -560,7 +580,8 @@ export default function App() {
         hour={hour}
         weekday={weekday}
         onTimeChange={(nextHour, nextWeekday) => changeSettings({ hour: nextHour, weekday: nextWeekday })}
-        timeLabel={hour === null ? null : `${formatHour(hour)} on ${weekday ?? nycNow().weekday}`}
+        used={used}
+        timeLabel={used.hour === null ? null : `${formatHour(used.hour)} on ${used.weekday ?? nycNow().weekday}`}
         mode={mode}
         onModeChange={(next) => changeSettings({ mode: next })}
         shared={

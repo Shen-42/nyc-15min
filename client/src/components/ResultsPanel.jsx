@@ -37,6 +37,7 @@ export default function ResultsPanel({
   hour,
   weekday,
   onTimeChange,
+  used,
   timeLabel,
   mode,
   onModeChange,
@@ -74,7 +75,7 @@ export default function ResultsPanel({
   const share = <ShareButton getLink={getLink} wheelchair={mode === "wheelchair"} />;
   // The settings behind the score, named only when they differ from the
   // defaults (heuristic 1): "Using: Parent needs · By wheelchair · Open at 9 pm".
-  const preset = matchingPreset(weights);
+  const preset = matchingPreset(used.weights);
   const settingsUsed = [
     preset?.id === "default" ? null : preset ? `${preset.label} needs` : "Custom needs",
     result?.mode === "wheelchair" ? "By wheelchair" : null,
@@ -135,7 +136,7 @@ export default function ResultsPanel({
       </div>
 
       {/* Choosing a spot without the map: by address (keyboard and screen readers). */}
-      <AddressSearch onPick={onPickAddress} recent={recent} />
+      <AddressSearch onPick={onPickAddress} point={selectedPoint} recent={recent} />
       {/* Before the first search, right under the box: one tap to a result. */}
       {!result && !loading && view === "walk" && <Starters onUseLocation={onUseLocation} locating={locating} />}
 
@@ -270,7 +271,7 @@ export default function ResultsPanel({
                 places={places}
                 selection={selection}
                 onSelect={select}
-                hourLabel={timeLabel && formatHour(hour)}
+                hourLabel={timeLabel && formatHour(used.hour)}
               />
             ))}
           </ul>
