@@ -29,7 +29,7 @@ client/                    React site
   scripts/gap-counts.mjs   each borough's gap counts, for "Compare boroughs"
   src/hooks.js             media query hook (phone or desktop layout)
   src/account/             sign-in, account, and admin dialogs, saving places and profiles
-  src/styles/              tokens, base, layout, panel, and map CSS
+  src/styles/              tokens, base, layout, controls, panel, and map CSS
 server/                    FastAPI API
   main.py                  routes, caching, timing
   rate_limit.py            per-visitor rate limit, in Redis or memory
