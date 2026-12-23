@@ -1302,3 +1302,134 @@
   position: absolute;
   inset: -8px 0 -15px;
 }
+
+/* ---- Large text ----
+   The panel's width is fixed while its text grows with the browser's text
+   size, so these follow the panel's width in rem, not the screen's. 17.9rem
+   is just under a 320 px phone's 18rem at the usual size (which keeps its
+   layout) and over the 17.5rem of a 390 px phone with 20 px text. */
+.panel__peek,
+.panel__more {
+  container-type: inline-size;
+}
+
+@container (max-width: 17.9rem) {
+  .category-row,
+  .selected-row {
+    gap: var(--space-1);
+  }
+
+  .category-row {
+    padding-inline: var(--space-1) 0;
+  }
+
+  .nearest {
+    padding-inline: calc(var(--space-1) + 28px + var(--space-1)) 0;
+  }
+
+  /* The label, name, and time wrap like a sentence; the time stays whole. */
+  .category-row__line {
+    display: block;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .selected-row__text {
+    flex-wrap: wrap;
+    white-space: normal;
+  }
+
+  .category-row__time {
+    white-space: nowrap;
+  }
+
+  .save-spot__row,
+  .share-form__buttons {
+    flex-wrap: wrap;
+  }
+
+  .save-spot__row .field__input {
+    flex-basis: 100%;
+  }
+
+  /* Each menu goes under its label. */
+  .needs__row,
+  .layer__select {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .needs__row .needs__select {
+    grid-column: 1 / -1;
+    width: 100%;
+    min-width: 0;
+    margin-bottom: var(--space-2);
+  }
+
+  .layer__select .needs__label {
+    white-space: normal;
+  }
+}
+
+/* The score's text goes under the number. The number is smaller on phones,
+   so there side by side stays the shorter layout for longer. */
+@media (min-width: 768px) {
+  @container (max-width: 17.9rem) {
+    .score-summary {
+      display: block;
+    }
+  }
+}
+
+@media (max-width: 767px) {
+  @container (max-width: 15rem) {
+    .score-summary {
+      display: block;
+    }
+  }
+}
+
+/* As wide as the panel, not as its box and buttons would like to be. */
+.save-spot__form {
+  min-width: 0;
+}
+
+/* "Change" goes to a second line when it doesn't fit. */
+.needs__summary {
+  flex-wrap: wrap;
+}
+
+/* ---- Unseen tap areas: 44 px where the text button is shorter ----
+   Share and Save spot reach up, because on a phone the sheet at peek ends
+   right under them. "?" stays on top where they meet. */
+.score-actions .button--link {
+  position: relative;
+}
+
+.score-actions .button--link::after {
+  content: "";
+  position: absolute;
+  inset: -12px 0 0;
+}
+
+.help-button {
+  z-index: 1;
+}
+
+@media (max-width: 767px) {
+  .sheet-handle,
+  .panel__header .button--link {
+    position: relative;
+  }
+
+  .sheet-handle::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 -12px;
+  }
+
+  .panel__header .button--link::after {
+    content: "";
+    position: absolute;
+    inset: -8px 0 -4px;
+  }
+}

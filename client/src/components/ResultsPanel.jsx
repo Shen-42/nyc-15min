@@ -337,6 +337,10 @@ const HANDLE_LABELS = {
 // open back to peek. Swiping down from peek hides it.
 const TAP_NEXT = { hidden: "peek", peek: "open", open: "peek" };
 
+// With less than this below the sheet's top part, about two categories, there's
+// too little for a finger to scroll the open sheet by.
+const MIN_SCROLL_PX = 88;
+
 // How far a swipe must move, in pixels, before it counts as a swipe and not a tap.
 const SWIPE_START_PX = 8;
 
@@ -384,11 +388,15 @@ function useSheet(position, onChange) {
   }, [mobile, position]);
 
   const restOffset = offsets[position];
+  // The top part fills the sheet: when open, it scrolls, and only the handle
+  // moves the sheet (see layout.css).
+  const full = mobile && offsets.peek < MIN_SCROLL_PX;
   const clamp = (y) => Math.min(offsets.hidden, Math.max(0, y));
 
   const dragHandlers = mobile
     ? {
         onPointerDown(event) {
+          if (full && position === "open" && !handleRef.current.contains(event.target)) return;
           drag.current = { y: event.clientY, start: restOffset, moving: false, id: event.pointerId };
         },
         onPointerMove(event) {
@@ -409,9 +417,11 @@ function useSheet(position, onChange) {
           if (!d?.moving) return;
           const end = clamp(d.start + event.clientY - d.y);
           // The positions past the start in the direction of the swipe; of
-          // those, the one nearest to where the finger let go.
-          const ahead = Object.entries(offsets).filter(([, y]) => (end < d.start ? y < d.start : y > d.start));
-          const [next] = ahead.sort((a, b) => Math.abs(a[1] - end) - Math.abs(b[1] - end))[0] ?? [position];
+          // those, the one nearest to where the finger let go. With none left
+          // above, the sheet is open (with large text, peek can be as tall).
+          const up = event.clientY < d.y;
+          const ahead = Object.entries(offsets).filter(([, y]) => (up ? y < d.start : y > d.start));
+          const [next] = ahead.sort((a, b) => Math.abs(a[1] - end) - Math.abs(b[1] - end))[0] ?? [up ? "open" : position];
           dragEndedAt.current = performance.now();
           setDragOffset(null);
           onChange(next);
@@ -433,7 +443,12 @@ function useSheet(position, onChange) {
       if (performance.now() - dragEndedAt.current < 300) return;
       onChange(TAP_NEXT[position]);
     },
-    className: ["panel", mobile && `panel--${position}`, dragOffset !== null && "panel--dragging"]
+    className: [
+      "panel",
+      mobile && `panel--${position}`,
+      full && "panel--full",
+      dragOffset !== null && "panel--dragging",
+    ]
       .filter(Boolean)
       .join(" "),
     // A CSS variable is the one inline style: the offset is measured, not designed.

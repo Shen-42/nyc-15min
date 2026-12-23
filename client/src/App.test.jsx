@@ -603,6 +603,69 @@ describe("picking a category or place in the panel", () => {
   });
 });
 
+// The sheet is measured, and jsdom measures everything as 0, so the heights
+// are given: the panel 600 px tall, and the part that shows at peek.
+describe("Swiping the sheet on a phone", () => {
+  const phone = (peek) => {
+    vi.stubGlobal("matchMedia", (query) => ({
+      matches: query === "(max-width: 767px)",
+      addEventListener() {},
+      removeEventListener() {},
+    }));
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function () {
+      return this.className === "panel__peek" ? peek : 32;
+    });
+    HTMLElement.prototype.setPointerCapture = () => {};
+  };
+  afterEach(() => delete HTMLElement.prototype.setPointerCapture);
+
+  const swipe = async (dy, from = ".panel__top") => {
+    const top = document.querySelector(from);
+    fireEvent.pointerDown(top, { clientY: 400, pointerId: 1 });
+    fireEvent.pointerMove(top, { clientY: 400 + dy, pointerId: 1 });
+    fireEvent.pointerUp(top, { clientY: 400 + dy, pointerId: 1 });
+    await wait(1000);
+  };
+  const position = () => document.querySelector(".panel").className.match(/panel--(open|peek|hidden)/)[1];
+
+  it("goes up and down one position at a time, and stays open on another swipe up", async () => {
+    phone(200);
+    await open("/?" + SPOT);
+    expect(position()).toBe("peek");
+    expect(document.querySelector(".panel--full")).toBeNull();
+    await swipe(-300);
+    expect(position()).toBe("open");
+    await swipe(-100);
+    expect(position()).toBe("open");
+    await swipe(300);
+    expect(position()).toBe("peek");
+    await swipe(200);
+    expect(position()).toBe("hidden");
+    await swipe(100);
+    expect(position()).toBe("hidden");
+  });
+
+  it("opens from peek when large text already fills the sheet", async () => {
+    phone(700);
+    await open("/?" + SPOT);
+    expect(position()).toBe("peek");
+    await swipe(-100);
+    expect(position()).toBe("open");
+  });
+
+  it("scrolls the top part, and moves by the handle only, when that part fills the open sheet", async () => {
+    phone(500);
+    await open("/?" + SPOT);
+    await swipe(-100);
+    expect(document.querySelector(".panel--open.panel--full")).toBeTruthy();
+    await swipe(300, ".score-summary");
+    expect(position()).toBe("open");
+    await swipe(60, ".sheet-handle");
+    expect(position()).toBe("peek");
+  });
+});
+
 describe("With the server down", () => {
   it("doesn't blame the connection once the server has answered", async () => {
     answer((url) => {
