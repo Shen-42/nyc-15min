@@ -13,6 +13,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { allGapCounts } from "./gap-counts.mjs";
 
 const CLIENT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const RELEASE_FILE = join(CLIENT, "..", "server", "data-release.json");
@@ -73,6 +74,10 @@ async function main() {
   // Remove grid files from older releases.
   const keep = new Set(Object.values(index.files).map((p) => p.slice("files/".length)));
   for (const old of readdirSync(FILES)) if (!keep.has(old)) unlinkSync(join(FILES, old));
+
+  // Each borough's gaps, for comparing them.
+  const read = (path) => JSON.parse(readFileSync(join(OUT, path), "utf8"));
+  index.gaps = allGapCounts(Object.fromEntries(Object.entries(index.files).map(([slug, path]) => [slug, read(path)])));
 
   writeFileSync(join(OUT, "index.json"), JSON.stringify(index));
   console.log(`Grid for the score map: ${Object.keys(index.files).length} boroughs from release ${release.tag}`);

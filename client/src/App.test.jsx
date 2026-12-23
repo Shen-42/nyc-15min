@@ -445,6 +445,97 @@ describe("an old link, with only a spot", () => {
   });
 });
 
+describe("Compare boroughs", () => {
+  const boroughs = {
+    manhattan: { blocks: 4667, grocery: 16, pharmacy: 21, park: 1 },
+    brooklyn: { blocks: 14949, grocery: 1084, pharmacy: 2546, park: 196 },
+    queens: { blocks: 21462, grocery: 3107, pharmacy: 5627, park: 632 },
+    bronx: { blocks: 8071, grocery: 1864, pharmacy: 2493, park: 0 },
+    "staten-island": { blocks: 9847, grocery: 4254, pharmacy: 3800, park: 818 },
+  };
+  const borough = {
+    meta: { origin: [40.5, -74.2], step: [0.0009, 0.0012], categories: ["grocery", "pharmacy", "park"], outside_park_count: 9847 },
+    cells: [],
+    gaps: { grocery: { cells: 4254, best: null }, pharmacy: { cells: 3800, best: null }, park: { cells: 818, best: null } },
+    parks: [],
+    water: [],
+  };
+  const grids = (gaps) =>
+    answer((url) => {
+      if (url.includes("index.json")) return json({ files: { "staten-island": "files/si.json" }, gaps });
+      if (url.includes("si.json")) return json(borough);
+    });
+  const overStatenIsland = async (address) => {
+    await open(address);
+    await moveMap([40.58, -74.15], 11);
+    await wait(1000);
+  };
+  const rows = () =>
+    [...screen.getByRole("table").querySelectorAll("tbody tr")].map((tr) => [...tr.children].map((td) => td.textContent));
+
+  // jsdom doesn't open dialogs.
+  beforeEach(() => {
+    HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+    HTMLDialogElement.prototype.close = function () { this.open = false; };
+  });
+  afterEach(() => {
+    delete HTMLDialogElement.prototype.showModal;
+    delete HTMLDialogElement.prototype.close;
+  });
+
+  it("shows every borough's share and the city's, for the category picked there", async () => {
+    grids({ built: "2026-12-02", boroughs });
+    await overStatenIsland("/?view=gaps&gap=pharmacy");
+    await press("Compare boroughs");
+    expect(screen.getByRole("table", { name: "Blocks with no pharmacy within a 15-minute walk" })).toBeTruthy();
+    expect(rows()).toEqual([
+      ["Manhattan", "0.4%", "21 of 4,667"],
+      ["Brooklyn", "17.0%", "2,546 of 14,949"],
+      ["Queens", "26.2%", "5,627 of 21,462"],
+      ["Bronx", "30.9%", "2,493 of 8,071"],
+      ["Staten Island", "38.6%", "3,800 of 9,847"],
+      ["New York City", "24.6%", "14,487 of 58,996"],
+    ]);
+    expect(screen.getByText(/Counted December 2, 2026\.$/)).toBeTruthy();
+
+    const menu = screen.getByRole("dialog").querySelector("select");
+    fireEvent.change(menu, { target: { value: "park" } });
+    await wait(0);
+    expect(rows()[0]).toEqual(["Manhattan", "Under 0.1%", "1 of 4,667"]);
+    expect(rows()[3]).toEqual(["Bronx", "0%", "0 of 8,071"]);
+    expect(map.props.gapCategory).toBe("park");
+
+    await press("Close");
+    expect(screen.queryByRole("table")).toBeNull();
+  });
+
+  it("closes when Back leaves the gap finder", async () => {
+    grids({ built: "2026-12-02", boroughs });
+    await open(`/?${SPOT}`);
+    await mapClick([40.58, -74.15]);
+    await press("Gap finder");
+    await moveMap([40.58, -74.15], 11);
+    await wait(1000);
+    await press("Compare boroughs");
+    expect(screen.getByRole("table")).toBeTruthy();
+    await back();
+    expect(map.props.view).toBe("walk");
+    expect(screen.queryByRole("table")).toBeNull();
+  });
+
+  it("is only on the gap finder, and only when the counts are there", async () => {
+    grids({ built: "2026-12-02", boroughs });
+    await overStatenIsland("/?view=heat");
+    expect(screen.getByRole("heading", { name: /^Score map/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Compare boroughs" })).toBeNull();
+    cleanup();
+    grids(undefined);
+    await overStatenIsland("/?view=gaps&gap=pharmacy");
+    expect(screen.getByText(/3,800 of 9,847/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Compare boroughs" })).toBeNull();
+  });
+});
+
 describe("The first screen", () => {
   it("explains the score, in your walk only", async () => {
     await open("/");

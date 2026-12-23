@@ -810,6 +810,53 @@
   border-bottom: 1px solid var(--color-line);
 }
 
+/* ---- Compare boroughs: a .usage table across the whole dialog, with the
+   city set apart from the boroughs. ---- */
+.gaps-table {
+  width: 100%;
+}
+
+.gaps-table caption {
+  padding-bottom: var(--space-2);
+  font-weight: 700;
+}
+
+.gaps-table tr > :last-child {
+  padding-right: 0;
+}
+
+.gaps-table tbody tr:last-child > * {
+  border-top: 1px solid var(--color-line);
+}
+
+/* On the narrowest phones, or with large text, the menu goes under its label. */
+@media (max-width: 20.5rem) {
+  .dialog .layer__select {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .dialog .layer__select .needs__select {
+    grid-column: 1 / -1;
+  }
+}
+
+/* With larger text still, less space around the table, and "Close" on a line
+   of its own. */
+@media (max-width: 18rem) {
+  .dialog:has(.gaps-table) > * {
+    padding-inline: var(--space-2);
+  }
+
+  .dialog:has(.gaps-table) .dialog__header {
+    flex-wrap: wrap;
+  }
+
+  .gaps-table th,
+  .gaps-table td {
+    padding-right: var(--space-1);
+  }
+}
+
 /* ---- Messages with a Try again button, and crash screens (card 14) ---- */
 
 .message {

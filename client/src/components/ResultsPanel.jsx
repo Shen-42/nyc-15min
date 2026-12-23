@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CATEGORIES, verdict } from "../data/categories";
 import { useMediaQuery } from "../hooks";
 import AddressSearch from "./AddressSearch";
@@ -13,6 +13,7 @@ import SavedPlaces from "../account/SavedPlaces";
 import Starters from "./Starters";
 import Dialog from "../account/Dialog";
 import About from "./About";
+import BoroughGaps from "./BoroughGaps";
 import ShareButton from "./ShareButton";
 import { matchingPreset } from "../data/profiles";
 import SaveSpot from "../account/SaveSpot";
@@ -45,6 +46,7 @@ export default function ResultsPanel({
   grid,
   borough,
   boroughGrid,
+  gapCounts,
   gridError,
   gapCategory,
   onGapCategory,
@@ -71,6 +73,11 @@ export default function ResultsPanel({
   // room in the panel until asked for.
   const [helpOpen, setHelpOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [compareOpen, setCompareOpen] = useState(false);
+  // The back button can leave the gap finder while the dialog is open.
+  useEffect(() => {
+    if (view !== "gaps") setCompareOpen(false);
+  }, [view]);
   const titleRef = useRef(null);
   const share = <ShareButton getLink={getLink} wheelchair={mode === "wheelchair"} />;
   // The settings behind the score, named only when they differ from the
@@ -177,6 +184,7 @@ export default function ResultsPanel({
           gridError={gridError}
           gapCategory={gapCategory}
           onGapCategory={onGapCategory}
+          onCompare={gapCounts && (() => setCompareOpen(true))}
           share={!result && share}
         />
       )}
@@ -301,6 +309,15 @@ export default function ResultsPanel({
         About this map
       </button>
       </div>
+      {/* Out here and not in LayerInfo: that's in the part of the sheet a finger
+          drags, where the dialog couldn't scroll. */}
+      <BoroughGaps
+        open={compareOpen}
+        onClose={() => setCompareOpen(false)}
+        counts={gapCounts}
+        categoryId={gapCategory}
+        onCategory={onGapCategory}
+      />
       <About open={aboutOpen} onClose={() => setAboutOpen(false)} />
       <Dialog open={helpOpen} onClose={() => setHelpOpen(false)} title="How the score works">
         <div className="dialog__body">

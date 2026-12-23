@@ -10,7 +10,8 @@ import { combineGrids, loadBoroughGrid, loadGridIndex } from "./grid";
 //   mapView: the part of the city in view ({ bounds, center }), or null.
 //   borough: the borough the score map and gap finder describe.
 // Returns every loaded borough's grid combined, the borough's own grid, and
-// { text, retry } if loading failed.
+// { text, retry } if loading failed. gapCounts is every borough's gaps in
+// numbers, from the index, or null.
 export function useGrid(view, mapView, borough) {
   // gridIndex says which file holds each borough; grids holds the loaded ones by slug.
   const [gridIndex, setGridIndex] = useState(null);
@@ -48,6 +49,7 @@ export function useGrid(view, mapView, borough) {
   return {
     grid,
     boroughGrid,
+    gapCounts: gridIndex?.gaps ?? null,
     gridError: gridError && { ...gridError, retry: () => setGridAttempt((n) => n + 1) },
   };
 }

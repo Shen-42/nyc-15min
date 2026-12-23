@@ -97,7 +97,7 @@ export default function App() {
   // the boroughs' outlines are here to tell.
   const center = (mapView ?? opened.map)?.center;
   const borough = useMemo(() => (land && center ? boroughNear(center, land) : null), [land, center]);
-  const { grid, boroughGrid, gridError } = useGrid(view, mapView, borough);
+  const { grid, boroughGrid, gapCounts, gridError } = useGrid(view, mapView, borough);
   // Where the map should fit to when a borough is picked.
   const [fitTo, setFitTo] = useState(null);
   // Accounts (card 13): who is signed in, their saved places, and which
@@ -634,6 +634,7 @@ export default function App() {
         grid={grid}
         borough={borough}
         boroughGrid={boroughGrid}
+        gapCounts={gapCounts}
         gridError={landError ?? gridError}
         gapCategory={gapCategory}
         onGapCategory={setGapCategory}

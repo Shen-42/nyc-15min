@@ -26,6 +26,7 @@ client/                    React site
   src/data/                categories, needs presets, New York time, links, heat map colors and image,
                            the boroughs' land and the city's outline, loading the grid files
   scripts/fetch-grid.mjs   copies the grid files into public/grid/ before dev and build
+  scripts/gap-counts.mjs   each borough's gap counts, for "Compare boroughs"
   src/hooks.js             media query hook (phone or desktop layout)
   src/account/             sign-in, account, and admin dialogs, saving places and profiles
   src/styles/              tokens, base, layout, panel, and map CSS
