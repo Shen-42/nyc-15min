@@ -18,6 +18,7 @@ import { cellScore, heatColor, hexToRgb, inPark, isGap } from "../data/grid";
 import { smoothstep } from "../data/gridImage";
 import { clearArea, clearMiddle } from "./clearArea";
 import { MAX_ZOOM, MIN_ZOOM } from "../data/link";
+import { placeKey } from "../data/nearest";
 import PlaceMarkers from "./PlaceMarkers";
 
 // The base map: Stadia Maps' "OSM Bright" style (green parks, blue water,
@@ -107,6 +108,49 @@ function FitArea({ area, areaKey, point, sheet, pinned }) {
   }, [map, areaKey]); // eslint-disable-line react-hooks/exhaustive-deps
   return null;
 }
+
+// When a category or a place is picked in the panel, brings its markers and
+// the spot into the clear part of the map. On phones, where picking one moves
+// the sheet to peek, that goes for both. Elsewhere the map shows more, and
+// only a picked place that's out of view moves it.
+function FitSelection({ selection, places, point, pinned }) {
+  const map = useMap();
+  const { category, place } = selection;
+  useEffect(() => {
+    const phone = window.matchMedia("(max-width: 767px)").matches;
+    const picked = places.filter((p) => (place ? placeKey(p) === place : p.category === category));
+    const clear = clearArea(map, "peek");
+    if (!picked.length || !point || !clear || (!phone && !place)) return;
+    const { clientWidth: width, clientHeight: height } = map.getContainer();
+    const spots = [point, ...picked.map((p) => [p.lat, p.lng])];
+    const inView = spots.every((spot) => {
+      const { x, y } = map.project(lngLat(spot));
+      return (
+        x >= SELECTION_MARGIN &&
+        x <= width - SELECTION_MARGIN &&
+        y >= clear.top + SELECTION_MARGIN &&
+        y <= height - clear.bottom - SELECTION_MARGIN
+      );
+    });
+    if (inView) return;
+    pinned.current = null;
+    const bounds = spots.reduce((box, spot) => box.extend(lngLat(spot)), new LngLatBounds());
+    map.fitBounds(bounds, {
+      padding: {
+        top: clear.top + SELECTION_MARGIN,
+        bottom: clear.bottom + SELECTION_MARGIN,
+        left: SELECTION_MARGIN,
+        right: SELECTION_MARGIN,
+      },
+      maxZoom: 16,
+      duration: 600,
+    });
+  }, [map, category, place]); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
+}
+
+// Room for a whole marker and its badge around the places that were picked.
+const SELECTION_MARGIN = 28;
 
 // The room to leave around a walking area, or null if there's too little map.
 function areaPadding(map, sheet) {
@@ -264,6 +308,7 @@ export default function CityMap({
   area,
   areaKey,
   places,
+  selection = null,
   barriers = [],
   view = "walk",
   grid = null,
@@ -393,7 +438,7 @@ export default function CityMap({
           {/* Your walk's layers. Hidden in the score map and gap finder, which cover the whole city. */}
           <WalkShapes area={walking ? area : null} point={walking ? selectedPoint : null} />
           {walking && <BarrierMarkers barriers={barriers} />}
-          {walking && <PlaceMarkers places={places} />}
+          {walking && <PlaceMarkers places={places} chosen={selection?.place} />}
 
           {walking && selectedPoint && pending && (
             <MapMarker position={selectedPoint} className="pending-spot" html={PENDING_HTML} size={44} />
@@ -402,6 +447,10 @@ export default function CityMap({
           {walking && area && <AreaKey label={areaLabel} />}
           {walking && (
             <FitArea area={area} areaKey={area ? areaKey : null} point={selectedPoint} sheet={sheet} pinned={pinned} />
+          )}
+          {/* After the area, so that a selection has the last word on where the map goes. */}
+          {walking && selection && (
+            <FitSelection selection={selection} places={places} point={selectedPoint} pinned={pinned} />
           )}
 
           {note && <Note key={note.key} note={note} onClose={onNoteClose} />}

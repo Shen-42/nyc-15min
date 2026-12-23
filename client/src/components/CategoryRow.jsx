@@ -1,8 +1,12 @@
 import { formatMinutes } from "../data/format";
+import { listedPlaces, placeKey } from "../data/nearest";
 
 // hourLabel: "9 pm" when a time is chosen (card 10), otherwise null.
-export default function CategoryRow({ category, result, selected, onSelect, hourLabel }) {
+// selection: what's picked, { category, place }, or null (App.jsx).
+export default function CategoryRow({ category, result, places, selection, onSelect, hourLabel }) {
+  const selected = selection?.category === category.id;
   const nearest = result?.nearest ?? [];
+  const listed = listedPlaces(places, category.id, nearest.length);
   const closed = result?.closed ?? [];
   const closedCount = result?.closed_count ?? 0;
   const openCount = result?.count ?? 0;
@@ -21,7 +25,7 @@ export default function CategoryRow({ category, result, selected, onSelect, hour
         type="button"
         className={`category-row cat-${category.id}${counted ? "" : " category-row--off"}`}
         aria-pressed={selected}
-        onClick={() => onSelect(selected ? null : category.id)}
+        onClick={() => onSelect(selected ? null : { category: category.id, place: null })}
       >
         <span className="glyph" aria-hidden="true">
           {category.glyph}
@@ -49,15 +53,25 @@ export default function CategoryRow({ category, result, selected, onSelect, hour
         )}
       </button>
 
-      {selected && (nearest.length > 1 || closed.length > 0) && (
+      {selected && (listed.length > 0 || closed.length > 0) && (
         <div className="nearest">
-          {nearest.length > 0 && (
-            <ol className="nearest-list" aria-label={`Nearest ${category.label.toLowerCase()}`}>
-              {nearest.map((p, i) => (
-                <li key={i}>
-                  {placeName(p, category)}, {formatMinutes(p.minutes)}
-                </li>
-              ))}
+          {listed.length > 0 && (
+            <ol className="nearest-list nearest-list--places" aria-label={`Nearest ${category.label.toLowerCase()}`}>
+              {listed.map((p) => {
+                const chosen = selection.place === placeKey(p);
+                return (
+                  <li key={p.id}>
+                    <button
+                      type="button"
+                      className="nearest-list__place"
+                      aria-pressed={chosen}
+                      onClick={() => onSelect({ category: category.id, place: chosen ? null : placeKey(p) })}
+                    >
+                      {placeName(p, category)}, {formatMinutes(p.minutes)}
+                    </button>
+                  </li>
+                );
+              })}
             </ol>
           )}
           {closed.length > 0 && (
@@ -80,7 +94,7 @@ export default function CategoryRow({ category, result, selected, onSelect, hour
 
 // "Duane Reade (hours unknown)" when a time is chosen and OpenStreetMap
 // has no hours for the place. With no name listed, what it is: "A pharmacy".
-function placeName(place, category) {
+export function placeName(place, category) {
   const name = place.name ?? `A ${category.one}`;
   return place.status === "unknown" ? `${name} (hours unknown)` : name;
 }

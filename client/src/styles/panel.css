@@ -164,6 +164,68 @@
   padding-left: 1.25em;
 }
 
+/* Each place is a button that shows it on the map. */
+.nearest-list--places {
+  padding-left: 0;
+  list-style: none;
+}
+
+.nearest-list__place {
+  width: 100%;
+  min-height: var(--tap-target);
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.nearest-list__place[aria-pressed="true"] {
+  background: var(--color-surface-sunk);
+  box-shadow: inset 4px 0 0 var(--cat);
+  color: var(--color-ink);
+  font-weight: 700;
+}
+
+/* On phones, what's picked, under the score (SelectedRow.jsx). */
+.selected-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--tap-target);
+  margin-top: calc(-1 * var(--space-2)); /* half the usual gap, for more map */
+  padding-left: var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-sunk);
+  box-shadow: inset 4px 0 0 var(--cat);
+}
+
+/* A long name is cut with "…", never the walking time. */
+.selected-row__text {
+  display: flex;
+  gap: var(--space-1);
+  align-items: baseline;
+  white-space: nowrap;
+}
+
+.selected-row__text .category-row__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.selected-row__clear {
+  width: var(--tap-target);
+  height: var(--tap-target);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-ink);
+  cursor: pointer;
+}
+
 .nearest-list__heading {
   margin-top: var(--space-2);
   font-weight: 700;
@@ -847,7 +909,9 @@
   .needs__select,
   .needs__summary,
   .needs__more-summary,
-  .category-row {
+  .category-row,
+  .nearest-list__place,
+  .selected-row__clear {
     transition: background-color 120ms ease-out;
   }
 
@@ -858,7 +922,9 @@
   .map-select:hover,
   .needs__select:hover,
   .needs__summary:hover,
-  .category-row:hover {
+  .category-row:hover,
+  .nearest-list__place:hover,
+  .selected-row__clear:hover {
     background-color: var(--color-hover);
   }
 

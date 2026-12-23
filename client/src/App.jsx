@@ -11,6 +11,7 @@ import MapView from "./components/MapView";
 import ResultsPanel from "./components/ResultsPanel";
 import { BOROUGHS, isInCityLimits } from "./data/city";
 import { boroughNear } from "./data/land";
+import { placeKey } from "./data/nearest";
 import { useGrid } from "./data/useGrid";
 import { useLand } from "./data/useLand";
 import { loadMode, loadWeights, saveMode, saveWeights, weightsToQuery } from "./data/profiles";
@@ -52,8 +53,9 @@ export default function App() {
   // { kind: "warn" | "error", text, retry? } or null. With retry, the
   // message shows a "Try again" button that calls it (card 14).
   const [message, setMessage] = useState(null);
-  // The category whose places are highlighted on the map, or null.
-  const [focus, setFocus] = useState(null);
+  // The category highlighted on the map, and maybe one place in it, as
+  // { category, place: its key (data/nearest.js) or null }. Or null.
+  const [picked, setPicked] = useState(null);
   // On phones, where the bottom sheet sits: "hidden" (just its handle, so
   // the whole map shows), "peek" (title and score), or "open" (everything).
   const [sheet, setSheet] = useState("peek");
@@ -194,7 +196,19 @@ export default function App() {
   // phones a hidden sheet comes up far enough to show that.
   function changeView(next) {
     setView(next);
-    if (next !== "walk") setSheet((s) => (s === "hidden" ? "peek" : s));
+    if (next === "walk") return;
+    setPicked(null); // its markers are only on your walk
+    setSheet((s) => (s === "hidden" ? "peek" : s));
+  }
+
+  // A category or place tapped in the panel. On phones the sheet moves out of
+  // the way of its markers, if it has any and isn't being put back.
+  function select(next) {
+    const more = next && (next.category !== selection?.category || next.place);
+    setPicked(next);
+    if (!next) return;
+    if (view !== "walk") setView("walk"); // where the markers are
+    if (more && openPlaces.some((p) => p.category === next.category)) setSheet("peek");
   }
 
   function pickBorough(name) {
@@ -397,7 +411,7 @@ export default function App() {
 
   function searchFrom(point, label = null) {
     spotLabel.current = label;
-    setFocus(null);
+    setPicked(null);
     setMapNote(null);
     // Rivers and bays inside the city go to the server too, which names them.
     if (isInCityLimits(point)) {
@@ -467,6 +481,7 @@ export default function App() {
       if (!linkState.current && window.history.state?.settings) window.history.replaceState(null, "");
       const { point, view, gap, map } = readLink(window.location.search);
       setView(view);
+      if (view !== "walk") setPicked(null);
       setGapCategory(gap ?? "grocery");
       setPosition(map);
       setRestoreTo({ map, point, key: Date.now() });
@@ -512,6 +527,15 @@ export default function App() {
     );
   }
 
+  // Closed places leave the map; the panel still lists them.
+  const openPlaces = (result?.places ?? []).filter((p) => p.status !== "closed");
+  // What's picked. A place that a new time or way of getting around has
+  // closed or put out of reach gives way to its category.
+  const selection = picked && {
+    ...picked,
+    place: openPlaces.some((p) => placeKey(p) === picked.place) ? picked.place : null,
+  };
+
   // Where the map is created: where the latest request made before it arrived
   // says, or the link.
   const [start = opened] = [restoreTo, flyTo, fitTo].filter(Boolean).sort((a, b) => b.key - a.key);
@@ -526,8 +550,9 @@ export default function App() {
         serverDown={serverDown}
         onRetryHealth={checkHealth}
         waking={waking}
-        focus={focus}
-        onFocus={setFocus}
+        places={result?.places ?? []}
+        selection={selection}
+        onSelect={select}
         sheet={sheet}
         onSheetChange={setSheet}
         weights={weights}
@@ -589,7 +614,7 @@ export default function App() {
           />
         </>
       )}
-      <div className="map-wrap" data-focus={focus ?? undefined}>
+      <div className="map-wrap" data-focus={selection?.category}>
         <MapView view={view} onChange={changeView} onPickBorough={pickBorough} />
         <ErrorBoundary name="map">
         {/* Until the map's code arrives, a blank map of the same size and color. */}
@@ -603,8 +628,8 @@ export default function App() {
             areaLabel={result?.mode === "wheelchair" ? "15 minutes by wheelchair" : "15-minute walk"}
             note={mapNote}
             onNoteClose={(key) => setMapNote((n) => (n?.key === key ? null : n))}
-            // Closed places leave the map; the panel still lists them.
-            places={(result?.places ?? []).filter((p) => p.status !== "closed")}
+            places={openPlaces}
+            selection={selection}
             barriers={result?.barriers ?? []}
             view={view}
             grid={grid}

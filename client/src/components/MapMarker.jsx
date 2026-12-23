@@ -24,8 +24,8 @@ export function useMapEvent(type, handler) {
 // a small box above it on hover (or a tap, on phones), or beside or below it
 // where the map's edge would cut it off. Markers with a tooltip catch
 // their clicks, so clicking one doesn't search from there; the others let
-// clicks through to the map.
-export default function MapMarker({ position, className, html, size, tooltip, tooltipOffset = 12, onTop = false }) {
+// clicks through to the map. With tooltipStays, the text shows from the start and stays.
+export default function MapMarker({ position, className, html, size, tooltip, tooltipOffset = 12, tooltipStays = false, onTop = false }) {
   const map = useMap();
   const [lat, lng] = position;
   useEffect(() => {
@@ -56,8 +56,11 @@ export default function MapMarker({ position, className, html, size, tooltip, to
       tip = null;
     };
     if (tooltip) {
-      el.addEventListener("mouseenter", show);
-      el.addEventListener("mouseleave", hide);
+      if (tooltipStays) show();
+      else {
+        el.addEventListener("mouseenter", show);
+        el.addEventListener("mouseleave", hide);
+      }
       el.addEventListener("click", (e) => e.stopPropagation());
     } else {
       el.style.pointerEvents = "none";
@@ -66,6 +69,6 @@ export default function MapMarker({ position, className, html, size, tooltip, to
       hide();
       marker.remove();
     };
-  }, [map, lat, lng, className, html, size, tooltip, tooltipOffset, onTop]);
+  }, [map, lat, lng, className, html, size, tooltip, tooltipOffset, tooltipStays, onTop]);
   return null;
 }
