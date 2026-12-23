@@ -608,6 +608,17 @@ describe("With the server down", () => {
     expect(screen.getByText("That's in Central Park.")).toBeTruthy();
   });
 
+  it("ignores a first check that fails after a search was answered", async () => {
+    let fail;
+    answer((url) => (url.includes("/health") ? new Promise((_, no) => (fail = no)) : undefined));
+    await open("/?" + SPOT);
+    await wait(1000);
+    expect(oldScore()).toBeTruthy();
+    await act(async () => fail(new TypeError("offline")));
+    await wait(0);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("shows one message, also while trying again", async () => {
     fetch.mockImplementation(async () => {
       throw new TypeError("offline");

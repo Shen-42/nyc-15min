@@ -148,19 +148,29 @@ export default function App() {
   const placeRef = useRef(place);
   placeRef.current = place;
   const pointRef = useRef(null);
+  // Counts the searches the server has answered.
+  const answers = useRef(0);
 
   // Wake the server as soon as the page opens, so it's likely ready by the
   // time someone picks a spot. Run again by "Try again" if it failed.
   function checkHealth() {
+    const before = answers.current;
+    // A search answered since then knows better than a check that failed.
+    const failed = () => setServerDown(answers.current === before);
     setServerDown(false);
     const slow = setTimeout(() => setWaking(true), SLOW_REQUEST_MS);
     apiFetch("/api/health")
-      .then((res) => setServerDown(!res.ok))
-      .catch(() => setServerDown(true))
+      .then((res) => !res.ok && failed())
+      .catch(failed)
       .finally(() => {
         clearTimeout(slow);
         setWaking(false);
       });
+  }
+
+  function serverAnswered() {
+    answers.current++;
+    setServerDown(false);
   }
 
   useEffect(checkHealth, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -327,7 +337,7 @@ export default function App() {
         // 422: the server turned the click away (water, a park, no path
         // nearby) and says why. 429: too many searches in a minute. Those
         // won't change by trying again; a server error might.
-        if (res.status < 500) setServerDown(false); // it answered
+        if (res.status < 500) serverAnswered();
         const text = await errorText(res);
         const retry = worthRetrying(res.status) ? () => findWalkingArea(point) : undefined;
         // In a park or the water, or far from any street: offer a way out.
@@ -357,7 +367,7 @@ export default function App() {
         // pulsing ring at the spot meanwhile.
         areaPending: true,
       });
-      setServerDown(false);
+      serverAnswered();
       setStatus("done");
       // After the score is on screen, so that this can update it.
       if (missedRescore.current === requestId) rescoreTimer.current = setTimeout(rescore, 0);

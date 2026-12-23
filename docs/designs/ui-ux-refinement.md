@@ -157,12 +157,12 @@ All ten were tried together in a throwaway copy of the client. "Tried" below mea
 
 *   **Evidence:** `08-api-down-search_phone.png`, `08-rate-limited_desktop.png`; `components/ResultsPanel.jsx:151-159`; `errors.js:4-6`.
 *   **Problem, on phone and desktop:** when the server is down, a search shows two red messages, each with **Try again**. If only the first check of the server failed, "Can't connect" also stays beside a later answer such as "That's in Central Park". A visitor who is blocked for searching too much reads "Too many requests. Try again in 852 seconds."
-*   **Proposed behavior, phone and desktop:** the general "Can't connect" message is hidden while a search is running, while a search's own error offers **Try again**, and after a search gets any answer that isn't a server error. For a wait over a minute, the message gives minutes.
+*   **Proposed behavior, phone and desktop:** the general "Can't connect" message is hidden while a search is running, while a search's own error offers **Try again**, and after a search gets any answer that isn't a server error, even if the first check fails later. For a wait over a minute, the message gives minutes.
 *   **Copy:** "Too many requests. Try again in about 15 minutes." The number is the `Retry-After` header in seconds, divided by 60 and rounded up. With a shorter wait, or no such header, the server's text stays. Account forms use the same function, so the wording has to fit them too.
 *   **Trade-off:** the better place for this text is the server, which is out of scope, so the client replaces it.
 *   **Accessibility:** one alert is announced instead of two, and none returns while a retry runs.
 *   **Files:** `App.jsx`, `errors.js`.
-*   **Tests:** `errors.test.js`, one: waits of 852 and 30 seconds, and no header. `App.test.jsx`, two: with every request rejected, a search shows one **Try again**, and no alert shows while it is tried again; a refusal after a failed first check shows only the refusal.
+*   **Tests:** `errors.test.js`, one: waits of 852 and 30 seconds, and no header. `App.test.jsx`, three: with every request rejected, a search shows one **Try again**, and no alert shows while it is tried again; a refusal after a failed first check shows only the refusal; a first check that fails after a search was answered shows nothing.
 *   **Pass/fail check:** stop the API and open a link to a spot: one red message. Start the API and press **Try again**: the score shows and no message is left. Tried.
 
 ### Change 9: Reduced motion covers markers, and the sheet's handle is visible
@@ -497,7 +497,7 @@ Add before `describe("a shared link's settings")`:
 #### `src/App.jsx` (Modify)
 
 *   Pass `serverDown={serverDown && status !== "loading" && !message?.retry}` to `ResultsPanel`.
-*   In `findWalkingArea`, at the top of `if (!res.ok)`, call `setServerDown(false)` when `res.status < 500`.
+*   In `findWalkingArea`, at the top of `if (!res.ok)`, call `serverAnswered()` when `res.status < 500`, and also when a score arrives. It counts the answer and calls `setServerDown(false)`. `checkHealth` ignores its own failure if a search was answered after it started.
 
 #### `src/errors.js` (Modify), `src/errors.test.js` (Modify)
 
@@ -505,7 +505,7 @@ Add before `describe("a shared link's settings")`:
 
 #### `src/App.test.jsx` (Modify)
 
-*   At the end of the file, add the two tests in Change 8.
+*   At the end of the file, add the three tests in Change 8.
 
 ### Slice 9: Reduced motion covers markers, and the sheet's handle is visible
 
