@@ -1,5 +1,6 @@
-import { CATEGORIES, CATEGORY_BY_ID } from "../data/categories";
+import { CATEGORY_BY_ID } from "../data/categories";
 import { HEAT_GRADIENT, HEAT_LEGEND } from "../data/grid";
+import GapCategory from "./GapCategory";
 
 // The heading and legend for the score map and gap finder (card 12). Shown
 // at the top of the panel while one of them is on. It describes the borough
@@ -13,9 +14,11 @@ export default function LayerInfo({
   gridError,
   gapCategory,
   onGapCategory,
+  onCompare,
   share,
 }) {
   const title = view === "heat" ? "Score map" : "Gap finder";
+  const compare = onCompare && boroughGrid && view === "gaps";
 
   return (
     <section className="layer" aria-labelledby="layer-title">
@@ -59,7 +62,16 @@ export default function LayerInfo({
         <GapText grid={boroughGrid} borough={borough} categoryId={gapCategory} onCategory={onGapCategory} />
       )}
       {/* With no spot there's no score, so Share goes here instead of under it. */}
-      {share && <div className="score-actions">{share}</div>}
+      {(compare || share) && (
+        <div className="score-actions">
+          {compare && (
+            <button type="button" className="button button--link" onClick={onCompare}>
+              Compare boroughs
+            </button>
+          )}
+          {share}
+        </div>
+      )}
     </section>
   );
 }
@@ -73,19 +85,7 @@ function GapText({ grid, borough, categoryId, onCategory }) {
 
   return (
     <>
-      <label className="needs__row layer__select">
-        <span className={`glyph cat-${categoryId}`} aria-hidden="true">
-          {category.glyph}
-        </span>
-        <span className="needs__label">Show gaps for</span>
-        <select className="needs__select" value={categoryId} onChange={(e) => onCategory(e.target.value)}>
-          {CATEGORIES.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.label}
-            </option>
-          ))}
-        </select>
-      </label>
+      <GapCategory value={categoryId} onChange={onCategory} />
 
       {gap.cells === 0 ? (
         <p className="layer__text">

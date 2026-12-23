@@ -22,7 +22,7 @@ This project puts that test in anyone's hands. Residents, students, and research
 - **Score what matters to you.** Mark each kind of place as essential or not needed, or start from Student, Parent, or Retiree.
 - **Pick a time.** Slide to 11 pm and only places open then count.
 - **Switch to wheelchair.** A slower pace, extra time at corners without curb ramps, and those corners marked on the map.
-- **Look at the whole city.** A heat map scores every 100 m of the five boroughs, and the gap finder shows where there's no pharmacy (or grocery, or subway) in reach and the best spot in each borough to add one. A spot's score also says how it ranks in its borough and the city.
+- **Look at the whole city.** A heat map scores every 100 m of the five boroughs, and the gap finder shows where there's no pharmacy (or grocery, or subway) in reach and the best spot in each borough to add one, with a table that compares the five boroughs. A spot's score also says how it ranks in its borough and the city.
 - **Save places** with an optional account.
 
 ## How it works
