@@ -72,8 +72,8 @@ All ten were tried together in a throwaway copy of the client. "Tried" below mea
 *   **Copy:** none.
 *   **Accessibility:** the box is emptied without moving focus.
 *   **Files:** `App.jsx`, `components/AddressSearch.jsx`, `components/ResultsPanel.jsx`.
-*   **Tests:** `App.test.jsx`, eight: a dropped second search leaves no score and shows **Try again**; changing a preset after a failed search brings a score; changing it after a refusal keeps the button; changing it after a dropped search, then pressing **Try again**, still shows a refusal; changing it during a second search brings that spot's places; a failed change of needs keeps the old score without "Using: Student"; choosing another spot empties a picked address; typed text stays.
-*   **Limit:** if a setting is changed while a search is running and that update alone is refused for too many requests, the score arrives with the old settings. The "Using:" line names those, so it isn't false.
+*   **Tests:** `App.test.jsx`, ten: a dropped second search leaves no score and shows **Try again**; changing a preset after a failed search brings a score; changing it after a refusal keeps the button; changing it after a dropped search, then pressing **Try again**, still shows a refusal; changing it during a second search brings that spot's places; a failed change of needs keeps the old score without "Using: Student"; choosing another spot empties a picked address; typed text stays; new settings are named once they have a score; an update that failed while a search was running is tried again.
+*   **An update that fails while a search is running:** it is tried once more when that search brings a score. If it fails again, the usual message and **Try again** show.
 *   **Pass/fail check:** search "120 Broadway", pick the first suggestion, click another street: the box is empty. Go offline, click a third street: no score is shown. Go online, press **Try again**: a score shows. Tried.
 
 ### Change 2: Focus lands on the way forward
@@ -347,6 +347,7 @@ Add before `describe("a shared link's settings")`:
     *   call `setStatus("loading")` at the start, and `setStatus("done")` at the end, only if `hasScore()`;
     *   if the request throws, pass the error on only if `hasScore()`; otherwise return;
     *   on `!res.ok`, return if there is no score, before the message is touched;
+    *   in both of these cases, note the search's id in a new ref, `missedRescore`. When that search brings a score, `findWalkingArea` starts `rescore` again;
     *   on success with no score, call `findWalkingArea(point)` and return, before `setMessage(null)`.
 *   Leave the `catch` block of `rescore` as it is; slice 2 edits it.
 *   In `findWalkingArea` and in `rescore`, read `const used = settingsRef.current` before the request, and store it in the result as `used`.
@@ -365,7 +366,7 @@ Add before `describe("a shared link's settings")`:
 
 #### `src/App.test.jsx` (Modify)
 
-*   Before `describe("an old link, with only a spot")`, add the eight tests in Change 1. For an address, `answer` a URL containing `geosearch` with a GeoJSON feature shaped like `ADDRESS` in `App.loading.test.jsx`.
+*   Before `describe("an old link, with only a spot")`, add the ten tests in Change 1. For an address, `answer` a URL containing `geosearch` with a GeoJSON feature shaped like `ADDRESS` in `App.loading.test.jsx`.
 
 #### `docs/how-it-works.md` (Modify)
 

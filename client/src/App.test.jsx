@@ -387,6 +387,33 @@ describe("What is on screen", () => {
     expect(screen.queryByText(/^Using: Student/)).toBeNull();
   });
 
+  it("names new settings once they have a score", async () => {
+    await open("/?v=2&" + SPOT + "&at=tue-21");
+    await wait(1000);
+    expect(screen.getByText("Using: Open at 9 pm on Tuesday")).toBeTruthy();
+    await press("Student");
+    expect(screen.getByText("Using: Student needs · Open at 9 pm on Tuesday")).toBeTruthy();
+  });
+
+  it("tries a failed change of needs again once the search it interrupted has a score", async () => {
+    await open("/");
+    await wait(1000);
+    let finish;
+    let calls = 0;
+    answer((url) => {
+      if (!url.includes("/api/places")) return undefined;
+      calls += 1;
+      if (calls === 1) return new Promise((done) => (finish = done));
+      return calls === 2 ? failure(503, {}) : undefined;
+    });
+    await mapClick([40.7, -73.9]);
+    await press("Student");
+    await act(async () => finish(json({ amenities, score: score(), mode: "walk", borough: "Queens" })));
+    await wait(1000);
+    expect(calls).toBe(3);
+    expect(screen.getByText("Using: Student needs")).toBeTruthy();
+  });
+
   it("empties the address box when another spot is chosen", async () => {
     await open("/");
     await pickAddress();

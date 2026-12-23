@@ -132,6 +132,8 @@ export default function App() {
   // The same for re-scores after the needs form changes.
   const latestRescore = useRef(0);
   const rescoreTimer = useRef(null);
+  // The search that was still running when a re-score failed.
+  const missedRescore = useRef(null);
   const addressTimer = useRef(null);
   // Read inside async code, where the state values could be stale.
   const resultRef = useRef(result);
@@ -265,9 +267,14 @@ export default function App() {
       const res = await apiFetch(`/api/places?${placesQuery(point)}`).catch((err) => {
         if (hasScore()) throw err;
       });
-      if (!res || !current()) return;
+      if (!current()) return;
+      // The search's own message stays, with its button. If the search still
+      // brings a score, it tries this again.
+      if (!res || (!res.ok && !hasScore())) {
+        missedRescore.current = searchId;
+        return;
+      }
       if (!res.ok) {
-        if (!hasScore()) return; // the search's own message stays, with its button
         const text = await errorText(res, `Couldn't update the score (error ${res.status}).`);
         const retry = worthRetrying(res.status) ? tryRescoreAgain : undefined;
         setMessage({ kind: retry ? "error" : "warn", text, retry });
@@ -352,6 +359,8 @@ export default function App() {
       });
       setServerDown(false);
       setStatus("done");
+      // After the score is on screen, so that this can update it.
+      if (missedRescore.current === requestId) rescoreTimer.current = setTimeout(rescore, 0);
       // Recent spots are saved in the browser, so a Share link's spot isn't one.
       if (!(opened.shared && String(point) === String(opened.point))) {
         setRecent((list) =>
