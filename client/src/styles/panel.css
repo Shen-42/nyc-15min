@@ -1397,3 +1397,39 @@
 .needs__summary {
   flex-wrap: wrap;
 }
+
+/* ---- Unseen tap areas: 44 px where the text button is shorter ----
+   Share and Save spot reach up, because on a phone the sheet at peek ends
+   right under them. "?" stays on top where they meet. */
+.score-actions .button--link {
+  position: relative;
+}
+
+.score-actions .button--link::after {
+  content: "";
+  position: absolute;
+  inset: -12px 0 0;
+}
+
+.help-button {
+  z-index: 1;
+}
+
+@media (max-width: 767px) {
+  .sheet-handle,
+  .panel__header .button--link {
+    position: relative;
+  }
+
+  .sheet-handle::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 -12px;
+  }
+
+  .panel__header .button--link::after {
+    content: "";
+    position: absolute;
+    inset: -8px 0 -4px;
+  }
+}
