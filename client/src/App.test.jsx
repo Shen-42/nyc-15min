@@ -566,3 +566,31 @@ describe("picking a category or place in the panel", () => {
     expect(map.props.selection).toBeNull();
   });
 });
+
+describe("With the server down", () => {
+  it("doesn't blame the connection once the server has answered", async () => {
+    answer((url) => {
+      if (url.includes("/health")) throw new TypeError("offline");
+      return url.includes("/api/places") ? inPark() : undefined;
+    });
+    await open("/");
+    await wait(1000);
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    await mapClick([40.772, -73.975]);
+    expect(screen.queryByText(/Can't connect/)).toBeNull();
+    expect(screen.getByText("That's in Central Park.")).toBeTruthy();
+  });
+
+  it("shows one message, also while trying again", async () => {
+    fetch.mockImplementation(async () => {
+      throw new TypeError("offline");
+    });
+    await open("/?" + SPOT);
+    await wait(1000);
+    expect(screen.getAllByRole("button", { name: "Try again" })).toHaveLength(1);
+
+    fetch.mockImplementation(() => new Promise(() => {}));
+    await press("Try again");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});

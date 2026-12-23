@@ -320,6 +320,7 @@ export default function App() {
         // 422: the server turned the click away (water, a park, no path
         // nearby) and says why. 429: too many searches in a minute. Those
         // won't change by trying again; a server error might.
+        if (res.status < 500) setServerDown(false); // it answered
         const text = await errorText(res);
         const retry = worthRetrying(res.status) ? () => findWalkingArea(point) : undefined;
         // In a park or the water, or far from any street: offer a way out.
@@ -583,7 +584,7 @@ export default function App() {
         status={status}
         result={result}
         message={message}
-        serverDown={serverDown}
+        serverDown={serverDown && status !== "loading" && !message?.retry} // else the search speaks for itself
         onRetryHealth={checkHealth}
         waking={waking}
         places={result?.places ?? []}

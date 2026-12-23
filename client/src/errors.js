@@ -2,6 +2,8 @@
 
 // The message for an error response. The API answers with { detail: "..." }.
 export async function errorText(res, fallback) {
+  const wait = res.status === 429 ? Number(res.headers.get("Retry-After")) : 0;
+  if (wait > 60) return `Too many requests. Try again in about ${Math.ceil(wait / 60)} minutes.`;
   const body = await res.json().catch(() => ({}));
   if (typeof body.detail === "string") return body.detail;
   if (fallback) return fallback;

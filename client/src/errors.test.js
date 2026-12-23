@@ -29,3 +29,14 @@ describe("worthRetrying", () => {
     expect(worthRetrying(429)).toBe(false);
   });
 });
+
+describe("a wait after too many requests", () => {
+  const blocked = (seconds) =>
+    new Response(JSON.stringify({ detail: "The server's text." }), { status: 429, headers: seconds ? { "Retry-After": seconds } : {} });
+
+  it("is in minutes when it's over a minute", async () => {
+    expect(await errorText(blocked("852"))).toBe("Too many requests. Try again in about 15 minutes.");
+    expect(await errorText(blocked("30"))).toBe("The server's text.");
+    expect(await errorText(blocked())).toBe("The server's text.");
+  });
+});
