@@ -10,7 +10,7 @@ import { useAccountData } from "./account/useAccountData";
 import CityMap from "./components/CityMap";
 import MapView from "./components/MapView";
 import ResultsPanel from "./components/ResultsPanel";
-import { BOROUGHS, boroughAt, boroughNear, isInCityLimits } from "./data/city";
+import { BOROUGHS, boroughNear, isInCityLimits } from "./data/city";
 import { useGrid } from "./data/useGrid";
 import { loadMode, loadWeights, saveMode, saveWeights, weightsToQuery } from "./data/profiles";
 import { pageAddress, readLink, shareLink } from "./data/link";
@@ -174,8 +174,8 @@ export default function App() {
   function handleMapMove(next) {
     setMapView(next);
     if (!next.first) setPosition({ center: next.center, zoom: next.zoom });
-    const here = boroughAt(next.center);
-    if (here) setBorough(here.name);
+    // From the position alone, so a shared link names the same one.
+    setBorough(boroughNear(next.center).name);
   }
 
   // The score map and gap finder explain themselves in the panel, so on

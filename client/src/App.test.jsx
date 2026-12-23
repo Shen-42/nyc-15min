@@ -103,6 +103,17 @@ describe("a shared link's settings", () => {
     expect(notice()).toBe("Showing shared settings.");
   });
 
+  it("name the same borough for both when the middle of the map is on water", async () => {
+    const water = [40.6643, -74.1539]; // Newark Bay, closest to Staten Island
+    await open(`/?${SPOT}&view=gaps`);
+    await moveMap([40.7282, -73.7949], 12); // Queens
+    await moveMap(water, 10.18);
+    const sender = screen.getByRole("heading", { name: /^Gap finder: / }).textContent;
+    cleanup();
+    await open("/?v=2&view=gaps&map=40.66430_-74.15390_10.18");
+    expect(screen.getByRole("heading", { name: /^Gap finder: / }).textContent).toBe(sender);
+  });
+
   it("are never saved to the browser, even when changed", async () => {
     own(weightsOf("student"));
     await open(link);
