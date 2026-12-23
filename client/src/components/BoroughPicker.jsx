@@ -23,8 +23,10 @@ export default function BoroughPicker({ onPick }) {
 }
 
 // "Better than 70% of Brooklyn, 64% of NYC" from the API's rank.
+// Never 100%: a spot can't be better than all of the city it's in.
 export function rankText(rank) {
   if (!rank) return null;
-  if (rank.borough == null) return `Better than ${rank.city}% of NYC`;
-  return `Better than ${rank.borough}% of ${rank.name}, ${rank.city}% of NYC`;
+  const top = (percent) => Math.min(percent, 99);
+  if (rank.borough == null) return `Better than ${top(rank.city)}% of NYC`;
+  return `Better than ${top(rank.borough)}% of ${rank.name}, ${top(rank.city)}% of NYC`;
 }

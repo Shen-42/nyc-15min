@@ -37,6 +37,7 @@ export default function ResultsPanel({
   hour,
   weekday,
   onTimeChange,
+  used,
   timeLabel,
   mode,
   onModeChange,
@@ -74,7 +75,7 @@ export default function ResultsPanel({
   const share = <ShareButton getLink={getLink} wheelchair={mode === "wheelchair"} />;
   // The settings behind the score, named only when they differ from the
   // defaults (heuristic 1): "Using: Parent needs · By wheelchair · Open at 9 pm".
-  const preset = matchingPreset(weights);
+  const preset = matchingPreset(used.weights);
   const settingsUsed = [
     preset?.id === "default" ? null : preset ? `${preset.label} needs` : "Custom needs",
     result?.mode === "wheelchair" ? "By wheelchair" : null,
@@ -135,9 +136,17 @@ export default function ResultsPanel({
       </div>
 
       {/* Choosing a spot without the map: by address (keyboard and screen readers). */}
-      <AddressSearch onPick={onPickAddress} recent={recent} />
+      <AddressSearch onPick={onPickAddress} point={selectedPoint} recent={recent} />
       {/* Before the first search, right under the box: one tap to a result. */}
-      {!result && !loading && view === "walk" && <Starters onUseLocation={onUseLocation} locating={locating} />}
+      {!result && !loading && view === "walk" && (
+        <Starters
+          onUseLocation={() => {
+            onUseLocation();
+            titleRef.current?.focus(); // the button is about to go
+          }}
+          locating={locating}
+        />
+      )}
 
       <SharedNotice
         shared={shared}
@@ -147,7 +156,7 @@ export default function ResultsPanel({
         }}
       />
       {/* Every message goes here, in one style (card 14). */}
-      <div className="messages">
+      <div className="messages" onClick={(event) => event.target.closest("button") && titleRef.current?.focus()}>
         {serverDown && (
           <Message kind="error" text="Can't connect. The server may be starting up." onRetry={onRetryHealth} />
         )}
@@ -175,8 +184,11 @@ export default function ResultsPanel({
 
       {/* Screen readers announce changes in this region (search started, finished, failed). */}
       <div role="status" aria-live="polite" className="panel__live">
-        {!result && !loading && !message && (
-          <p className="panel__intro">Pick a spot on the map to see what's within a 15-minute walk.</p>
+        {!result && !loading && !message && view === "walk" && (
+          <p className="panel__intro">
+            In a 15-minute city, groceries, transit, a pharmacy, a doctor, a park, and a school are all within a
+            15-minute walk. Search an address or pick a spot to see its score out of 100.
+          </p>
         )}
         {!result && loading && <p className="visually-hidden">Finding what's nearby…</p>}
         {result && (
@@ -270,7 +282,7 @@ export default function ResultsPanel({
                 places={places}
                 selection={selection}
                 onSelect={select}
-                hourLabel={timeLabel && formatHour(hour)}
+                hourLabel={timeLabel && formatHour(used.hour)}
               />
             ))}
           </ul>

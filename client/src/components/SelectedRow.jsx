@@ -3,8 +3,8 @@ import { formatMinutes } from "../data/format";
 import { listedPlaces, placeKey } from "../data/nearest";
 import { placeName } from "./CategoryRow";
 
-// On phones, what's picked, under the score: "Groceries · nearest 4 min walk"
-// or "Eataly · 4 min walk", with a button to clear it. Nothing when nothing
+// On phones, what's picked, under the score: "Groceries · nearest 4 min"
+// or "Eataly · 4 min", with a button to clear it. Nothing when nothing
 // is picked, or when the category has nothing in reach to show on the map.
 export default function SelectedRow({ ref, selection, places, onClear }) {
   if (!selection) return null;

@@ -60,6 +60,8 @@ const EMPTY = { type: "FeatureCollection", features: [] };
 const walkColor = () => getComputedStyle(document.documentElement).getPropertyValue("--color-walk").trim();
 
 const FIT_PADDING = 20;
+// With no answer about the base map's style after this long, give up on it.
+const STYLE_TIMEOUT_MS = 30_000;
 
 // The box around a GeoJSON shape.
 function boundsOf(feature) {
@@ -85,14 +87,16 @@ function FlyTo({ target, skip, pinned }) {
 // phones, in the part of the map above the results sheet and below the map
 // buttons. Moves only if part of it is hidden, so a click doesn't jolt a
 // map that already shows the whole walk. A position that came with a link
-// (pinned) stays, as long as the spot can be seen.
-function FitArea({ area, areaKey, point, sheet, pinned }) {
+// (pinned) stays, as long as the spot can be seen. So does a borough picked
+// before the map was here, over the area that was already drawn (skipKey).
+function FitArea({ area, areaKey, skipKey, point, sheet, pinned }) {
   const map = useMap();
   useEffect(() => {
     if (!area) return;
     const padding = areaPadding(map, sheet);
     if (!padding) return; // sheet open: little map to fit into
     const { clientWidth: width, clientHeight: height } = map.getContainer();
+    if (pinned.current && areaKey === skipKey) return;
     if (pinned.current && point) {
       const { x, y } = map.project(lngLat(point));
       if (x > 0 && x < width && y > padding.top && y < height - padding.bottom) return;
@@ -159,11 +163,23 @@ function areaPadding(map, sheet) {
 }
 
 // Puts a link's position ({ center, zoom }) in the middle of the clear part
-// of the map (clearArea.js), at once.
-function showPosition(map, { center, zoom }) {
+// of the map (clearArea.js), at once unless a duration is given.
+function showPosition(map, { center, zoom }, duration = 0) {
   const [x, y] = clearMiddle(map);
   const { clientWidth: width, clientHeight: height } = map.getContainer();
-  map.easeTo({ center: lngLat(center), zoom, offset: [x - width / 2, y - height / 2], duration: 0 });
+  map.easeTo({ center: lngLat(center), zoom, offset: [x - width / 2, y - height / 2], duration });
+}
+
+// Shows a borough with its middle where showPosition puts it, the point that
+// names the borough in the panel. Not with fitBounds, which misses that point
+// when the borough doesn't fit even at the smallest zoom.
+function showBounds(map, corners, duration = 0) {
+  const bounds = new LngLatBounds(...corners.map(lngLat));
+  const fit = map.cameraForBounds(bounds, { padding: areaPadding(map, "peek") ?? FIT_PADDING });
+  const { lat, lng } = bounds.getCenter();
+  const position = { center: [lat, lng], zoom: Math.max(fit?.zoom ?? MIN_ZOOM, MIN_ZOOM) };
+  showPosition(map, position, duration);
+  return position;
 }
 
 // Goes back to a position from the browser's history, or to the spot if that
@@ -216,7 +232,7 @@ function FitTo({ target, skip, pinned }) {
   useEffect(() => {
     if (!target || skip.includes(target)) return;
     pinned.current = null;
-    map.fitBounds(target.bounds.map(lngLat), { duration: 600, padding: FIT_PADDING });
+    showBounds(map, target.bounds, 600);
   }, [map, target, skip, pinned]);
   return null;
 }
@@ -288,11 +304,15 @@ function Note({ note, onClose }) {
   const latest = useRef(onClose);
   latest.current = onClose;
   useEffect(() => {
-    const popup = new Popup({ className: "map-note", maxWidth: "260px" })
+    const popup = new Popup({ className: "map-note", maxWidth: "260px", focusAfterOpen: false })
       .setLngLat(lngLat(note.point))
       .setText(note.text)
       .addTo(map);
-    const closed = () => latest.current(note.key);
+    const closed = () => {
+      // The close button had focus and is gone: on to the map, not the page.
+      if (document.activeElement === document.body) map.getCanvas().focus({ preventScroll: true });
+      latest.current(note.key);
+    };
     popup.on("close", closed);
     return () => {
       popup.off("close", closed);
@@ -330,17 +350,18 @@ export default function CityMap({
   // The map, once its style has loaded; nothing is drawn on it before then.
   const container = useRef(null);
   const [map, setMap] = useState(null);
+  // True if the base map's style couldn't be loaded.
+  const [failed, setFailed] = useState(false);
   // The position a link asked for, until something else moves the map.
   const pinned = useRef(start.map);
   // Requests made before the map was here. start already covers the latest.
   const [skip] = useState([restore, flyTo, fitTo]);
+  const [skipKey] = useState(start.bounds && area ? areaKey : null);
   useEffect(() => {
     const m = new MapLibreMap({
       container: container.current,
       style: STYLE_URL,
       // Where a link or an early search says, or Manhattan. Only read once.
-      bounds: start.bounds?.map(lngLat),
-      fitBoundsOptions: { padding: FIT_PADDING },
       center: lngLat(start.point ?? CITY_CENTER),
       // MapLibre's zoom levels are one less than Leaflet's for the same view.
       zoom: start.point ? 14 : 12,
@@ -355,6 +376,7 @@ export default function CityMap({
     });
     // Before the style loads, so no tiles are asked for anywhere else.
     if (start.map) showPosition(m, start.map);
+    else if (start.bounds) pinned.current = showBounds(m, start.bounds); // the sheet is still growing
     else if (start.point && area && !pending && areaPadding(m, sheet)) {
       m.fitBounds(boundsOf(area), { padding: areaPadding(m, sheet), maxZoom: 15, duration: 0 });
     }
@@ -370,13 +392,24 @@ export default function CityMap({
     // sheet on phones never covers it. Kept on one line, never folded into a button.
     m.addControl(new AttributionControl({ compact: false }), "top-right");
     m.addControl(new NavigationControl({ showCompass: false }), "top-left");
-    m.on("load", () => {
+    let styled = false;
+    const timer = setTimeout(() => setFailed(true), STYLE_TIMEOUT_MS);
+    m.on("error", ({ error }) => {
+      console.error(error); // MapLibre stops logging once there is a listener
+      if (!styled) setFailed(true);
+    });
+    // Not "load", which also waits for the first tiles: without them, clicks
+    // and everything drawn over the map still work.
+    m.once("style.load", () => {
+      styled = true;
+      clearTimeout(timer);
       m.addSource("outside-mask", { type: "geojson", data: MASK });
       m.addLayer({ id: "outside-mask", type: "fill", source: "outside-mask", paint: { "fill-color": "#333", "fill-opacity": 0.35 } });
       m.addLayer({ id: "outside-mask-edge", type: "line", source: "outside-mask", paint: { "line-color": "#666", "line-width": 1 } });
       setMap(m);
     });
     return () => {
+      clearTimeout(timer);
       setMap(null);
       // After the shapes and markers on it have taken themselves off.
       queueMicrotask(() => m.remove());
@@ -413,6 +446,9 @@ export default function CityMap({
     };
   }, [grid, view, weights, gapCategory]);
 
+  // Shown by the ErrorBoundary, like a map that couldn't be downloaded.
+  if (failed) throw Object.assign(new Error("The base map couldn't be loaded."), { name: "MapDownloadError" });
+
   const walking = view === "walk";
   // Each loaded borough's best spot for a new place.
   const stars = view === "gaps" && grid ? grid.best[gapCategory] : [];
@@ -446,7 +482,14 @@ export default function CityMap({
           {/* The key first, so fitting leaves room for it. */}
           {walking && area && <AreaKey label={areaLabel} />}
           {walking && (
-            <FitArea area={area} areaKey={area ? areaKey : null} point={selectedPoint} sheet={sheet} pinned={pinned} />
+            <FitArea
+              area={area}
+              areaKey={area ? areaKey : null}
+              skipKey={skipKey}
+              point={selectedPoint}
+              sheet={sheet}
+              pinned={pinned}
+            />
           )}
           {/* After the area, so that a selection has the last word on where the map goes. */}
           {walking && selection && (

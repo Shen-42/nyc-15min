@@ -17,7 +17,7 @@ const STATUS_TEXT = {
 // one, Escape closes the list (or clears the box if it's already closed).
 // With the box empty, the list shows the last few spots looked at
 // (heuristic 6), and pressing / anywhere jumps to the box (heuristic 7).
-export default function AddressSearch({ onPick, recent = [] }) {
+export default function AddressSearch({ onPick, point, recent = [] }) {
   const [text, setText] = useState("");
   const [results, setResults] = useState([]);
   const [status, setStatus] = useState(null); // a key of STATUS_TEXT, or null
@@ -26,6 +26,8 @@ export default function AddressSearch({ onPick, recent = [] }) {
   // Set when a suggestion is picked, so filling the box with its label
   // doesn't start another search.
   const picked = useRef(false);
+  // The spot whose address is in the box, as text, until the text is edited.
+  const pickedPoint = useRef(null);
   const input = useRef(null);
   const id = useId();
   const listId = `${id}-list`;
@@ -77,8 +79,16 @@ export default function AddressSearch({ onPick, recent = [] }) {
     };
   }, [text]);
 
+  // Another spot was chosen some other way: the address isn't its.
+  useEffect(() => {
+    if (!pickedPoint.current || String(point) === pickedPoint.current) return;
+    pickedPoint.current = null;
+    setText("");
+  }, [point]);
+
   function pick(result) {
     picked.current = true;
+    pickedPoint.current = String([result.lat, result.lng]);
     setText(result.label);
     setOpen(false);
     setActive(-1);
@@ -127,6 +137,7 @@ export default function AddressSearch({ onPick, recent = [] }) {
         enterKeyHint="search"
         value={text}
         onChange={(event) => {
+          pickedPoint.current = null;
           setText(event.target.value);
           setOpen(true);
           setActive(-1);

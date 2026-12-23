@@ -101,3 +101,24 @@ it("names the closest borough when the middle of the map is on water", async () 
   await settle();
   expect(screen.getByRole("heading", { name: "Score map: Brooklyn" })).toBeTruthy();
 });
+
+it("hides the map's buttons when there is no map, and keeps the view in the address", async () => {
+  window.history.replaceState(null, "", "/?view=heat");
+  await open();
+  map.fail();
+  await screen.findByRole("alert");
+  await act(() => new Promise((done) => setTimeout(done, 400)));
+  expect(screen.queryByRole("group", { name: "Map view" })).toBeNull();
+  expect(screen.queryByRole("heading", { name: /Score map/ })).toBeNull();
+  expect(window.location.search).toContain("view=heat");
+});
+
+it("stops offering Manhattan on the map once there is no map", async () => {
+  window.history.replaceState(null, "", "/?lat=40.70400&lng=-74.05500");
+  await open();
+  expect(await screen.findByRole("button", { name: "Go to Manhattan" })).toBeTruthy();
+  map.fail();
+  await screen.findByText("The map couldn't load");
+  expect(screen.queryByRole("button", { name: "Go to Manhattan" })).toBeNull();
+  expect(screen.getByText(/outside NYC/)).toBeTruthy();
+});

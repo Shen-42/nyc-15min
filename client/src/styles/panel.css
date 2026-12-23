@@ -95,7 +95,7 @@
   width: 40px;
   height: 5px;
   border-radius: 3px;
-  background: var(--color-line);
+  background: var(--color-muted);
 }
 
 /* ---- Category rows ---- */
@@ -125,21 +125,34 @@
   box-shadow: inset 4px 0 0 var(--cat);
 }
 
-/* "Groceries H Mart · 6 min" on one line, cut with "…" when too long. */
-.category-row__line {
-  display: block;
+/* "Groceries H Mart · 6 min" on one line, and the row under the score. A long
+   name is cut with "…", never the walking time. */
+.category-row__line,
+.selected-row__text {
+  display: flex;
+  gap: var(--space-1);
+  align-items: baseline;
+  white-space: nowrap;
+}
+
+.category-row__line .category-row__detail,
+.selected-row__text .category-row__label {
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .category-row__label {
   font-weight: 700;
 }
 
-.category-row__detail {
+.category-row__detail,
+.category-row__time {
   color: var(--color-muted);
   font-size: var(--text-sm);
+}
+
+.category-row__time {
+  flex: none;
 }
 
 /* "3 of 5 open at 9 pm", under the line, only with a time picked. */
@@ -201,19 +214,6 @@
   border-radius: var(--radius-sm);
   background: var(--color-surface-sunk);
   box-shadow: inset 4px 0 0 var(--cat);
-}
-
-/* A long name is cut with "…", never the walking time. */
-.selected-row__text {
-  display: flex;
-  gap: var(--space-1);
-  align-items: baseline;
-  white-space: nowrap;
-}
-
-.selected-row__text .category-row__label {
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .selected-row__clear {
@@ -1288,4 +1288,17 @@
 .share-form__buttons {
   display: flex;
   gap: var(--space-2);
+}
+
+/* A 44 px tall area to tap around these two short links, unseen. */
+.starters__location,
+.panel__about {
+  position: relative;
+}
+
+.starters__location::after,
+.panel__about::after {
+  content: "";
+  position: absolute;
+  inset: -8px 0 -15px;
 }

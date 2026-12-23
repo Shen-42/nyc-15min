@@ -100,6 +100,20 @@ const back = async () => {
 const moveMap = (center, zoom) =>
   act(async () => map.props.onViewChange({ bounds: [[40.5, -74.2], [40.6, -74.1]], center, zoom, first: false }));
 
+const mapClick = async (point) => {
+  await act(async () => map.props.onMapClick(point));
+  await wait(1000);
+};
+// Answers some requests differently; undefined leaves a request as it was.
+const answer = (other) => {
+  const usual = fetch.getMockImplementation();
+  fetch.mockImplementation(async (url) => (await other(String(url))) ?? usual(url));
+};
+const failure = (status, body, headers) => ({ ok: false, status, headers: new Headers(headers), json: async () => body });
+const failPlaces = () => answer((url) => (url.includes("/api/places") ? failure(503, {}) : undefined));
+const inPark = () => failure(422, { detail: "That's in Central Park." }, { "X-Suggest": "nearest-street" });
+const oldScore = () => screen.queryByText(/^Score 45 out of 100/);
+
 describe("a shared link's settings", () => {
   const link = `/?v=2&${SPOT}&view=gaps&gap=pharmacy&map=40.58010_-74.15000_11.25&needs=${RETIREE}&at=tue-21`;
 
@@ -204,6 +218,33 @@ describe("a shared link's settings", () => {
   });
 });
 
+describe("Focus", () => {
+  it("moves to the title when a message's button goes", async () => {
+    await open("/");
+    let refuse = true;
+    answer((url) => {
+      if (url.includes("/api/nearest-street")) {
+        refuse = false;
+        return json({ lat: 40.7, lng: -73.9 });
+      }
+      return refuse && url.includes("/api/places") ? inPark() : undefined;
+    });
+    await mapClick([40.772, -73.975]);
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Use the nearest street" }));
+    await press("Use the nearest street");
+    expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 }));
+  });
+
+  it("returns to Try again when trying again fails the same way", async () => {
+    await open("/?" + SPOT);
+    await wait(1000);
+    failPlaces();
+    await press("Student");
+    await press("Try again");
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Try again" }));
+  });
+});
+
 describe("wheelchair mode", () => {
   const WARNING = "This score is for walking, not wheelchair access.";
 
@@ -255,6 +296,141 @@ describe("wheelchair mode", () => {
   });
 });
 
+describe("What is on screen", () => {
+  const ADDRESS = {
+    features: [
+      {
+        geometry: { type: "Point", coordinates: [-73.9442, 40.6782] },
+        properties: { label: "1 Main Street, Brooklyn, NY, USA" },
+      },
+    ],
+  };
+  const box = () => screen.getByRole("combobox", { name: /address/i });
+  const pickAddress = async () => {
+    answer((url) => (url.includes("geosearch") ? json(ADDRESS) : undefined));
+    fireEvent.focus(box());
+    fireEvent.change(box(), { target: { value: "1 Main Street" } });
+    await wait(1000);
+    fireEvent.mouseDown(screen.getByRole("option", { name: /1 Main Street/ }));
+    await wait(1000);
+  };
+
+  it("drops the old score when a search gets no answer", async () => {
+    await open("/?" + SPOT);
+    await wait(1000);
+    expect(oldScore()).toBeTruthy();
+
+    answer((url) => {
+      if (url.includes("/api/places")) throw new TypeError("offline");
+    });
+    await mapClick([40.7, -73.9]);
+    expect(oldScore()).toBeNull();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+  });
+
+  it("searches in full when a setting changes after a failed search", async () => {
+    const usual = fetch.getMockImplementation();
+    failPlaces();
+    await open("/?" + SPOT);
+    await wait(1000);
+    expect(oldScore()).toBeNull();
+
+    fetch.mockImplementation(usual);
+    await press("Student");
+    expect(oldScore()).toBeTruthy();
+  });
+
+  it("keeps a refusal and its button when a setting changes", async () => {
+    answer((url) => (url.includes("/api/places") ? inPark() : undefined));
+    await open("/?" + SPOT);
+    await wait(1000);
+    await press("Student");
+    expect(screen.getByRole("button", { name: "Use the nearest street" })).toBeTruthy();
+  });
+
+  it("shows a refusal after a failed search, a change of needs and Try again", async () => {
+    failPlaces();
+    await open("/?" + SPOT);
+    await wait(1000);
+    await press("Student");
+    await wait(1000);
+
+    answer((url) => (url.includes("/api/places") ? inPark() : undefined));
+    await press("Try again");
+    await wait(1000);
+    expect(screen.getByRole("button", { name: "Use the nearest street" })).toBeTruthy();
+  });
+
+  it("uses a setting changed while a search is running", async () => {
+    await open("/?" + SPOT);
+    await wait(1000);
+    let first = true;
+    answer((url) => {
+      if (!first || !url.includes("/api/places")) return undefined;
+      first = false;
+      return new Promise(() => {}); // the second search never gets its answer
+    });
+    listNearest = () => [{ name: "A place near the new spot", minutes: 2 }];
+    await mapClick([40.7, -73.9]);
+    await press("Student");
+    await wait(1000);
+    expect(screen.getByText(/^Using: Student/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Groceries A place near the new spot/ })).toBeTruthy();
+  });
+
+  it("names the settings the score was made with", async () => {
+    await open("/?" + SPOT);
+    await wait(1000);
+    failPlaces();
+    await press("Student");
+    expect(oldScore()).toBeTruthy();
+    expect(screen.queryByText(/^Using: Student/)).toBeNull();
+  });
+
+  it("names new settings once they have a score", async () => {
+    await open("/?v=2&" + SPOT + "&at=tue-21");
+    await wait(1000);
+    expect(screen.getByText("Using: Open at 9 pm on Tuesday")).toBeTruthy();
+    await press("Student");
+    expect(screen.getByText("Using: Student needs · Open at 9 pm on Tuesday")).toBeTruthy();
+  });
+
+  it("tries a failed change of needs again once the search it interrupted has a score", async () => {
+    await open("/");
+    await wait(1000);
+    let finish;
+    let calls = 0;
+    answer((url) => {
+      if (!url.includes("/api/places")) return undefined;
+      calls += 1;
+      if (calls === 1) return new Promise((done) => (finish = done));
+      return calls === 2 ? failure(503, {}) : undefined;
+    });
+    await mapClick([40.7, -73.9]);
+    await press("Student");
+    await act(async () => finish(json({ amenities, score: score(), mode: "walk", borough: "Queens" })));
+    await wait(1000);
+    expect(calls).toBe(3);
+    expect(screen.getByText("Using: Student needs")).toBeTruthy();
+  });
+
+  it("empties the address box when another spot is chosen", async () => {
+    await open("/");
+    await pickAddress();
+    expect(box().value).toContain("1 Main Street");
+    await mapClick([40.7, -73.9]);
+    expect(box().value).toBe("");
+  });
+
+  it("keeps text that was typed, not picked", async () => {
+    await open("/");
+    await pickAddress();
+    fireEvent.change(box(), { target: { value: "2 Main" } });
+    await mapClick([40.7, -73.9]);
+    expect(box().value).toBe("2 Main");
+  });
+});
+
 describe("an old link, with only a spot", () => {
   it("opens with the visitor's own needs and wheelchair mode, and no notice", async () => {
     own(weightsOf("student"), "wheelchair");
@@ -269,6 +445,16 @@ describe("an old link, with only a spot", () => {
   });
 });
 
+describe("The first screen", () => {
+  it("explains the score, in your walk only", async () => {
+    await open("/");
+    expect(screen.getByText(/score out of 100/)).toBeTruthy();
+    cleanup();
+    await open("/?view=heat");
+    expect(screen.queryByText(/score out of 100/)).toBeNull();
+  });
+});
+
 describe("the page's address", () => {
   it("follows the view and the map, once they've settled", async () => {
     await open("/?code=abc");
@@ -277,6 +463,15 @@ describe("the page's address", () => {
     expect(window.location.search).not.toContain("map=");
     await wait(300);
     expect(window.location.search).toBe("?view=gaps&gap=grocery&map=40.85000_-73.88000_13.00&code=abc");
+  });
+
+  it("keeps the message for a click outside the city, also right after a setting changed", async () => {
+    await open("/?" + SPOT);
+    await wait(1000);
+    fireEvent.click(screen.getByRole("button", { name: "Student" }));
+    await mapClick([40.704, -74.055]);
+    expect(screen.getByRole("button", { name: "Go to Manhattan" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
 
   it("finishes the entry being left when a spot is picked", async () => {
@@ -298,6 +493,16 @@ describe("the page's address", () => {
     await back();
     expect(window.location.search).toBe(`?${SPOT}&view=gaps&gap=park&map=40.85000_-73.88000_13.00`);
     expect(map.props).toMatchObject({ view: "gaps", gapCategory: "park", selectedPoint: [40.7282, -73.7949] });
+  });
+});
+
+describe("A category row", () => {
+  it("keeps the minutes apart from the name, so a long name can't cut them off", async () => {
+    listNearest = () => [{ name: "A long name for a shop", minutes: 2 }];
+    await open("/?" + SPOT);
+    await wait(1000);
+    const row = screen.getByRole("button", { name: /^Groceries A long name for a shop · 2 min/ });
+    expect(row.querySelector(".category-row__time").textContent).toBe("· 2 min");
   });
 });
 
@@ -330,14 +535,14 @@ describe("picking a category or place in the panel", () => {
     expect(panel()).toContain("panel--open");
     await press(/Groceries/);
     expect(panel()).toContain("panel--peek");
-    expect(row().getAttribute("aria-label")).toBe("On the map: Groceries, nearest 4 min walk");
+    expect(row().getAttribute("aria-label")).toBe("On the map: Groceries, nearest 4 min");
     expect(document.activeElement).toBe(row());
     expect(map.props.selection).toEqual({ category: "grocery", place: null });
 
     await openSheet();
-    await press("Met Fresh, 7 min walk");
+    await press("Met Fresh, 7 min");
     expect(panel()).toContain("panel--peek");
-    expect(row().getAttribute("aria-label")).toBe("On the map: Met Fresh, 7 min walk");
+    expect(row().getAttribute("aria-label")).toBe("On the map: Met Fresh, 7 min");
     expect(document.activeElement).toBe(row());
     expect(map.props.selection).toEqual({ category: "grocery", place: "grocery:2" });
 
@@ -365,20 +570,20 @@ describe("picking a category or place in the panel", () => {
   it("lists places as buttons on a wide screen, with no row and no change of focus", async () => {
     await open(`/?${SPOT}`);
     await press(/Groceries/);
-    const button = screen.getByRole("button", { name: "Met Fresh, 7 min walk" });
+    const button = screen.getByRole("button", { name: "Met Fresh, 7 min" });
     button.focus();
-    await press("Met Fresh, 7 min walk");
+    await press("Met Fresh, 7 min");
     expect(button.getAttribute("aria-pressed")).toBe("true");
     expect(document.activeElement).toBe(button);
     expect(row()).toBeNull();
-    await press("Met Fresh, 7 min walk"); // again: back to the category
+    await press("Met Fresh, 7 min"); // again: back to the category
     expect(map.props.selection).toEqual({ category: "grocery", place: null });
   });
 
   it("falls back to the category when the place is no longer open or in reach", async () => {
     await open(`/?${SPOT}`);
     await press(/Groceries/);
-    await press("Met Fresh, 7 min walk");
+    await press("Met Fresh, 7 min");
     amenities = amenities.filter((p) => p.id !== 2);
     await press("Parent"); // scores again
     expect(map.props.selection).toEqual({ category: "grocery", place: null });
@@ -395,5 +600,44 @@ describe("picking a category or place in the panel", () => {
     await act(async () => map.props.onMapClick([40.7291, -73.7951]));
     await wait(0);
     expect(map.props.selection).toBeNull();
+  });
+});
+
+describe("With the server down", () => {
+  it("doesn't blame the connection once the server has answered", async () => {
+    answer((url) => {
+      if (url.includes("/health")) throw new TypeError("offline");
+      return url.includes("/api/places") ? inPark() : undefined;
+    });
+    await open("/");
+    await wait(1000);
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    await mapClick([40.772, -73.975]);
+    expect(screen.queryByText(/Can't connect/)).toBeNull();
+    expect(screen.getByText("That's in Central Park.")).toBeTruthy();
+  });
+
+  it("ignores a first check that fails after a search was answered", async () => {
+    let fail;
+    answer((url) => (url.includes("/health") ? new Promise((_, no) => (fail = no)) : undefined));
+    await open("/?" + SPOT);
+    await wait(1000);
+    expect(oldScore()).toBeTruthy();
+    await act(async () => fail(new TypeError("offline")));
+    await wait(0);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("shows one message, also while trying again", async () => {
+    fetch.mockImplementation(async () => {
+      throw new TypeError("offline");
+    });
+    await open("/?" + SPOT);
+    await wait(1000);
+    expect(screen.getAllByRole("button", { name: "Try again" })).toHaveLength(1);
+
+    fetch.mockImplementation(() => new Promise(() => {}));
+    await press("Try again");
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });

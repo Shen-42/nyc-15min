@@ -52,7 +52,7 @@ export default function App() {
   const [result, setResult] = useState(null);
   // { kind: "warn" | "error", text, retry? } or null. With retry, the
   // message shows a "Try again" button that calls it (card 14).
-  const [message, setMessage] = useState(null);
+  const [lastMessage, setMessage] = useState(null);
   // The category highlighted on the map, and maybe one place in it, as
   // { category, place: its key (data/nearest.js) or null }. Or null.
   const [picked, setPicked] = useState(null);
@@ -80,7 +80,12 @@ export default function App() {
   const settings = shared ?? { weights: ownWeights, mode: ownMode, hour: ownHour, weekday: null };
   const { weights, mode, hour, weekday } = settings;
   // What the map shows (card 12): "walk" (your walk), "heat" (score map), or "gaps".
-  const [view, setView] = useState(opened.view);
+  const [pickedView, setView] = useState(opened.view);
+  // True once the map has failed. Then only your walk is left, without the
+  // map's buttons. The address keeps the picked view, for a reload.
+  const [mapFailed, setMapFailed] = useState(false);
+  const view = mapFailed ? "walk" : pickedView;
+  const message = mapFailed && lastMessage?.action?.needsMap ? { ...lastMessage, action: undefined } : lastMessage;
   const [gapCategory, setGapCategory] = useState(opened.gap ?? "grocery");
   // The part of the city in view ({ bounds, center, zoom }), and the borough at its
   // middle, which the score map and gap finder describe (card 15).
@@ -127,27 +132,45 @@ export default function App() {
   // The same for re-scores after the needs form changes.
   const latestRescore = useRef(0);
   const rescoreTimer = useRef(null);
+  // The search that was still running when a re-score failed.
+  const missedRescore = useRef(null);
   const addressTimer = useRef(null);
   // Read inside async code, where the state values could be stale.
+  const resultRef = useRef(result);
+  resultRef.current = result;
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
-  const place = { point: selectedPoint, view, gap: gapCategory, map: position };
+  // The map's buttons are gone. If one had focus, on to the message's button.
+  useEffect(() => {
+    if (mapFailed && document.activeElement === document.body) document.querySelector(".map-wrap button")?.focus();
+  }, [mapFailed]);
+  const place = { point: selectedPoint, view: pickedView, gap: gapCategory, map: position };
   const placeRef = useRef(place);
   placeRef.current = place;
   const pointRef = useRef(null);
+  // Counts the searches the server has answered.
+  const answers = useRef(0);
 
   // Wake the server as soon as the page opens, so it's likely ready by the
   // time someone picks a spot. Run again by "Try again" if it failed.
   function checkHealth() {
+    const before = answers.current;
+    // A search answered since then knows better than a check that failed.
+    const failed = () => setServerDown(answers.current === before);
     setServerDown(false);
     const slow = setTimeout(() => setWaking(true), SLOW_REQUEST_MS);
     apiFetch("/api/health")
-      .then((res) => setServerDown(!res.ok))
-      .catch(() => setServerDown(true))
+      .then((res) => !res.ok && failed())
+      .catch(failed)
       .finally(() => {
         clearTimeout(slow);
         setWaking(false);
       });
+  }
+
+  function serverAnswered() {
+    answers.current++;
+    setServerDown(false);
   }
 
   useEffect(checkHealth, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -208,7 +231,7 @@ export default function App() {
     setPicked(next);
     if (!next) return;
     if (view !== "walk") setView("walk"); // where the markers are
-    if (more && openPlaces.some((p) => p.category === next.category)) setSheet("peek");
+    if (more && !mapFailed && openPlaces.some((p) => p.category === next.category)) setSheet("peek");
   }
 
   function pickBorough(name) {
@@ -233,32 +256,56 @@ export default function App() {
     return `${baseQuery(point)}&weights=${weightsToQuery(weights)}${at}`;
   }
 
+  // Clears the message first, so that its button gets focus if this fails too.
+  function tryRescoreAgain() {
+    setMessage(null);
+    rescore();
+  }
+
   async function rescore() {
     const point = pointRef.current;
     const searchId = latestRequest.current;
     const rescoreId = ++latestRescore.current;
+    const used = settingsRef.current;
     // A new click, or a newer re-score, makes this one out of date.
     const current = () => searchId === latestRequest.current && rescoreId === latestRescore.current;
-    setStatus("loading");
+    // False if the latest search failed or is still running. It then speaks for
+    // itself, so this one stays quiet.
+    const hasScore = () => resultRef.current?.id === searchId;
+    if (hasScore()) setStatus("loading");
     try {
-      const res = await apiFetch(`/api/places?${placesQuery(point)}`);
+      const res = await apiFetch(`/api/places?${placesQuery(point)}`).catch((err) => {
+        if (hasScore()) throw err;
+      });
       if (!current()) return;
+      // The search's own message stays, with its button. If the search still
+      // brings a score, it tries this again.
+      if (!res || (!res.ok && !hasScore())) {
+        missedRescore.current = searchId;
+        return;
+      }
       if (!res.ok) {
         const text = await errorText(res, `Couldn't update the score (error ${res.status}).`);
-        const retry = worthRetrying(res.status) ? rescore : undefined;
+        const retry = worthRetrying(res.status) ? tryRescoreAgain : undefined;
         setMessage({ kind: retry ? "error" : "warn", text, retry });
         return;
       }
       const data = await res.json();
       if (!current()) return;
+      // The latest search has no score to update: it failed, or is still
+      // waiting with older settings. Search in full.
+      if (!hasScore()) {
+        findWalkingArea(point);
+        return;
+      }
       setMessage(null);
       setResult((r) =>
-        r?.id === searchId ? { ...r, places: data.amenities, score: data.score, barriers: data.barriers ?? [] } : r
+        r?.id === searchId ? { ...r, used, places: data.amenities, score: data.score, barriers: data.barriers ?? [] } : r
       );
     } catch (err) {
-      if (current()) setMessage({ kind: "error", text: failureText(err), retry: rescore });
+      if (current()) setMessage({ kind: "error", text: failureText(err), retry: tryRescoreAgain });
     } finally {
-      if (current()) setStatus("done");
+      if (current() && hasScore()) setStatus("done");
     }
   }
 
@@ -268,6 +315,7 @@ export default function App() {
     clearTimeout(rescoreTimer.current); // and one still waiting would repeat this search
     pointRef.current = point;
     const query = baseQuery(point);
+    const used = settingsRef.current;
     setStatus("loading");
     setMessage(null);
     const slow = setTimeout(() => {
@@ -289,6 +337,7 @@ export default function App() {
         // 422: the server turned the click away (water, a park, no path
         // nearby) and says why. 429: too many searches in a minute. Those
         // won't change by trying again; a server error might.
+        if (res.status < 500) serverAnswered();
         const text = await errorText(res);
         const retry = worthRetrying(res.status) ? () => findWalkingArea(point) : undefined;
         // In a park or the water, or far from any street: offer a way out.
@@ -308,6 +357,7 @@ export default function App() {
       // sits under the new dot.
       setResult({
         id: requestId,
+        used, // the settings it was scored with
         area: null,
         places: data.amenities,
         score: data.score,
@@ -317,8 +367,10 @@ export default function App() {
         // pulsing ring at the spot meanwhile.
         areaPending: true,
       });
-      setServerDown(false);
+      serverAnswered();
       setStatus("done");
+      // After the score is on screen, so that this can update it.
+      if (missedRescore.current === requestId) rescoreTimer.current = setTimeout(rescore, 0);
       // Recent spots are saved in the browser, so a Share link's spot isn't one.
       if (!(opened.shared && String(point) === String(opened.point))) {
         setRecent((list) =>
@@ -333,6 +385,7 @@ export default function App() {
       if (requestId !== latestRequest.current) return;
       // fetch() throws when the server can't be reached at all, or when the
       // request timed out.
+      setResult(null);
       setMessage({ kind: "error", text: failureText(err), retry: () => findWalkingArea(point) });
       setStatus("done");
       return;
@@ -425,6 +478,7 @@ export default function App() {
         text,
         action: {
           label: "Go to Manhattan",
+          needsMap: true,
           onClick: () => {
             setMessage(null);
             setMapNote(null);
@@ -438,6 +492,7 @@ export default function App() {
 
   function clearSpot() {
     latestRequest.current++; // ignore any search still in flight
+    clearTimeout(rescoreTimer.current); // and don't re-score a spot that's gone
     pointRef.current = null;
     setSelectedPoint(null);
     setResult(null);
@@ -460,7 +515,7 @@ export default function App() {
   useEffect(() => {
     addressTimer.current = setTimeout(writeAddress, ADDRESS_DELAY_MS);
     return () => clearTimeout(addressTimer.current);
-  }, [selectedPoint, view, gapCategory, position]);
+  }, [selectedPoint, pickedView, gapCategory, position]);
 
   // Opening a link: its view and position are already in place (useState
   // above, and start on the map), so only the spot is left to search. Its
@@ -511,7 +566,7 @@ export default function App() {
         // server's log doesn't hold someone's exact location.
         const point = [position.coords.latitude, position.coords.longitude].map((x) => Math.round(x * 1e4) / 1e4);
         if (isInCityLimits(point)) goToPlace({ lat: point[0], lng: point[1] });
-        else setMessage({ kind: "warn", text: "You're outside NYC. Search an address or pick a spot on the map." });
+        else setMessage({ kind: "warn", text: "You're outside NYC. Search an address or pick a spot in the city." });
       },
       (err) => {
         setLocating(false);
@@ -529,6 +584,8 @@ export default function App() {
 
   // Closed places leave the map; the panel still lists them.
   const openPlaces = (result?.places ?? []).filter((p) => p.status !== "closed");
+  // The settings behind the score on screen.
+  const used = result?.used ?? settings;
   // What's picked. A place that a new time or way of getting around has
   // closed or put out of reach gives way to its category.
   const selection = picked && {
@@ -547,7 +604,7 @@ export default function App() {
         status={status}
         result={result}
         message={message}
-        serverDown={serverDown}
+        serverDown={serverDown && status !== "loading" && !message?.retry} // else the search speaks for itself
         onRetryHealth={checkHealth}
         waking={waking}
         places={result?.places ?? []}
@@ -560,7 +617,8 @@ export default function App() {
         hour={hour}
         weekday={weekday}
         onTimeChange={(nextHour, nextWeekday) => changeSettings({ hour: nextHour, weekday: nextWeekday })}
-        timeLabel={hour === null ? null : `${formatHour(hour)} on ${weekday ?? nycNow().weekday}`}
+        used={used}
+        timeLabel={used.hour === null ? null : `${formatHour(used.hour)} on ${used.weekday ?? nycNow().weekday}`}
         mode={mode}
         onModeChange={(next) => changeSettings({ mode: next })}
         shared={
@@ -615,8 +673,8 @@ export default function App() {
         </>
       )}
       <div className="map-wrap" data-focus={selection?.category}>
-        <MapView view={view} onChange={changeView} onPickBorough={pickBorough} />
-        <ErrorBoundary name="map">
+        {!mapFailed && <MapView view={view} onChange={changeView} onPickBorough={pickBorough} />}
+        <ErrorBoundary name="map" onError={() => setMapFailed(true)}>
         {/* Until the map's code arrives, a blank map of the same size and color. */}
         <Suspense fallback={<div className="map" />}>
           <CityMap
