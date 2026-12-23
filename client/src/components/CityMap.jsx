@@ -87,14 +87,16 @@ function FlyTo({ target, skip, pinned }) {
 // phones, in the part of the map above the results sheet and below the map
 // buttons. Moves only if part of it is hidden, so a click doesn't jolt a
 // map that already shows the whole walk. A position that came with a link
-// (pinned) stays, as long as the spot can be seen.
-function FitArea({ area, areaKey, point, sheet, pinned }) {
+// (pinned) stays, as long as the spot can be seen. So does a borough picked
+// before the map was here, over the area that was already drawn (skipKey).
+function FitArea({ area, areaKey, skipKey, point, sheet, pinned }) {
   const map = useMap();
   useEffect(() => {
     if (!area) return;
     const padding = areaPadding(map, sheet);
     if (!padding) return; // sheet open: little map to fit into
     const { clientWidth: width, clientHeight: height } = map.getContainer();
+    if (pinned.current && areaKey === skipKey) return;
     if (pinned.current && point) {
       const { x, y } = map.project(lngLat(point));
       if (x > 0 && x < width && y > padding.top && y < height - padding.bottom) return;
@@ -354,6 +356,7 @@ export default function CityMap({
   const pinned = useRef(start.map);
   // Requests made before the map was here. start already covers the latest.
   const [skip] = useState([restore, flyTo, fitTo]);
+  const [skipKey] = useState(start.bounds && area ? areaKey : null);
   useEffect(() => {
     const m = new MapLibreMap({
       container: container.current,
@@ -479,7 +482,14 @@ export default function CityMap({
           {/* The key first, so fitting leaves room for it. */}
           {walking && area && <AreaKey label={areaLabel} />}
           {walking && (
-            <FitArea area={area} areaKey={area ? areaKey : null} point={selectedPoint} sheet={sheet} pinned={pinned} />
+            <FitArea
+              area={area}
+              areaKey={area ? areaKey : null}
+              skipKey={skipKey}
+              point={selectedPoint}
+              sheet={sheet}
+              pinned={pinned}
+            />
           )}
           {/* After the area, so that a selection has the last word on where the map goes. */}
           {walking && selection && (

@@ -115,7 +115,7 @@ All ten were tried together in a throwaway copy of the client. "Tried" below mea
 
 *   **Evidence:** `06-gap-staten-island_phone.png`; `components/CityMap.jsx:214-222` and `:342-343`.
 *   **Problem:** the jump fits the borough to the whole map, although the sheet covers the bottom of it. In Gap finder, most of Staten Island and its ★ are hidden. After picking Queens, the panel is titled "Gap finder: Bronx", because it names the borough in the middle of the uncovered part.
-*   **Proposed behavior, phone:** the borough's middle goes to the middle of the part between the map buttons and the sheet at peek, at a zoom that fits the borough there if the map allows it. The sheet itself doesn't move. If it is open, the borough is centered for when it's lowered. A borough picked before the map has loaded is placed the same way, and stays centered while the sheet grows.
+*   **Proposed behavior, phone:** the borough's middle goes to the middle of the part between the map buttons and the sheet at peek, at a zoom that fits the borough there if the map allows it. The sheet itself doesn't move. If it is open, the borough is centered for when it's lowered. A borough picked before the map has loaded is placed the same way, and stays centered while the sheet grows, also when a score is already showing.
 *   **Proposed behavior, desktop and tablet:** nothing covers the bottom of the map, but the borough now also clears the map buttons at the top.
 *   **Copy:** none.
 *   **Accessibility:** with reduced motion the map still jumps instead of flying (MapLibre does this).
@@ -434,6 +434,7 @@ Add before `describe("a shared link's settings")`:
 *   Add `showBounds(map, corners, duration = 0)` below it. It asks `map.cameraForBounds` for the zoom that fits, with padding `areaPadding(map, "peek") ?? FIT_PADDING`. (`areaPadding` already returns null when less than 120 px is clear.) Then it calls `showPosition` with `{ center: [lat, lng], zoom }`, the middle of the bounds and `Math.max(fit?.zoom ?? MIN_ZOOM, MIN_ZOOM)`, and returns that object.
 *   `FitTo` calls `showBounds(map, target.bounds, 600)` instead of `fitBounds`.
 *   In the effect that creates the map, remove the `bounds` and `fitBoundsOptions` options. After `if (start.map) showPosition(…)`, add `else if (start.bounds) pinned.current = showBounds(m, start.bounds)`. `Restore` already puts a pinned position back in the middle each time the sheet grows.
+*   `FitArea` leaves a pinned borough alone for the walking area that was already there when the map was made (`skipKey`).
 
 #### `docs/how-it-works.md` (Modify)
 
