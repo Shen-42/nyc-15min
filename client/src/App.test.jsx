@@ -1,0 +1,280 @@
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import App from "./App";
+import { DEFAULT_WEIGHTS, PRESETS } from "./data/profiles";
+
+// The map needs a graphics card, so a mock stands in for it. It keeps the
+// props it was last given, for tests to read and to call.
+const map = vi.hoisted(() => ({ props: null }));
+vi.mock("./components/CityMap", () => ({
+  default: (props) => {
+    map.props = props;
+    return null;
+  },
+}));
+
+// Signed out, unless a test sets a session.
+const account = vi.hoisted(() => ({ current: null }));
+vi.mock("./account/useAccount", () => ({ useAccount: () => account.current }));
+
+const weightsOf = (id) => PRESETS.find((p) => p.id === id).weights;
+const RETIREE = "grocery3-subway2-pharmacy3-clinic3-park2-school0";
+const STUDENT = "grocery:3,subway:3,pharmacy:1,clinic:1,park:2,school:0";
+const SPOT = "lat=40.72820&lng=-73.79490";
+
+const json = (body) => ({ ok: true, status: 200, headers: new Headers(), json: async () => body });
+const score = {
+  score: 45,
+  rank: null,
+  proximity_minutes: 5,
+  categories: Object.keys(DEFAULT_WEIGHTS).map((category) => ({ category, score: 45, counted: true, nearest: [] })),
+};
+
+let requests; // every address asked for, in order
+let writes; // everything put in localStorage while the page was open
+const placesRequests = () => requests.filter((url) => url.includes("/api/places"));
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-12-23T17:00:00Z")); // noon on a Wednesday in New York
+  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+  requests = [];
+  vi.stubGlobal("fetch", vi.fn(async (url) => {
+    requests.push(String(url));
+    if (url.includes("/api/places")) return json({ amenities: [], score, mode: "walk", borough: "Queens" });
+    if (url.includes("/api/area")) return json({ area: { type: "Polygon", coordinates: [] } });
+    return json({ files: {} });
+  }));
+  localStorage.clear();
+  writes = [];
+  account.current = { enabled: false, session: null, notice: null, authFetch: vi.fn(), setNotice() {}, endRecovery() {} };
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+  window.history.replaceState(null, "", "/");
+});
+
+const wait = (ms) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+async function open(address) {
+  if (address) window.history.replaceState(null, "", address);
+  render(<App />);
+  await wait(0);
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation((key, value) => writes.push([key, value]));
+}
+
+const press = async (name) => {
+  fireEvent.click(screen.getByRole("button", { name }));
+  await wait(1000);
+};
+const notice = () => screen.queryByText(/^Showing shared settings/)?.textContent;
+const own = (weights, mode = "walk") => {
+  localStorage.setItem("nyc15min.weights", JSON.stringify(weights));
+  localStorage.setItem("nyc15min.mode", mode);
+};
+const back = async () => {
+  await act(async () => {
+    const popped = new Promise((done) => window.addEventListener("popstate", done, { once: true }));
+    window.history.back();
+    await vi.advanceTimersByTimeAsync(20); // jsdom goes back after a timer
+    await popped;
+  });
+  await wait(1000);
+};
+const moveMap = (center, zoom) =>
+  act(async () => map.props.onViewChange({ bounds: [[40.5, -74.2], [40.6, -74.1]], center, zoom, first: false }));
+
+describe("a shared link's settings", () => {
+  const link = `/?v=2&${SPOT}&view=gaps&gap=pharmacy&map=40.58010_-74.15000_11.25&needs=${RETIREE}&at=tue-21`;
+
+  it("are used in place of the visitor's own, with the sender's view and map position", async () => {
+    own(weightsOf("student"));
+    await open(link);
+    expect(placesRequests()).toHaveLength(1);
+    expect(placesRequests()[0]).toContain("weights=grocery:3,subway:2,pharmacy:3,clinic:3,park:2,school:0");
+    expect(placesRequests()[0]).toContain("at=2026-12-29T21:00"); // next Tuesday
+    expect(map.props).toMatchObject({ view: "gaps", gapCategory: "pharmacy" });
+    expect(map.props.start.map).toEqual({ center: [40.5801, -74.15], zoom: 11.25 });
+    expect(notice()).toBe("Showing shared settings.");
+  });
+
+  it("are never saved to the browser, even when changed", async () => {
+    own(weightsOf("student"));
+    await open(link);
+    await press("Parent");
+    await press("Wheelchair");
+    await press("Any time");
+    expect(placesRequests().at(-1)).toContain("mode=wheelchair&weights=grocery:3,subway:2,pharmacy:2");
+    expect(notice()).toBe("Showing shared settings, with your changes.");
+    expect(writes).toEqual([]);
+    expect(JSON.parse(localStorage.getItem("nyc15min.weights"))).toEqual(weightsOf("student"));
+    expect(localStorage.getItem("nyc15min.mode")).toBe("walk");
+  });
+
+  it("are never saved to the account, and don't give way to its profile", async () => {
+    const profile = { weights: weightsOf("student"), mode: "walk", version: 4 };
+    const authFetch = vi.fn(async (path) => json(path.includes("profile") ? { profile } : { places: [] }));
+    account.current = { ...account.current, session: { user: { id: "u1" } }, authFetch };
+    await open(link);
+    await wait(2000);
+    expect(placesRequests()).toHaveLength(1);
+    expect(notice()).toBe("Showing shared settings.");
+    await press("Parent");
+    await press("Wheelchair");
+    await wait(2000);
+    expect(authFetch.mock.calls.map(([, options]) => options?.method).filter(Boolean)).toEqual([]);
+
+    await press("Use mine");
+    await wait(2000);
+    expect(placesRequests().at(-1)).toContain(STUDENT); // the profile that arrived meanwhile
+    expect(authFetch.mock.calls.map(([, options]) => options?.method).filter(Boolean)).toEqual([]);
+  });
+
+  it("give way to the visitor's own with Use mine, in one search", async () => {
+    own(weightsOf("student"), "wheelchair");
+    await open(link);
+    requests = [];
+    await press("Use mine");
+    expect(placesRequests()).toHaveLength(1);
+    expect(placesRequests()[0]).toContain(`mode=wheelchair&weights=${STUDENT}`);
+    expect(placesRequests()[0]).not.toContain("&at=");
+    expect(notice()).toBeUndefined();
+    expect(document.activeElement.tagName).toBe("H1");
+    await press("Parent"); // from now on, changes are the visitor's own
+    expect(writes).toEqual([["nyc15min.weights", JSON.stringify(weightsOf("parent"))]]);
+  });
+
+  it("leave the address at once but survive a reload, also after a new spot", async () => {
+    await open(`${link}&mode=wheelchair`);
+    expect(window.location.search).toBe(`?${SPOT}&view=gaps&gap=pharmacy&map=40.58010_-74.15000_11.25`);
+    await act(async () => map.props.onMapClick([40.7, -73.9]));
+    await wait(1000);
+    expect(window.location.search).toMatch(/^\?lat=40\.70000&lng=-73\.90000/);
+    expect(window.location.search).not.toMatch(/needs|mode|wheelchair|[?&]at=|[?&]v=/);
+
+    cleanup();
+    requests = [];
+    await open(); // a reload: same address, same history entry
+    expect(notice()).toBe("Showing shared settings.");
+    expect(placesRequests()[0]).toContain("lat=40.7&lng=-73.9&minutes=15&mode=wheelchair&weights=grocery:3,subway:2,pharmacy:3");
+  });
+
+  it("stay gone after Use mine, also when going back to an older entry", async () => {
+    await open(link);
+    await act(async () => map.props.onMapClick([40.7, -73.9]));
+    await wait(1000);
+    await press("Use mine");
+    expect(window.history.state).toBe(null);
+    await back();
+    expect(window.location.search).toContain(SPOT);
+    expect(window.history.state).toBe(null);
+    expect(notice()).toBeUndefined();
+  });
+
+  it("say when part of the link couldn't be read", async () => {
+    await open(`/?v=2&${SPOT}&needs=${RETIREE}&mode=wheelch`);
+    expect(notice()).toBe("Showing shared settings. Part of this link couldn't be read, so the score may differ.");
+  });
+});
+
+describe("wheelchair mode", () => {
+  const WARNING = "This score is for walking, not wheelchair access.";
+
+  it("isn't used for a link without it, and the notice says so whatever else changes", async () => {
+    own(DEFAULT_WEIGHTS, "wheelchair");
+    await open(`/?v=2&${SPOT}&needs=${RETIREE}`);
+    expect(placesRequests()[0]).not.toContain("wheelchair");
+    expect(notice()).toBe(`Showing shared settings. ${WARNING}`);
+    await press("Parent");
+    expect(notice()).toBe(`Showing shared settings, with your changes. ${WARNING}`);
+    await press("Wheelchair");
+    expect(notice()).toBe("Showing shared settings, with your changes.");
+  });
+
+  it("is noticed when it arrives with the account's profile", async () => {
+    const profile = { weights: DEFAULT_WEIGHTS, mode: "wheelchair", version: 1 };
+    const authFetch = async (path) => json(path.includes("profile") ? { profile } : { places: [] });
+    account.current = { ...account.current, session: { user: { id: "u1" } }, authFetch };
+    await open(`/?v=2&${SPOT}&needs=${RETIREE}`);
+    await wait(1000);
+    expect(notice()).toContain(WARNING);
+  });
+
+  it("stays out of the address bar", async () => {
+    await open(`/?${SPOT}`);
+    await press("Wheelchair");
+    await act(async () => map.props.onMapClick([40.7, -73.9]));
+    await moveMap([40.7, -73.9], 14);
+    await wait(1000);
+    expect(window.location.href).not.toMatch(/wheelchair|mode/);
+    expect(window.history.state).toBe(null);
+  });
+
+  it("is in a link only if its box is ticked", async () => {
+    const copied = [];
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: async (t) => copied.push(t) }, configurable: true });
+    own(weightsOf("retiree"), "wheelchair");
+    await open(`/?${SPOT}`);
+    await press("Share");
+    await press("Copy link");
+    await wait(3000);
+    await press("Share");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Include wheelchair mode" }));
+    await press("Copy link");
+    expect(copied[0]).toContain(`?v=2&${SPOT}`);
+    expect(copied[0]).toContain(`needs=${RETIREE}`);
+    expect(copied[0]).not.toMatch(/wheelchair|mode/);
+    expect(copied[1]).toBe(`${copied[0]}&mode=wheelchair`);
+  });
+});
+
+describe("an old link, with only a spot", () => {
+  it("opens with the visitor's own needs and wheelchair mode, and no notice", async () => {
+    own(weightsOf("student"), "wheelchair");
+    await open(`/?${SPOT}`);
+    expect(placesRequests()).toHaveLength(1);
+    expect(placesRequests()[0]).toContain(`lat=40.7282&lng=-73.7949&minutes=15&mode=wheelchair&weights=${STUDENT}`);
+    expect(placesRequests()[0]).not.toContain("&at=");
+    expect(map.props).toMatchObject({ view: "walk", start: { point: [40.7282, -73.7949], map: null } });
+    expect(notice()).toBeUndefined();
+    await press("Parent");
+    expect(writes).toContainEqual(["nyc15min.weights", JSON.stringify(weightsOf("parent"))]);
+  });
+});
+
+describe("the page's address", () => {
+  it("follows the view and the map, once they've settled", async () => {
+    await open("/?code=abc");
+    await press("Gap finder");
+    await moveMap([40.85, -73.88], 13);
+    expect(window.location.search).not.toContain("map=");
+    await wait(300);
+    expect(window.location.search).toBe("?view=gaps&gap=grocery&map=40.85000_-73.88000_13.00&code=abc");
+  });
+
+  it("finishes the entry being left when a spot is picked", async () => {
+    await open("/");
+    await moveMap([40.85, -73.88], 13);
+    await act(async () => map.props.onMapClick([40.7, -73.9]));
+    await wait(1000);
+    await back();
+    expect(window.location.search).toBe("?map=40.85000_-73.88000_13.00");
+    expect(map.props.restore).toMatchObject({ map: { center: [40.85, -73.88], zoom: 13 }, point: null });
+    expect(map.props.selectedPoint).toBe(null);
+  });
+
+  it("doesn't put a late move on the entry gone back to", async () => {
+    await open(`/?${SPOT}&view=gaps&gap=park&map=40.85000_-73.88000_13.00`);
+    await act(async () => map.props.onMapClick([40.7, -73.9]));
+    await wait(1000);
+    await moveMap([40.6, -74.0], 15);
+    await back();
+    expect(window.location.search).toBe(`?${SPOT}&view=gaps&gap=park&map=40.85000_-73.88000_13.00`);
+    expect(map.props).toMatchObject({ view: "gaps", gapCategory: "park", selectedPoint: [40.7282, -73.7949] });
+  });
+});

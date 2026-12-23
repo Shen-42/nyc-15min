@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOROUGHS, boroughAt, boxesOverlap, isInCityLimits } from "./city";
+import { BOROUGHS, boroughAt, boroughNear, boxesOverlap, isInCityLimits } from "./city";
 
 describe("the five boroughs (card 15)", () => {
   it("finds the borough a spot is in", () => {
@@ -13,6 +13,12 @@ describe("the five boroughs (card 15)", () => {
   it("leaves out the rivers and New Jersey", () => {
     expect(boroughAt([40.706, -73.996])).toBe(null); // East River under the Brooklyn Bridge
     expect(boroughAt([40.7178, -74.0431])).toBe(null); // Jersey City
+  });
+
+  it("names the closest borough for a map whose middle is on water or outside the city", () => {
+    expect(boroughNear([40.689, -74.154]).name).toBe("Staten Island"); // Newark Bay
+    expect(boroughNear([40.55, -74.02]).name).toBe("Brooklyn"); // off Coney Island
+    expect(boroughNear([40.759, -73.8303]).name).toBe("Queens"); // on land, the borough itself
   });
 
   it("counts the rivers inside the city's limits, but not New Jersey", () => {

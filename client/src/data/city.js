@@ -15,9 +15,13 @@ import outline from "./city-outline.json";
 export const CITY_CENTER = [40.7831, -73.9712];
 
 // The map can't be panned past this box around the city: [south-west, north-east].
+// It's wider than the city by half a screen at the lowest zoom, so that any
+// spot in the city can be in the middle of the map, or of the part above a
+// phone's sheet. Otherwise a shared link to southern Staten Island would open
+// somewhere else.
 export const CITY_BOUNDS = [
-  [40.45, -74.3],
-  [40.97, -73.65],
+  [40.1, -74.65],
+  [41.32, -73.3],
 ];
 
 // The whole world. The mask is this with the city's outline cut out, so
@@ -81,6 +85,13 @@ function isInsidePolygon([lat, lng], polygon) {
 // The borough a point is in, or null for water and anywhere outside the city.
 export function boroughAt(point) {
   return BOROUGHS.find((b) => b.rings.some((ring) => isInsidePolygon(point, ring))) ?? null;
+}
+
+// The same, or for water and anywhere outside, the borough whose box is closest.
+export function boroughNear(point) {
+  const gap = (x, low, high) => Math.max(low - x, 0, x - high);
+  const distance = ({ allBounds: [[s, w], [n, e]] }) => Math.hypot(gap(point[0], s, n), 0.76 * gap(point[1], w, e));
+  return boroughAt(point) ?? [...BOROUGHS].sort((a, b) => distance(a) - distance(b))[0];
 }
 
 // Inside the city's limits, which run through the rivers and bays: on land,

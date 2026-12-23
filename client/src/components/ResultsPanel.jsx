@@ -15,6 +15,8 @@ import About from "./About";
 import ShareButton from "./ShareButton";
 import { matchingPreset } from "../data/profiles";
 import SaveSpot from "../account/SaveSpot";
+import SharedNotice from "./SharedNotice";
+import { sheetOffsets } from "./clearArea";
 import { formatHour } from "../data/time";
 
 export default function ResultsPanel({
@@ -31,7 +33,8 @@ export default function ResultsPanel({
   weights,
   onWeightsChange,
   hour,
-  onHourChange,
+  weekday,
+  onTimeChange,
   timeLabel,
   mode,
   onModeChange,
@@ -54,6 +57,9 @@ export default function ResultsPanel({
   onUseLocation,
   locating,
   recent = [],
+  shared,
+  onUseMine,
+  getLink,
 }) {
   const loading = status === "loading";
   const categoryById = Object.fromEntries((result?.score.categories ?? []).map((c) => [c.category, c]));
@@ -62,6 +68,8 @@ export default function ResultsPanel({
   // room in the panel until asked for.
   const [helpOpen, setHelpOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const titleRef = useRef(null);
+  const share = <ShareButton getLink={getLink} wheelchair={mode === "wheelchair"} />;
   // The settings behind the score, named only when they differ from the
   // defaults (heuristic 1): "Using: Parent needs · By wheelchair · Open at 9 pm".
   const preset = matchingPreset(weights);
@@ -98,7 +106,7 @@ export default function ResultsPanel({
       {/* What shows at "peek": the title and the score. Inert while hidden. */}
       <div ref={sheet.peekRef} className="panel__peek" inert={sheet.mobile && sheetPosition === "hidden"}>
       <div className="panel__header">
-        <h1 className="panel__title">NYC 15-Minute City Explorer</h1>
+        <h1 ref={titleRef} className="panel__title" tabIndex={-1}>NYC 15-Minute City Explorer</h1>
         {/* Signing in is optional: searching never needs an account (card 13). */}
         {account.enabled &&
           (account.session ? (
@@ -117,6 +125,13 @@ export default function ResultsPanel({
       {/* Before the first search, right under the box: one tap to a result. */}
       {!result && !loading && view === "walk" && <Starters onUseLocation={onUseLocation} locating={locating} />}
 
+      <SharedNotice
+        shared={shared}
+        onUseMine={() => {
+          onUseMine();
+          titleRef.current?.focus(); // the button is about to go
+        }}
+      />
       {/* Every message goes here, in one style (card 14). */}
       <div className="messages">
         {serverDown && (
@@ -139,6 +154,7 @@ export default function ResultsPanel({
           gridError={gridError}
           gapCategory={gapCategory}
           onGapCategory={onGapCategory}
+          share={!result && share}
         />
       )}
 
@@ -195,7 +211,7 @@ export default function ResultsPanel({
             )}
             {/* One row of links under the text, beside the number. */}
             <div className="score-actions">
-              <ShareButton />
+              {share}
               {account.enabled && selectedPoint && (
                 <SaveSpot
                   key={selectedPoint.join(",")}
@@ -235,7 +251,8 @@ export default function ResultsPanel({
 
       {/* One group, so the settings stack without the panel's gap between them. */}
       <div className="settings">
-        <TimeOfDay hour={hour} onChange={onHourChange} />
+        {/* The key starts it fresh when a shared visit ends. */}
+        <TimeOfDay key={shared ? "shared" : "own"} hour={hour} weekday={weekday} onChange={onTimeChange} />
         <NeedsProfile weights={weights} onChange={onWeightsChange} mode={mode} onModeChange={onModeChange} />
         {account.session && <SavedPlaces places={savedPlaces} onGo={onGoToPlace} onRemove={onRemovePlace} />}
       </div>
@@ -303,17 +320,7 @@ function useSheet(position, onChange) {
   useLayoutEffect(() => {
     if (!mobile) return;
     const measure = () => {
-      const panel = panelRef.current;
-      const handle = handleRef.current;
-      const peek = peekRef.current;
-      if (!panel || !handle || !peek) return;
-      const height = panel.clientHeight;
-      const handleHeight = handle.offsetHeight;
-      setOffsets({
-        open: 0,
-        peek: Math.max(0, height - handleHeight - peek.offsetHeight - 8),
-        hidden: Math.max(0, height - handleHeight),
-      });
+      if (panelRef.current) setOffsets(sheetOffsets(panelRef.current));
     };
     measure();
     const observer = new ResizeObserver(measure);

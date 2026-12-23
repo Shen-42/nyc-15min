@@ -23,7 +23,7 @@ client/                    React site
   src/api.js               API address and request helper
   src/components/          map, results panel, category rows, place and corner markers,
                            the time and "Needs" settings, the map's view switch, the grid layer
-  src/data/                categories, needs presets, New York time, heat map colors and image,
+  src/data/                categories, needs presets, New York time, links, heat map colors and image,
                            the boroughs' land and the city's outline, loading the grid files
   scripts/fetch-grid.mjs   copies the grid files into public/grid/ before dev and build
   src/hooks.js             media query hook (phone or desktop layout)
@@ -172,7 +172,7 @@ The server tests cover:
 - accounts: missing, forged, expired, and wrong-project tokens; people only seeing and deleting their own places; the two-tab profile conflict; deleting an account; each admin route refused to users; and the exact requests sent to Supabase, with a fake server in place of it
 - unexpected errors: a crashing route answers with a plain message and a request id, keeps its security headers, and leaks nothing; bad input comes back as one sentence
 
-The site tests (Vitest, with jsdom standing in for the browser) cover the 70-second timeout, retrying the shaded area once, readable messages for every kind of failure, the **Try again** button and its focus, the crash screens, decoding the grid files, and finding the borough a spot is in.
+The site tests (Vitest, with jsdom standing in for the browser) cover the 70-second timeout, retrying the shaded area once, readable messages for every kind of failure, the **Try again** button and its focus, the crash screens, decoding the grid files, and finding the borough a spot is in. `App.test.jsx` runs the whole page with a mock in place of the map. It checks that a shared link's settings are never saved to the browser or the account, that old links still open with the visitor's own settings, and that wheelchair mode is in a link only when its box is ticked.
 
 ## Deploy (Render, free plan)
 

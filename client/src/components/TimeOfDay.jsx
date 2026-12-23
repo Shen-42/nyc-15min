@@ -4,20 +4,23 @@ import { formatHour, nycNow } from "../data/time";
 // "Open: Any time". Closed, it's one line, like "Needs". Open, it has three
 // buttons, Any time, Now, and Pick a time, and the hour slider only shows
 // for Pick a time. hour is null for Any time, when opening hours aren't checked.
-export default function TimeOfDay({ hour, onChange }) {
+// weekday is null for today. Only a shared link sets another day, which moving
+// the slider keeps and the other buttons drop.
+export default function TimeOfDay({ hour, weekday = null, onChange }) {
   const now = nycNow();
-  const [picking, setPicking] = useState(hour !== null && hour !== now.hour);
+  const today = weekday === null || weekday === now.weekday;
+  const [picking, setPicking] = useState(hour !== null && !(hour === now.hour && today));
 
-  function choose(nextPicking, nextHour) {
+  function choose(nextPicking, nextHour, nextWeekday = null) {
     setPicking(nextPicking);
-    onChange(nextHour);
+    onChange(nextHour, nextWeekday);
   }
 
   return (
     <details className="needs time">
       <summary className="needs__summary">
         Open:{" "}
-        <span className="needs__current">{hour === null ? "Any time" : `at ${formatHour(hour)}`}</span>
+        <span className="needs__current">{hour === null ? "Any time" : `at ${formatHour(hour)}${today ? "" : ` on ${weekday}`}`}</span>
         <span className="needs__change" aria-hidden="true">
           Change
         </span>
@@ -40,7 +43,7 @@ export default function TimeOfDay({ hour, onChange }) {
             type="button"
             className="time__button"
             aria-pressed={hour !== null && picking}
-            onClick={() => choose(true, hour ?? now.hour)}
+            onClick={() => choose(true, hour ?? now.hour, weekday)}
           >
             Pick a time
           </button>
@@ -58,7 +61,7 @@ export default function TimeOfDay({ hour, onChange }) {
               value={hour}
               aria-label="Hour of day, New York time"
               aria-valuetext={formatHour(hour)}
-              onChange={(event) => onChange(Number(event.target.value))}
+              onChange={(event) => onChange(Number(event.target.value), weekday)}
             />
             <div className="time__ends" aria-hidden="true">
               <span>12 am</span>
