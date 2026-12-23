@@ -48,6 +48,7 @@ export default function ResultsPanel({
   gridError,
   gapCategory,
   onGapCategory,
+  onShowGaps,
   selectedPoint,
   account,
   savedPlaces,
@@ -93,6 +94,19 @@ export default function ResultsPanel({
   function select(next) {
     onSelect(next);
     if (next && (next.category !== selection?.category || next.place)) setFocusRow((n) => n + 1);
+  }
+
+  // The gap finder is for walking at any time, so only such a score links to it.
+  const canShowGaps = onShowGaps && !loading && result?.mode === "walk" && used.hour === null;
+  // Focus goes to its heading, because the button is gone.
+  const layerRef = useRef(null);
+  const [focusLayer, setFocusLayer] = useState(0);
+  useLayoutEffect(() => {
+    if (focusLayer) layerRef.current?.focus({ preventScroll: sheet.mobile });
+  }, [focusLayer]); // eslint-disable-line react-hooks/exhaustive-deps
+  function showGaps(category) {
+    onShowGaps(category);
+    setFocusLayer((n) => n + 1);
   }
 
   return (
@@ -178,6 +192,7 @@ export default function ResultsPanel({
           gapCategory={gapCategory}
           onGapCategory={onGapCategory}
           share={!result && share}
+          titleRef={layerRef}
         />
       )}
 
@@ -283,6 +298,7 @@ export default function ResultsPanel({
                 selection={selection}
                 onSelect={select}
                 hourLabel={timeLabel && formatHour(used.hour)}
+                onShowGaps={canShowGaps ? showGaps : undefined}
               />
             ))}
           </ul>

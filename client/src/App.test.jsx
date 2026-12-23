@@ -506,6 +506,56 @@ describe("A category row", () => {
   });
 });
 
+describe("a category with nothing in reach", () => {
+  const BUTTON = "Show other areas with no pharmacy nearby";
+  const row = () => press(/^Pharmacies/);
+  const button = () => screen.queryByRole("button", { name: BUTTON });
+
+  it("leads to the gap finder for it, around the spot", async () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener() {}, removeEventListener() {} })); // a phone
+    await open(`/?${SPOT}`);
+    await wait(500); // taps right after a swipe, or the start, are ignored
+    await press("Open settings and categories");
+    expect(map.props.sheet).toBe("open");
+    await row();
+    expect(screen.getByText("We found no pharmacy within a 15-minute walk, but OpenStreetMap misses some.")).toBeTruthy();
+    await press(BUTTON);
+    expect(map.props).toMatchObject({ view: "gaps", gapCategory: "pharmacy", sheet: "peek" });
+    expect(map.props.restore.map.center).toEqual([40.7282, -73.7949]);
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: /^Gap finder/ }));
+  });
+
+  it("has no button with places in reach, or while a new score loads", async () => {
+    await open(`/?${SPOT}`);
+    await row();
+    expect(button()).toBeTruthy();
+    answer((url) => (url.includes("/api/places") ? new Promise(() => {}) : undefined));
+    await press("Parent");
+    expect(screen.getByRole("button", { name: /^Pharmacies/ }).getAttribute("aria-pressed")).toBe("true");
+    expect(button()).toBeNull();
+    cleanup();
+    listNearest = () => [{ name: "A place", minutes: 5, status: null }];
+    fetch.mockImplementation(async (url) =>
+      json(url.includes("/api/places") ? { amenities, score: score(), mode: "walk", borough: "Queens" } : { files: {} })
+    );
+    await open(`/?${SPOT}`);
+    await row();
+    expect(button()).toBeNull();
+  });
+
+  it("has no button by wheelchair or at a chosen time, which the gap finder can't show", async () => {
+    await open(`/?${SPOT}`);
+    await row();
+    await press("Now");
+    expect(button()).toBeNull();
+    await press("Any time");
+    expect(button()).toBeTruthy();
+    answer((url) => (url.includes("/api/places") ? json({ amenities, score: score(), mode: "wheelchair" }) : undefined));
+    await press("Wheelchair");
+    expect(button()).toBeNull();
+  });
+});
+
 describe("picking a category or place in the panel", () => {
   const place = (id, category, name, minutes) => ({ id, category, name, minutes, lat: 40.73, lng: -73.79 });
   const row = () => screen.queryByRole("group", { name: /^On the map: / });
