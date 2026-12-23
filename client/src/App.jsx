@@ -10,9 +10,10 @@ import { useAccountData } from "./account/useAccountData";
 import CityMap from "./components/CityMap";
 import MapView from "./components/MapView";
 import ResultsPanel from "./components/ResultsPanel";
-import { BOROUGHS, boroughAt, isInCityLimits } from "./data/city";
+import { BOROUGHS, boroughNear, isInCityLimits } from "./data/city";
 import { useGrid } from "./data/useGrid";
 import { loadMode, loadWeights, saveMode, saveWeights, weightsToQuery } from "./data/profiles";
+import { pageAddress, readLink, shareLink } from "./data/link";
 import { atQuery, formatHour, nycNow } from "./data/time";
 import { addRecent, describeSpot, loadRecent } from "./data/recent";
 
@@ -20,8 +21,18 @@ const MINUTES = 15;
 // Wait this long after the last change to the needs form before re-scoring,
 // so clicking through options sends one request, not five.
 const RESCORE_DELAY_MS = 400;
+// The same for the view and map position in the page's address.
+const ADDRESS_DELAY_MS = 300;
+
+// What the page was opened with: the address, and, after a reload during a
+// shared visit, the shared settings kept with this page in the tab's history.
+function readPage() {
+  const link = readLink(window.location.search);
+  return link.shared ? link : { ...link, ...window.history.state?.settings };
+}
 
 export default function App() {
+  const [opened] = useState(readPage);
   const [serverDown, setServerDown] = useState(false);
   const [selectedPoint, setSelectedPoint] = useState(null);
   // status: "idle" | "loading" | "done"
@@ -38,32 +49,53 @@ export default function App() {
   const [sheet, setSheet] = useState("peek");
   // True while a request has taken long enough that the server is probably waking up.
   const [waking, setWaking] = useState(false);
-  // How much each kind of place matters (card 9). Remembered by the browser.
-  const [weights, setWeights] = useState(loadWeights);
-  // The hour to check opening hours at (card 10), New York time, or null
-  // for any time. Not remembered: "9 pm" means today's 9 pm.
-  const [hour, setHour] = useState(null);
-  // "walk" or "wheelchair" (card 11). Remembered by the browser.
-  const [mode, setMode] = useState(loadMode);
+  // The visitor's own settings. How much each kind of place matters (card 9)
+  // and "walk" or "wheelchair" (card 11) are remembered by the browser. The
+  // hour to check opening hours at (card 10), New York time, or null for any
+  // time, isn't: "9 pm" means today's 9 pm.
+  const [ownWeights, setOwnWeights] = useState(loadWeights);
+  const [ownMode, setOwnMode] = useState(loadMode);
+  const [ownHour, setOwnHour] = useState(null);
+  // The settings of the shared link that was opened, with any changes made
+  // since, or null. They're used in place of the visitor's own and never
+  // saved: { weights, mode, hour, weekday }.
+  const [shared, setShared] = useState(opened.shared);
+  const [sharedChanged, setSharedChanged] = useState(false);
+  // The link's settings as they arrived, for this page's entries in the tab's
+  // history: { settings: { shared, damaged } }, or null.
+  const linkState = useRef(opened.shared && { settings: { shared: opened.shared, damaged: opened.damaged } });
+  // The settings in use.
+  const settings = shared ?? { weights: ownWeights, mode: ownMode, hour: ownHour, weekday: null };
+  const { weights, mode, hour, weekday } = settings;
   // What the map shows (card 12): "walk" (your walk), "heat" (score map), or "gaps".
-  const [view, setView] = useState("walk");
-  const [gapCategory, setGapCategory] = useState("grocery");
-  // The part of the city in view ({ bounds, center }), and the borough at its
+  const [view, setView] = useState(opened.view);
+  const [gapCategory, setGapCategory] = useState(opened.gap ?? "grocery");
+  // The part of the city in view ({ bounds, center, zoom }), and the borough at its
   // middle, which the score map and gap finder describe (card 15).
   const [mapView, setMapView] = useState(null);
-  const [borough, setBorough] = useState("Manhattan");
+  // The map position for the page's address: from a link, or once the map has moved.
+  const [position, setPosition] = useState(opened.map);
+  const [borough, setBorough] = useState(() => (opened.map ? boroughNear(opened.map.center).name : "Manhattan"));
   const { grid, boroughGrid, gridError } = useGrid(view, mapView, borough);
   // Where the map should fit to when a borough is picked.
   const [fitTo, setFitTo] = useState(null);
   // Accounts (card 13): who is signed in, their saved places, and which
   // dialog is open. authReason says why sign-in was asked for, or is null.
   const account = useAccount();
-  const saved = useAccountData({ account, weights, mode, setWeights, setMode });
+  const saved = useAccountData({
+    account,
+    weights: ownWeights,
+    mode: ownMode,
+    setWeights: setOwnWeights,
+    setMode: setOwnMode,
+  });
   const [authOpen, setAuthOpen] = useState(false);
   const [authReason, setAuthReason] = useState(null);
   const [accountOpen, setAccountOpen] = useState(false);
   // Where the map should move to, e.g. when a saved place is picked.
   const [flyTo, setFlyTo] = useState(null);
+  // The same for the back button, which returns to an exact position.
+  const [restoreTo, setRestoreTo] = useState(null);
   // A short note shown on the map at a spot that was turned away ("That's
   // in Central Park"), as well as in the panel: { point, text, key } or null.
   const [mapNote, setMapNote] = useState(null);
@@ -78,10 +110,14 @@ export default function App() {
   const latestRequest = useRef(0);
   // The same for re-scores after the needs form changes.
   const latestRescore = useRef(0);
+  const rescoreTimer = useRef(null);
+  const addressTimer = useRef(null);
   // Read inside async code, where the state values could be stale.
-  const weightsRef = useRef(weights);
-  const hourRef = useRef(hour);
-  const modeRef = useRef(mode);
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+  const place = { point: selectedPoint, view, gap: gapCategory, map: position };
+  const placeRef = useRef(place);
+  placeRef.current = place;
   const pointRef = useRef(null);
 
   // Wake the server as soon as the page opens, so it's likely ready by the
@@ -100,23 +136,46 @@ export default function App() {
 
   useEffect(checkHealth, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // When the needs form changes: remember it, and re-score the current spot.
+  // Remember the visitor's own needs and way of getting around. Apart from
+  // the re-scoring below, so changing a shared link's settings saves nothing.
+  useEffect(() => saveWeights(ownWeights), [ownWeights]);
+  useEffect(() => saveMode(ownMode), [ownMode]);
+
+  // A change to a setting. During a shared visit, only for that visit.
+  function changeSettings(change) {
+    if (shared) {
+      setShared({ ...shared, ...change });
+      setSharedChanged(true);
+      return;
+    }
+    if (change.weights) setOwnWeights(change.weights);
+    if (change.mode) setOwnMode(change.mode);
+    if ("hour" in change) setOwnHour(change.hour);
+  }
+
+  // "Use mine": back to the visitor's own settings.
+  function useMine() {
+    setShared(null);
+    setSharedChanged(false);
+    linkState.current = null;
+    writeAddress();
+  }
+
+  // When the needs form changes, re-score the current spot.
   // Only the score and places are asked for again; the shaded area doesn't
   // depend on weights, so it stays as it is.
   // The same when the hour changes: opening hours don't change the area either.
   useEffect(() => {
-    weightsRef.current = weights;
-    hourRef.current = hour;
-    saveWeights(weights);
     if (!pointRef.current) return;
-    const timer = setTimeout(rescore, RESCORE_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, [weights, hour]);
+    rescoreTimer.current = setTimeout(rescore, RESCORE_DELAY_MS);
+    return () => clearTimeout(rescoreTimer.current);
+  }, [weights, hour, weekday]);
 
   function handleMapMove(next) {
     setMapView(next);
-    const here = boroughAt(next.center);
-    if (here) setBorough(here.name);
+    if (!next.first) setPosition({ center: next.center, zoom: next.zoom });
+    // From the position alone, so a shared link names the same one.
+    setBorough(boroughNear(next.center).name);
   }
 
   // The score map and gap finder explain themselves in the panel, so on
@@ -134,20 +193,19 @@ export default function App() {
 
   // A new way of getting around changes the shaded area too, so search again in full.
   useEffect(() => {
-    modeRef.current = mode;
-    saveMode(mode);
     if (pointRef.current) findWalkingArea(pointRef.current);
   }, [mode]);
 
   // lat, lng, minutes, and the mode: what both requests share.
   function baseQuery(point) {
-    const how = modeRef.current === "wheelchair" ? "&mode=wheelchair" : "";
+    const how = settingsRef.current.mode === "wheelchair" ? "&mode=wheelchair" : "";
     return `lat=${point[0]}&lng=${point[1]}&minutes=${MINUTES}${how}`;
   }
 
   function placesQuery(point) {
-    const at = hourRef.current === null ? "" : `&at=${atQuery(hourRef.current)}`;
-    return `${baseQuery(point)}&weights=${weightsToQuery(weightsRef.current)}${at}`;
+    const { weights, hour, weekday } = settingsRef.current;
+    const at = hour === null ? "" : `&at=${atQuery(hour, weekday)}`;
+    return `${baseQuery(point)}&weights=${weightsToQuery(weights)}${at}`;
   }
 
   async function rescore() {
@@ -182,6 +240,7 @@ export default function App() {
   async function findWalkingArea(point) {
     const requestId = ++latestRequest.current;
     latestRescore.current++; // a pending re-score is for the old spot
+    clearTimeout(rescoreTimer.current); // and one still waiting would repeat this search
     pointRef.current = point;
     const query = baseQuery(point);
     setStatus("loading");
@@ -235,13 +294,16 @@ export default function App() {
       });
       setServerDown(false);
       setStatus("done");
-      setRecent((list) =>
-        addRecent(list, {
-          label: spotLabel.current ?? describeSpot(data.amenities, data.borough),
-          lat: point[0],
-          lng: point[1],
-        })
-      );
+      // Recent spots are saved in the browser, so a Share link's spot isn't one.
+      if (!(opened.shared && String(point) === String(opened.point))) {
+        setRecent((list) =>
+          addRecent(list, {
+            label: spotLabel.current ?? describeSpot(data.amenities, data.borough),
+            lat: point[0],
+            lng: point[1],
+          })
+        );
+      }
     } catch (err) {
       if (requestId !== latestRequest.current) return;
       // fetch() throws when the server can't be reached at all, or when the
@@ -290,13 +352,11 @@ export default function App() {
     setAuthOpen(true);
   }
 
-  // history: "push" adds the spot to the browser's history (a click),
-  // "replace" swaps the current entry (opening a shared link), "none" leaves
-  // it (the back button, which has already moved).
-  function goToPlace(place, { history = "push" } = {}) {
+  function goToPlace(place) {
     const point = [place.lat, place.lng];
     setFlyTo({ point, key: Date.now() });
-    handleMapClick(point, { history, label: place.label ?? place.name ?? null });
+    // The map is about to leave its position, so the address starts without one.
+    handleMapClick(point, { label: place.label ?? place.name ?? null, map: null });
   }
 
   // "Use the nearest street": after a click in a park or the water, search
@@ -313,15 +373,23 @@ export default function App() {
     }
   }
 
-  function handleMapClick(point, { history = "push", label = null } = {}) {
+  function handleMapClick(point, { label = null, map = position } = {}) {
+    setView("walk"); // a click asks about one spot, so go back to your walk
+    setSheet((s) => (s === "hidden" ? "peek" : s)); // and its score should show
+    if (isInCityLimits(point)) {
+      if (addressTimer.current) writeAddress(); // the entry being left gets its last view
+      window.history.pushState(linkState.current, "", pageAddress(window.location, { point, view: "walk", map }));
+      setPosition(map);
+    }
+    searchFrom(point, label);
+  }
+
+  function searchFrom(point, label = null) {
     spotLabel.current = label;
     setFocus(null);
     setMapNote(null);
-    setView("walk"); // a click asks about one spot, so go back to your walk
-    setSheet((s) => (s === "hidden" ? "peek" : s)); // and its score should show
     // Rivers and bays inside the city go to the server too, which names them.
     if (isInCityLimits(point)) {
-      writeUrlPoint(point, history);
       setSelectedPoint(point);
       findWalkingArea(point);
     } else {
@@ -352,20 +420,61 @@ export default function App() {
     setMessage(null);
   }
 
-  // The spot is in the page's address (?lat=40.758&lng=-73.9855), so a
-  // result can be shared or bookmarked, and the back button goes to the
-  // previous spot. On opening the page, a spot in the address is searched.
+  // The page's address says what's on screen (data/link.js), so a reload or a
+  // bookmark brings it back, and the back button goes to the previous spot.
+  // It never holds settings. A shared link's settings stay with the page in
+  // the tab's history instead: a reload keeps them, but copying the address
+  // doesn't pass them on.
+  function writeAddress() {
+    clearTimeout(addressTimer.current);
+    addressTimer.current = null;
+    const address = pageAddress(window.location, placeRef.current, { keepOthers: true });
+    window.history.replaceState(linkState.current, "", address);
+  }
+
   useEffect(() => {
-    const start = readUrlPoint();
-    if (start) goToPlace({ lat: start[0], lng: start[1] }, { history: "replace" });
+    addressTimer.current = setTimeout(writeAddress, ADDRESS_DELAY_MS);
+    return () => clearTimeout(addressTimer.current);
+  }, [selectedPoint, view, gapCategory, position]);
+
+  // Opening a link: its view and position are already in place (useState
+  // above, and start on the map), so only the spot is left to search. Its
+  // settings leave the address at once.
+  useEffect(() => {
+    if (opened.shared) {
+      const { point, view, gap, map } = opened;
+      const address = pageAddress(window.location, { point, view, gap: gap ?? "grocery", map }, { keepOthers: true });
+      window.history.replaceState(linkState.current, "", address);
+    }
+    if (opened.point) searchFrom(opened.point);
+
+    // Back and forward: that entry's spot, view, and position, as they were.
+    // The settings stay as they are.
     const onPop = () => {
-      const point = readUrlPoint();
-      if (point) goToPlace({ lat: point[0], lng: point[1] }, { history: "none" });
-      else clearSpot();
+      clearTimeout(addressTimer.current); // it was for the entry just left
+      addressTimer.current = null;
+      if (!linkState.current && window.history.state?.settings) window.history.replaceState(null, "");
+      const { point, view, gap, map } = readLink(window.location.search);
+      setView(view);
+      setGapCategory(gap ?? "grocery");
+      setPosition(map);
+      if (map) setBorough(boroughNear(map.center).name);
+      setRestoreTo({ map, point, key: Date.now() });
+      if (!point) clearSpot();
+      else if (String(point) !== String(pointRef.current)) searchFrom(point);
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A link that opens with what's on this screen, settings included.
+  function getLink(includeWheelchair) {
+    return shareLink(
+      window.location.origin + window.location.pathname,
+      { ...settings, weekday: weekday ?? nycNow().weekday, ...place, map: position ?? mapView },
+      { includeWheelchair }
+    );
+  }
 
   // "Use my location": only for people inside the city.
   function locateMe() {
@@ -408,12 +517,22 @@ export default function App() {
         sheet={sheet}
         onSheetChange={setSheet}
         weights={weights}
-        onWeightsChange={setWeights}
+        onWeightsChange={(next) => changeSettings({ weights: next })}
         hour={hour}
-        onHourChange={setHour}
-        timeLabel={hour === null ? null : `${formatHour(hour)} on ${nycNow().weekday}`}
+        weekday={weekday}
+        onTimeChange={(nextHour, nextWeekday) => changeSettings({ hour: nextHour, weekday: nextWeekday })}
+        timeLabel={hour === null ? null : `${formatHour(hour)} on ${weekday ?? nycNow().weekday}`}
         mode={mode}
-        onModeChange={setMode}
+        onModeChange={(next) => changeSettings({ mode: next })}
+        shared={
+          shared && {
+            changed: sharedChanged,
+            damaged: opened.damaged,
+            walkingOnly: ownMode === "wheelchair" && mode !== "wheelchair",
+          }
+        }
+        onUseMine={useMine}
+        getLink={getLink}
         view={view}
         grid={grid}
         borough={borough}
@@ -475,6 +594,9 @@ export default function App() {
           grid={grid}
           weights={weights}
           gapCategory={gapCategory}
+          sheet={sheet}
+          start={opened}
+          restore={restoreTo}
           flyTo={flyTo}
           fitTo={fitTo}
           onViewChange={handleMapMove}
@@ -484,20 +606,4 @@ export default function App() {
       </div>
     </div>
   );
-}
-
-// The spot in the page's address, as [lat, lng], or null.
-function readUrlPoint() {
-  const params = new URLSearchParams(window.location.search);
-  const lat = Number.parseFloat(params.get("lat"));
-  const lng = Number.parseFloat(params.get("lng"));
-  return Number.isFinite(lat) && Number.isFinite(lng) ? [lat, lng] : null;
-}
-
-// Five decimals is about a meter: short links, and the same spot.
-function writeUrlPoint([lat, lng], how) {
-  if (how === "none") return;
-  const url = `${window.location.pathname}?lat=${lat.toFixed(5)}&lng=${lng.toFixed(5)}`;
-  if (how === "replace") window.history.replaceState(null, "", url);
-  else window.history.pushState(null, "", url);
 }

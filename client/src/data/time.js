@@ -11,6 +11,8 @@ const NYC_PARTS = new Intl.DateTimeFormat("en-US", {
   weekday: "long",
 });
 
+export const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
 // { date: "2026-10-26", hour: 13, weekday: "Monday" } for right now in New York.
 export function nycNow() {
   const parts = Object.fromEntries(NYC_PARTS.formatToParts(new Date()).map((p) => [p.type, p.value]));
@@ -27,7 +29,11 @@ export function formatHour(hour) {
   return `${h} ${hour < 12 ? "am" : "pm"}`;
 }
 
-// The form the server reads: "2026-10-26T21:00", today in New York.
-export function atQuery(hour) {
-  return `${nycNow().date}T${String(hour).padStart(2, "0")}:00`;
+// The form the server reads: "2026-10-26T21:00", today in New York. With a
+// weekday (from a shared link), the next such day, today included.
+export function atQuery(hour, weekday = null) {
+  const now = nycNow();
+  const day = new Date(`${now.date}T00:00Z`); // UTC, so adding days never meets a clock change
+  if (weekday) day.setUTCDate(day.getUTCDate() + ((WEEKDAYS.indexOf(weekday) - WEEKDAYS.indexOf(now.weekday) + 7) % 7));
+  return `${day.toISOString().slice(0, 10)}T${String(hour).padStart(2, "0")}:00`;
 }

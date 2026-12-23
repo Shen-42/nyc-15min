@@ -17,6 +17,8 @@ import MapMarker, { MapContext, useMap, useMapEvent } from "./MapMarker";
 import { CATEGORY_BY_ID } from "../data/categories";
 import { cellScore, heatColor, hexToRgb, inPark, isGap } from "../data/grid";
 import { smoothstep } from "../data/gridImage";
+import { clearArea, clearMiddle } from "./clearArea";
+import { MAX_ZOOM, MIN_ZOOM } from "../data/link";
 import PlaceMarkers from "./PlaceMarkers";
 
 // The base map: Stadia Maps' "OSM Bright" style (green parks, blue water,
@@ -67,42 +69,76 @@ function boundsOf(feature) {
 
 // Moves the map to a point, e.g. a saved place (card 13). key changes on
 // every request, so picking the same place twice still moves the map.
-function FlyTo({ target }) {
+function FlyTo({ target, pinned }) {
   const map = useMap();
   useEffect(() => {
-    if (target) map.flyTo({ center: lngLat(target.point), zoom: Math.max(map.getZoom(), 14), duration: 600 });
-  }, [map, target]);
+    if (!target) return;
+    pinned.current = null;
+    map.flyTo({ center: lngLat(target.point), zoom: Math.max(map.getZoom(), 14), duration: 600 });
+  }, [map, target, pinned]);
   return null;
 }
 
 // When a new walking area arrives, makes sure all of it is in view: on
 // phones, in the part of the map above the results sheet and below the map
 // buttons. Moves only if part of it is hidden, so a click doesn't jolt a
-// map that already shows the whole walk.
-function FitArea({ area, areaKey }) {
+// map that already shows the whole walk. A position that came with a link
+// (pinned) stays, as long as the spot can be seen.
+function FitArea({ area, areaKey, point, sheet, pinned }) {
   const map = useMap();
   useEffect(() => {
     if (!area) return;
-    const container = map.getContainer();
-    const box = container.getBoundingClientRect();
-    const app = container.closest(".app");
-    const toolbar = parseFloat(getComputedStyle(app ?? container).getPropertyValue("--toolbar-space")) || 0;
-    // On phones the sheet lies over the bottom of the map; elsewhere the
-    // panel sits beside it and covers nothing.
-    const sheet = app?.querySelector(".panel");
-    const covered = window.matchMedia("(max-width: 767px)").matches && sheet
-      ? Math.max(0, box.bottom - sheet.getBoundingClientRect().top)
-      : 0;
-    if (covered > box.height * 0.6) return; // sheet open: little map to fit into
-    const padding = { top: toolbar + 8, left: 16, right: 16, bottom: covered + 16 };
+    const clear = clearArea(map, sheet);
+    if (!clear) return; // sheet open: little map to fit into
+    const { clientWidth: width, clientHeight: height } = map.getContainer();
+    if (pinned.current && point) {
+      const { x, y } = map.project(lngLat(point));
+      if (x > 0 && x < width && y > clear.top && y < height - clear.bottom) return;
+      pinned.current = null;
+    }
+    const padding = { top: clear.top + 8, left: 16, right: 16, bottom: clear.bottom + 16 };
     const bounds = boundsOf(area);
     const visible = new LngLatBounds(
-      map.unproject([padding.left, box.height - padding.bottom]),
-      map.unproject([box.width - padding.right, padding.top])
+      map.unproject([padding.left, height - padding.bottom]),
+      map.unproject([width - padding.right, padding.top])
     );
     if (visible.contains(bounds.getSouthWest()) && visible.contains(bounds.getNorthEast())) return;
     map.fitBounds(bounds, { padding, maxZoom: 15, duration: 600 });
   }, [map, areaKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
+}
+
+// Puts a link's position ({ center, zoom }) in the middle of the clear part
+// of the map (clearArea.js), at once.
+function showPosition(map, { center, zoom }) {
+  const [x, y] = clearMiddle(map);
+  const { clientWidth: width, clientHeight: height } = map.getContainer();
+  map.easeTo({ center: lngLat(center), zoom, offset: [x - width / 2, y - height / 2], duration: 0 });
+}
+
+// Goes back to a position from the browser's history, or to the spot if that
+// entry has no position. On phones, the top of the sheet grows as results
+// arrive, so a pinned position is put back in the middle each time it does,
+// until the visitor moves the map.
+function Restore({ target, pinned }) {
+  const map = useMap();
+  useEffect(() => {
+    if (!target) return;
+    pinned.current = target.map;
+    if (target.map) showPosition(map, target.map);
+    else if (target.point) map.easeTo({ center: lngLat(target.point), zoom: Math.max(map.getZoom(), 14), duration: 0 });
+  }, [map, target, pinned]);
+  // MapLibre passes on the mouse, touch, or key event behind a visitor's move.
+  useMapEvent("movestart", (e) => {
+    if (e.originalEvent) pinned.current = null;
+  });
+  useEffect(() => {
+    const peek = map.getContainer().closest(".app")?.querySelector(".panel__peek");
+    if (!peek) return;
+    const observer = new ResizeObserver(() => pinned.current && showPosition(map, pinned.current));
+    observer.observe(peek);
+    return () => observer.disconnect();
+  }, [map, pinned]);
   return null;
 }
 
@@ -125,31 +161,36 @@ function AreaKey({ label }) {
 }
 
 // Moves the map to a borough picked in the panel (card 15).
-function FitTo({ target }) {
+function FitTo({ target, pinned }) {
   const map = useMap();
   useEffect(() => {
-    if (target) map.fitBounds(target.bounds.map(lngLat), { duration: 600, padding: 20 });
-  }, [map, target]);
+    if (!target) return;
+    pinned.current = null;
+    map.fitBounds(target.bounds.map(lngLat), { duration: 600, padding: 20 });
+  }, [map, target, pinned]);
   return null;
 }
 
 // Tells the app what part of the city is in view, when the map stops moving
-// and once at the start, so it can load the grid for those boroughs.
+// and once at the start (first), so it can load the grid for those boroughs.
+// The center is the middle of the part not under the sheet or the toolbar.
 function ViewWatcher({ onViewChange }) {
   const map = useMap();
-  const report = () => {
+  const report = (first) => {
     const b = map.getBounds();
-    const c = map.getCenter();
+    const c = map.unproject(clearMiddle(map));
     onViewChange({
       bounds: [
         [b.getSouth(), b.getWest()],
         [b.getNorth(), b.getEast()],
       ],
       center: [c.lat, c.lng],
+      zoom: map.getZoom(),
+      first,
     });
   };
-  useMapEvent("moveend", report);
-  useEffect(report, [map]); // eslint-disable-line react-hooks/exhaustive-deps
+  useMapEvent("moveend", () => report(false));
+  useEffect(() => report(true), [map]); // eslint-disable-line react-hooks/exhaustive-deps
   return null;
 }
 
@@ -222,6 +263,9 @@ export default function CityMap({
   grid = null,
   weights,
   gapCategory,
+  sheet = "peek",
+  start = {},
+  restore = null,
   flyTo = null,
   fitTo = null,
   pending = false,
@@ -234,15 +278,18 @@ export default function CityMap({
   // The map, once its style has loaded; nothing is drawn on it before then.
   const container = useRef(null);
   const [map, setMap] = useState(null);
+  // The position a link asked for, until something else moves the map.
+  const pinned = useRef(start.map);
   useEffect(() => {
     const m = new MapLibreMap({
       container: container.current,
       style: STYLE_URL,
-      center: lngLat(CITY_CENTER),
+      // Where a link says, or Manhattan. Only read once.
+      center: lngLat(start.point ?? CITY_CENTER),
       // MapLibre's zoom levels are one less than Leaflet's for the same view.
-      zoom: 12,
-      minZoom: 10,
-      maxZoom: 17,
+      zoom: start.point ? 14 : 12,
+      minZoom: MIN_ZOOM,
+      maxZoom: MAX_ZOOM,
       maxBounds: CITY_BOUNDS.map(lngLat),
       // A flat map: no tilting or turning it with right-drag or two fingers.
       dragRotate: false,
@@ -250,6 +297,8 @@ export default function CityMap({
       touchPitch: false,
       attributionControl: false,
     });
+    // Before the style loads, so no tiles are asked for anywhere else.
+    if (start.map) showPosition(m, start.map);
     m.touchZoomRotate.disableRotation();
     // Faster than MapLibre's defaults (1/450 for a mouse wheel, 1/100 for a
     // trackpad), which feel slow. A wheel notch zooms about 0.7 levels, near
@@ -273,7 +322,7 @@ export default function CityMap({
       // After the shapes and markers on it have taken themselves off.
       queueMicrotask(() => m.remove());
     };
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // What the score map or gap finder draws (card 12): a value for each grid
   // square of the boroughs loaded so far (card 15), and a color for each value. data/gridImage.js smooths the values
@@ -335,15 +384,24 @@ export default function CityMap({
           {walking && selectedPoint && pending && (
             <MapMarker position={selectedPoint} className="pending-spot" html={PENDING_HTML} size={44} />
           )}
-          {walking && <FitArea area={area} areaKey={area ? areaKey : null} />}
+          {/* The key first, so fitting leaves room for it. */}
           {walking && area && <AreaKey label={areaLabel} />}
+          {walking && (
+            <FitArea area={area} areaKey={area ? areaKey : null} point={selectedPoint} sheet={sheet} pinned={pinned} />
+          )}
 
           {note && <Note key={note.key} note={note} onClose={onNoteClose} />}
 
-          <FlyTo target={flyTo} />
-          <FitTo target={fitTo} />
+          <Restore target={restore} pinned={pinned} />
+          <FlyTo target={flyTo} pinned={pinned} />
+          <FitTo target={fitTo} pinned={pinned} />
           <ViewWatcher onViewChange={onViewChange} />
-          <ClickHandler onMapClick={onMapClick} />
+          <ClickHandler
+            onMapClick={(point) => {
+              pinned.current = null;
+              onMapClick(point);
+            }}
+          />
         </MapContext.Provider>
       )}
     </div>

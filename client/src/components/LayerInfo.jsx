@@ -13,6 +13,7 @@ export default function LayerInfo({
   gridError,
   gapCategory,
   onGapCategory,
+  share,
 }) {
   const title = view === "heat" ? "Score map" : "Gap finder";
 
@@ -54,6 +55,8 @@ export default function LayerInfo({
       {boroughGrid && view === "gaps" && (
         <GapText grid={boroughGrid} borough={borough} categoryId={gapCategory} onCategory={onGapCategory} />
       )}
+      {/* With no spot there's no score, so Share goes here instead of under it. */}
+      {share && <div className="score-actions">{share}</div>}
     </section>
   );
 }

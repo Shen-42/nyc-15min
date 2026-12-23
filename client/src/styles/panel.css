@@ -1183,3 +1183,43 @@
   color: var(--color-muted);
   font-size: var(--text-sm);
 }
+
+/* ---- A shared link's settings are in use ---- */
+.message--shared {
+  background: var(--color-ok-bg);
+  color: var(--color-ok-ink);
+}
+
+/* Outside a shared visit it's empty, and out of the flow so it leaves no gap. */
+.shared-notice--none {
+  position: absolute;
+}
+
+/* ---- Share, with wheelchair mode on: whether the link should say so ---- */
+.share-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  flex: 1 1 100%;
+}
+
+.score-summary > .score-actions:has(.share-form) {
+  grid-column: 1 / -1;
+}
+
+.share-form__choice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-target);
+}
+
+.share-form__choice input {
+  width: 20px;
+  height: 20px;
+}
+
+.share-form__buttons {
+  display: flex;
+  gap: var(--space-2);
+}
