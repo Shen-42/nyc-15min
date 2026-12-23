@@ -492,6 +492,7 @@ export default function App() {
 
   function clearSpot() {
     latestRequest.current++; // ignore any search still in flight
+    clearTimeout(rescoreTimer.current); // and don't re-score a spot that's gone
     pointRef.current = null;
     setSelectedPoint(null);
     setResult(null);

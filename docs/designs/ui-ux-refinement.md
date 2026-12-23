@@ -66,7 +66,7 @@ All ten were tried together in a throwaway copy of the client. "Tried" below mea
     *   After a map click, the address box still shows the address searched before.
 *   **Proposed behavior, phone and desktop:**
     *   A search that gets no answer clears the old result, as a server error already does. The message and **Try again** stay. This includes switching between walking and wheelchair, which is also a full search.
-    *   When a setting changes and the latest search has no score yet, the spot is searched in full as soon as the server answers. Until then the search's own message stays, with its button, and the old score stays faded.
+    *   When a setting changes and the latest search has no score yet, the spot is searched in full as soon as the server answers. Until then the search's own message stays, with its button, and the old score stays faded. The same goes for a click outside the city right after a setting changed (`clearSpot`, with a test under "the page's address").
     *   The "Using:" line and the opening time in the list come from the settings the score was made with.
     *   The address box empties when the chosen spot is no longer the one picked in it. Text that was typed or edited, but not picked, stays.
 *   **Copy:** none.
@@ -532,7 +532,7 @@ Add before `describe("a shared link's settings")`:
 
 ### Verification Plan
 
-*   **Test counts:** 85 before any change, 105 after slice 10, 108 after the review fixes.
+*   **Test counts:** 85 before any change, 105 after slice 10, 109 after the review fixes.
 *   **By hand:** each change's pass/fail check in Chromium at 390 x 844 (touch emulation) and 1440 x 900 (mouse), with the API and site started as `docs/development.md` says. Also at 768 x 1024 with touch for Changes 3 and 10, by keyboard for Changes 1, 2, 6 and 8, and with reduced motion on for Changes 5 and 9.
 *   **Failures by hand:** block a host or go offline in the browser's developer tools (Network tab). For Change 8, stop the API.
 *   **Screenshots:** for each change that names one, retake it with the spot, view, settings and size in `.egm/evidence/README.md`. Changes 9 and 10 are measured instead.

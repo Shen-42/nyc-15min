@@ -465,6 +465,15 @@ describe("the page's address", () => {
     expect(window.location.search).toBe("?view=gaps&gap=grocery&map=40.85000_-73.88000_13.00&code=abc");
   });
 
+  it("keeps the message for a click outside the city, also right after a setting changed", async () => {
+    await open("/?" + SPOT);
+    await wait(1000);
+    fireEvent.click(screen.getByRole("button", { name: "Student" }));
+    await mapClick([40.704, -74.055]);
+    expect(screen.getByRole("button", { name: "Go to Manhattan" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
   it("finishes the entry being left when a spot is picked", async () => {
     await open("/");
     await moveMap([40.85, -73.88], 13);
