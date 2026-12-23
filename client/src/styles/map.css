@@ -241,8 +241,10 @@
    Only the nearest 3 of each category are full markers; the rest shrink to
    small dots without their letters. Selecting a category in the panel
    brings all of its markers back to full size. */
-.place-marker .glyph {
-  transition: transform 150ms ease-out;
+@media (prefers-reduced-motion: no-preference) {
+  .place-marker .glyph {
+    transition: transform 150ms ease-out;
+  }
 }
 
 .place-marker--minor .glyph {
