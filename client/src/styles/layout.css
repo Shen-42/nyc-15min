@@ -52,6 +52,17 @@
   touch-action: none;
 }
 
+/* When the top part fills the sheet (a short screen, large text, or the gap
+   finder with a spot chosen), a finger could never reach the categories. So
+   the top part of the open sheet scrolls too, and only the handle moves it. */
+.panel--open.panel--full .panel__top {
+  touch-action: pan-y;
+}
+
+.sheet-handle {
+  touch-action: none;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .panel:not(.panel--dragging) {
     transition: transform 250ms ease-out;
