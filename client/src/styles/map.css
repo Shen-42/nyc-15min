@@ -330,3 +330,20 @@
   border-radius: 2px;
   background: rgb(31 36 48 / 0.12);
 }
+
+.map-note .maplibregl-popup-content {
+  min-height: var(--tap-target);
+  padding-right: var(--tap-target);
+}
+
+.map-note .maplibregl-popup-close-button {
+  width: var(--tap-target);
+  height: var(--tap-target);
+}
+
+@media (pointer: coarse) {
+  .map-wrap .maplibregl-ctrl-group button {
+    width: var(--tap-target);
+    height: var(--tap-target);
+  }
+}
