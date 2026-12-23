@@ -30,10 +30,18 @@ export function sheetOffsets(panel) {
   };
 }
 
-// The room taken by the title when it shows only because the sheet is open.
+// The room taken by what shows only because the sheet is open: the title and,
+// with large text, the grey lines under the score.
 function openOnly(panel) {
-  const header = panel.matches(".panel--open") && panel.querySelector(".panel__header--open");
-  return header ? header.nextElementSibling.offsetTop - header.offsetTop : 0;
+  if (!panel.matches(".panel--open")) return 0;
+  const header = panel.querySelector(".panel__header--open");
+  const title = header ? header.nextElementSibling.offsetTop - header.offsetTop : 0;
+  const notes = [...panel.querySelectorAll(".score-summary__note")].filter((note) =>
+    getComputedStyle(note).getPropertyValue("--open-only"),
+  );
+  if (!notes.length) return title;
+  const bottom = (el) => el.offsetTop + el.offsetHeight;
+  return title + bottom(notes.at(-1)) - bottom(notes[0].previousElementSibling);
 }
 
 // How much is covered at the map's top and bottom, in pixels, with the sheet

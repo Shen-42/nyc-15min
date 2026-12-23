@@ -213,6 +213,12 @@ export default function ResultsPanel({
       className={sheet.className}
       style={sheet.style}
       aria-label="Walk results"
+      // During a search on a phone, pressing a button leaves the focus in the box,
+      // as an iPhone does. Otherwise the list of suggestions would close and move
+      // the button away before the click.
+      onMouseDown={(event) => {
+        if (sheet.mobile && searching && event.target.closest("button")) event.preventDefault();
+      }}
     >
       {/* On phones, the top of the bottom sheet: swipe it up or down, or tap
           the handle, to move the sheet between hidden, peek, and open. */}
@@ -224,8 +230,6 @@ export default function ResultsPanel({
           className="sheet-handle"
           aria-expanded={open}
           aria-controls="panel-more"
-          // The box keeps the focus until the click, which then ends the search.
-          onMouseDown={(event) => searching && event.preventDefault()}
           onClick={sheet.onHandleClick}
         >
           <span className="sheet-handle__bar" aria-hidden="true" />

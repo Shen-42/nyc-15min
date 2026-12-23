@@ -133,7 +133,7 @@ App.jsx ── view, sheet position, areaLabel ("15-minute walk")
 clearArea.js ── sheetOffsets(panel), used by useSheet and CityMap
 ```
 
-Paths are under `client/src/`. Six commits on `design/cleaner-controls`; each passes `npm test` and `npm run build`.
+Paths are under `client/src/`. One commit per slice on `design/cleaner-controls`, then the review fixes; each passes `npm test` and `npm run build`.
 
 **1. Tokens.** `styles/tokens.css`, `styles/base.css`.
 

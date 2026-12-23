@@ -89,6 +89,7 @@
 }
 
 .panel:not(.panel--hidden) .sheet-handle__label {
+  overflow: hidden;
   clip-path: inset(50%);
 }
 
@@ -892,8 +893,13 @@
     display: inline;
   }
 
-  /* At peek, only what fits whole: the rest is under "Details". */
-  .panel--peek .score-summary__note {
+  /* At peek, only what fits whole: the rest is under "Details". clearArea.js
+     reads --open-only, to leave these lines out of the peek position. */
+  .score-summary__note {
+    --open-only: 1;
+  }
+
+  .panel:not(.panel--open) .score-summary__note {
     display: none;
   }
 

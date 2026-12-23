@@ -60,6 +60,17 @@ it("leaves the title out of the peek position when it's there only because the s
   expect(sheetOffsets(panel).peek).toBe(444);
 });
 
+it("leaves out the lines under the score that large text keeps for the open sheet", () => {
+  const panel = document.querySelector(".panel");
+  const peek = document.querySelector(".panel__peek");
+  peek.innerHTML = '<p></p><p class="score-summary__note"></p><p class="score-summary__note"></p>';
+  [...peek.children].forEach((p, i) => sized(p, { offsetTop: i * 50, offsetHeight: 40 }));
+  panel.classList.add("panel--open");
+  expect(sheetOffsets(panel).peek).toBe(444); // at the usual size, they show at peek too
+  for (const note of peek.querySelectorAll(".score-summary__note")) note.style.setProperty("--open-only", "1");
+  expect(sheetOffsets(panel).peek).toBe(544);
+});
+
 it("leaves out what the toolbar and the sheet cover on phones", () => {
   expect(clearArea(map, "peek")).toEqual({ top: 124, bottom: 236, left: 0, right: 0 });
   expect(clearArea(map, "hidden")).toEqual({ top: 124, bottom: 44, left: 0, right: 0 });

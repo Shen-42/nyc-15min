@@ -994,7 +994,11 @@ describe("The sheet on a phone", () => {
     await press("Details");
     await act(async () => box().focus());
     const handle = document.querySelector(".sheet-handle");
-    expect(fireEvent.mouseDown(handle)).toBe(false); // so the box keeps the focus until the click
+    // Elsewhere, pressing a button would end the search and move the button
+    // away before the click, so the box has to keep the focus until then.
+    for (const button of [handle, ...document.querySelectorAll(".panel__peek .actions button")]) {
+      expect(fireEvent.mouseDown(button)).toBe(false);
+    }
     fireEvent.click(handle);
     expect(offset()).toBe(peek);
   });
