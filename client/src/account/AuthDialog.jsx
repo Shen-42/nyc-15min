@@ -15,8 +15,7 @@ const TITLES = {
 };
 
 // Sign in, create an account, and reset a password (card 13).
-// reason: an optional line saying why sign-in is needed ("Sign in to save places").
-export default function AuthDialog({ open, onClose, reason, recovering, onRecovered }) {
+export default function AuthDialog({ open, onClose, recovering, onRecovered }) {
   const [mode, setMode] = useState("signIn");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -128,7 +127,6 @@ export default function AuthDialog({ open, onClose, reason, recovering, onRecove
         </div>
       ) : (
         <form className="dialog__body" onSubmit={submit} noValidate>
-          {reason && mode === "signIn" && <p>{reason}</p>}
           {mode === "newPassword" && <p>Enter a new password for your account.</p>}
           {mode === "forgot" && <p>We'll email you a link to choose a new password.</p>}
 

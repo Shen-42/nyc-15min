@@ -23,7 +23,7 @@ export default function SaveSpot({ point, account, onNeedSignIn, onSaved }) {
       <button
         type="button"
         className="button"
-        onClick={() => (account.session ? setNaming(true) : onNeedSignIn("Sign in to save places."))}
+        onClick={() => (account.session ? setNaming(true) : onNeedSignIn())}
       >
         Save spot
       </button>

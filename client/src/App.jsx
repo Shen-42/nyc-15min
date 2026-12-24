@@ -108,7 +108,7 @@ export default function App() {
   // Where the map should fit to when a borough is picked.
   const [fitTo, setFitTo] = useState(null);
   // Accounts (card 13): who is signed in, their saved places, and which
-  // dialog is open. authReason says why sign-in was asked for, or is null.
+  // dialog is open.
   const account = useAccount();
   const saved = useAccountData({
     account,
@@ -118,7 +118,6 @@ export default function App() {
     setMode: setOwnMode,
   });
   const [authOpen, setAuthOpen] = useState(false);
-  const [authReason, setAuthReason] = useState(null);
   const [accountOpen, setAccountOpen] = useState(false);
   // Where the map should move to, e.g. when a saved place is picked.
   const [flyTo, setFlyTo] = useState(null);
@@ -477,9 +476,8 @@ export default function App() {
     );
   }
 
-  function openSignIn(reason = null) {
+  function openSignIn() {
     account.setNotice(null);
-    setAuthReason(reason);
     setAuthOpen(true);
   }
 
@@ -729,7 +727,6 @@ export default function App() {
               setAuthOpen(false);
               account.endRecovery();
             }}
-            reason={authReason}
             recovering={account.recovering}
             onRecovered={() => account.setNotice({ kind: "ok", text: "Password updated. You're signed in." })}
           />
