@@ -35,6 +35,7 @@ const CityMap = lazy(() =>
 const FIRST_ACTS = ["pointermove", "pointerdown", "touchstart", "click", "wheel", "scroll", "keydown", "focusin"];
 
 const MINUTES = 15;
+const PICTURE_FADE_MS = 150; // as in map.css
 // Wait this long after the last change to the needs form before re-scoring,
 // so clicking through options sends one request, not five.
 const RESCORE_DELAY_MS = 400;
@@ -133,8 +134,14 @@ export default function App() {
   ) {
     setMapStarted(true);
   }
-  // True until the live map has drawn. Never for a link the picture doesn't show.
+  // True until the live map has drawn, "leaving" while the picture fades out
+  // over it (map.css), then false. Never true for a link the picture doesn't show.
   const [pictured, setPictured] = useState(!opened.point && !opened.map && opened.view === "walk");
+  useEffect(() => {
+    if (pictured !== "leaving") return;
+    const timer = setTimeout(() => setPictured(false), PICTURE_FADE_MS);
+    return () => clearTimeout(timer);
+  }, [pictured]);
   // A short note shown on the map at a spot that was turned away ("That's
   // in Central Park"), as well as in the panel: { point, text, key } or null.
   const [mapNote, setMapNote] = useState(null);
@@ -765,12 +772,14 @@ export default function App() {
               flyTo={flyTo}
               fitTo={fitTo}
               onViewChange={handleMapMove}
-              onDrawn={() => setPictured(false)}
+              onDrawn={() => setPictured((p) => p && "leaving")}
               onMapClick={handleMapClick}
             />
           )}
         </Suspense>
-        {pictured && <MapPicture onPick={handlePictureClick} loading={mapStarted} />}
+        {pictured && (
+          <MapPicture onPick={handlePictureClick} loading={mapStarted} leaving={pictured === "leaving"} />
+        )}
         </ErrorBoundary>
       </div>
     </div>

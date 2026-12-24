@@ -1192,6 +1192,7 @@ describe("The still picture of the map", () => {
     await wait(1000);
     hold(100, -100);
     await act(async () => map.props.onDrawn());
+    await wait(150);
     expect(picture()).toBeNull();
     await release(100, -100);
     expect(map.props.fitTo).toBeNull();
@@ -1215,6 +1216,11 @@ describe("The still picture of the map", () => {
     await wait(5000);
     expect(picture()).toBeTruthy();
     await act(async () => map.props.onDrawn());
+    // Fading out, with taps going to the live map (map.css).
+    expect(picture().closest(".map-picture--leaving")).toBeTruthy();
+    await wait(150);
+    expect(picture()).toBeNull();
+    await act(async () => map.props.onDrawn()); // it may say so twice
     expect(picture()).toBeNull();
     await press("Score map");
     await press("Your walk");

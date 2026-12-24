@@ -1,7 +1,7 @@
 # A still picture of the map until the visitor does something
 
 *   **Author:** Kevin Chen
-*   **Status:** Drafted by Claude Code, waiting for Kevin's approval
+*   **Status:** Built and live since December 24, 2026 ([#89](https://github.com/Shen-42/nyc-15min/pull/89)). The picture was redrawn the same day to look like the live map, and Kevin approved it. "The Picture" describes the new one.
 *   **Date:** 2026-12-24
 *   **Reviews:** Kevin decided to skip the review of the concept, because the prototype had answered whether the idea works. This document was reviewed twice by readers with no part in writing it.
 
@@ -48,7 +48,7 @@ On a computer with a graphics card the wait should be short, so many visitors wi
 1.  The page opens. In the map's place is a picture of the live map's first view: the same middle (`CITY_CENTER`), zoom (12) and scale. The panel, the view buttons and "Go to…" work as before. The map's code isn't downloaded yet.
 2.  When the picture has loaded, the page downloads the map's two scripts at low priority, for the browser to keep, without running them: its code, and the worker that reads its tiles (the squares of map data) beside the main thread. They aren't fetched sooner, because on a simulated slow 4G connection that delayed the picture from 1.9 seconds after opening to 3.5. It's done with `fetch`, not `<link rel="prefetch">`, which Safari doesn't support as far as is known. In Chrome both took the same time.
 3.  The visitor does something. The live map starts behind the picture, once and for good. No timer starts it. After one second of waiting, "Loading the map…" shows under the view buttons, because the picture can't be moved. Quick starts never show it.
-4.  When the live map has drawn its first view (MapLibre's `load` event), the picture goes. Tiles that fail count as done. If a tile never answers, the picture goes 30 seconds after the style (the file that says how to draw the map) has loaded, so the visitor isn't kept from the map for good. That is as long as the site already waits for the style.
+4.  When the live map has drawn its first view (MapLibre's `load` event), the picture fades out. Tiles that fail count as done. If a tile never answers, the picture goes 30 seconds after the style (the file that says how to draw the map) has loaded, so the visitor isn't kept from the map for good. That is as long as the site already waits for the style.
 
 ### What starts the live map
 
@@ -90,12 +90,39 @@ The picture has the text "Map of New York City, centered on Manhattan". The firs
 
 ## The Picture
 
-*   **Nothing in it comes from Stadia,** the base map's provider, whose terms allow stored images only with a paid plan. A script draws it from data the project already has: the boroughs' land, the city's outline, and OpenStreetMap's water, parks and streets.
-*   **It looks related to the live map, not the same:** land, parks, water, white streets, pale yellow avenues, about 20 neighborhood names, and grey outside the city. The land is the shoreline from New York's Department of City Planning that the site already uses, and the names are typed into the script with positions chosen by hand.
-*   **Two sizes, three files.** Phones up to 480 px wide and 960 px tall get 480 × 960 CSS pixels (layout units; a sharp screen uses several real pixels for each) at double resolution (57 KiB). Everything else gets 2200 × 1440 CSS pixels, at normal resolution (54 KiB) or, on sharp screens, double (146 KiB). On a map larger than that, the land color fills the rest.
-*   **WebP, not SVG.** As SVG, the many street lines took the main thread 788 ms on desktop and 2,905 ms on mobile to paint in a local test, with no map code running.
-*   **Credit:** "© OpenStreetMap contributors", with the link, in the corner where the live map has its own credit. The live map's credit, with Stadia's, returns with it.
-*   **The credit has a solid background, and its link is underlined only on hover,** as MapLibre's is. This matters for speed. Without a graphics card, each new kind of drawing takes the browser's graphics process about 40 ms to set up, and the first paint waits for it. With an underline and a see-through background, local mobile tests had 266 to 502 ms of blocking; without them, 0 to 13 ms.
+The first version was a simplified drawing with white streets and about 20 names. When the live map took its place, colors, names and lines all changed. The new one is drawn to look the same, so that the change is hard to see.
+
+*   **Nothing in it comes from Stadia,** the base map's provider, whose terms allow stored images only with a paid plan. No tile, style file, icon, font or screenshot of theirs is used or stored in the repository.
+*   **It's drawn by the same software from the same open sources.** Stadia's map is based on OSM Bright, an open style for tiles in the OpenMapTiles layout, filled with OpenStreetMap's data. The script `client/scripts/make-map-picture.mjs` makes such tiles itself with Planetiler, from an extract of OpenStreetMap, and draws them with MapLibre in headless Chrome. It adds the site's own grey outside the city.
+*   **Some things were set by eye, by looking at the live map:** where the 99 road signs and the four river names are, which place names are left out, the size and spacing of the names, and six small parks and cemeteries that the live map doesn't show. They are lists in `client/scripts/map-picture-style.mjs`.
+*   **What still differs:** where the dashes of dashed lines fall, a few hairlines, some specks of blue (pools) in Queens, and slightly softer lines on ordinary desktop screens.
+*   **Two sizes, five files.** Phones up to 480 px wide and 960 px tall get 480 × 960 CSS pixels (layout units; a sharp screen uses several real pixels for each), at double resolution. Everything else gets 2200 × 1440 CSS pixels, at normal or, on sharp screens, double resolution. On a map larger than that, the land color fills the rest.
+
+    | | AVIF | WebP, for browsers without AVIF | First version (WebP) |
+    | --- | --- | --- | --- |
+    | Phone | 148 KiB | 149 KiB | 57 KiB |
+    | Desktop | 283 KiB | 292 KiB | 54 KiB |
+    | Desktop, sharp screen | 399 KiB | the ordinary desktop file | 146 KiB |
+
+*   **AVIF first.** At these sizes WebP smears the thin colored lines. The AVIF files keep color at full resolution (4:4:4), because at half of it the orange lines turned olive.
+*   **Not SVG.** As SVG, the many street lines of the first version took the main thread 788 ms on desktop and 2,905 ms on mobile to paint in a local test, with no map code running.
+*   **Credit:** "© OpenMapTiles © OpenStreetMap contributors", each with its link, in the corner where the live map has its own credit. The live map's credit, with Stadia's, returns with it.
+*   **The credit has a solid background, and its links are underlined only on hover,** as MapLibre's are. This matters for speed. Without a graphics card, each new kind of drawing takes the browser's graphics process about 40 ms to set up, and the first paint waits for it. With an underline and a see-through background, local mobile tests had 266 to 502 ms of blocking; without them, 0 to 13 ms.
+*   **It fades out over 150 ms** once the live map has drawn, which hides the small differences. With reduced motion it goes at once. Taps go to the live map from the start of the fade.
+
+### Licenses
+
+All of these allow a stored picture on a public site.
+
+| What | License | What it asks for |
+| --- | --- | --- |
+| [OpenStreetMap](https://www.openstreetmap.org/copyright)'s data, from [BBBike](https://download.bbbike.org/osm/bbbike/NewYork/) | ODbL | The credit on the picture |
+| [OpenMapTiles](https://openmaptiles.org/) layout of the tiles | BSD 3-Clause (code), CC BY 4.0 (design) | A visible credit with a link, on the picture |
+| [OSM Bright](https://github.com/openmaptiles/osm-bright-gl-style), style and icons | BSD 3-Clause (code), CC BY 4.0 (design) | The license text, in `client/scripts/osm-bright-LICENSE.md`; a credit for the design, in About; a note that it was changed, in both |
+| [Roboto](https://fonts.google.com/specimen/Roboto), the names' font | SIL Open Font License 1.1 | Nothing for a picture; the font isn't in the repository |
+| [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/), which Planetiler downloads | Public domain | Nothing |
+| [Planetiler](https://github.com/onthegomap/planetiler), which makes the tiles | Apache 2.0 | Nothing for its output; it isn't in the repository |
+| Lake center lines that Planetiler downloads ([osm-lakelines](https://github.com/acalcutt/osm-lakelines)) | MIT | Nothing for a picture; not in the repository |
 
 ## What Visitors Lose
 
@@ -108,14 +135,14 @@ The picture has the text "Map of New York City, centered on Manhattan". The firs
 *   **Zooming and dragging until the live map has drawn.** They do nothing during that wait and have to be repeated. Today the map can be used as soon as its style has loaded, before its tiles.
 *   **What's drawn on the map until then.** After a tap or a search the panel works at once, but the ring at the spot, the walk area and the markers come with the live map. After a search the picture goes on showing Manhattan.
 *   **About 460 KB of data,** for the map's scripts, when a visitor never touches the page. Today that visitor downloads them too, and the map's tiles as well.
-*   **Detail until then.** The picture has fewer street and place names, and on wide screens no zoom buttons.
+*   **The zoom buttons until then,** on wide screens. The picture doesn't show them.
 
 ## Risks & Mitigations
 
 *   **The score measures a page nobody has touched.** PageSpeed doesn't move or tap, so it never sees the live map's cost. Visitors still pay that cost, later, and only if they do something. The score alone doesn't show that they are better off.
 *   **On desktop, the largest item appears later:** at a median of 421 ms (402 to 423) with the prototype, against 244 ms today. A live map isn't counted as an item, but a picture is, and it can't arrive before the page's script. Google calls anything up to 2,500 ms good. On phones the number doesn't change.
 *   **Local tests may not predict PageSpeed.** They were wrong about pull request #87 (see "Alternatives Considered"). Only PageSpeed's own results decide whether this ships.
-*   **The picture can go out of date.** If `CITY_CENTER` or the first zoom changes, the picture must be made again, or it shows a different place from the one a tap picks. A comment beside both constants says so. New streets matter little at this zoom.
+*   **The picture can go out of date.** If Stadia changes its style or data, the change to the live map shows more, but nothing breaks. If `CITY_CENTER` or the first zoom changes, the picture must be made again, or it shows a different place from the one a tap picks. A comment beside both constants says so. New streets matter little at this zoom. The tiles can't be made exactly the same again, because BBBike keeps only its newest extract. The script prints the date and SHA-256 of the one it used; the committed pictures are from the one of December 19, 2026 (`2d8dc184…`).
 *   **A finger or button held down while the live map takes over.** In Chrome the spot is still scored, once. A long press is not a tap, as today.
 *   **Keyboard focus on the picture's credit link is lost when the picture goes.** The live map's credit is in the same corner.
 *   **Taps are tested in Chrome only.** On phones they rest on the browser sending `mousedown` and `mouseup` after a touch, which is standard. Safari on iPhones can hold those back when a touch changes the page, and the first touch does start the map. No iPhone was at hand. **Kevin should try the first tap on a real iPhone before merging.**
@@ -146,21 +173,22 @@ The picture has the text "Map of New York City, centered on Manhattan". The firs
 
 ## Detailed Implementation Plan
 
-Steps 1 to 7 in order. `npm test` and `npm run build` in `client/` pass after steps 4, 5 and 7. Step 5 includes the one-line change to eight existing tests, listed under "Tests". Nothing outside `client/` and `docs/designs/` changes, there is no new package, and `render.yaml`'s Content-Security-Policy stays as it is: the pictures and the scripts fetched ahead come from the site itself (`img-src 'self'`, `connect-src 'self'`).
+Steps 1 to 8 in order, except that the tests (7) come last. `npm test` and `npm run build` in `client/` pass after steps 4, 5 and 7. Step 5 includes the one-line change to eight existing tests, listed under "Tests". Nothing outside `client/` and `docs/designs/` changes, there is no new package, and `render.yaml`'s Content-Security-Policy stays as it is: the pictures and the scripts fetched ahead come from the site itself (`img-src 'self'`, `connect-src 'self'`).
 
-**Already on this branch, with this document:** `client/scripts/make-map-picture.mjs` and the three files it makes in `client/src/assets/`: `map-phone.webp`, `map-desktop.webp` and `map-desktop-2x.webp`. Don't make them again.
+**The pictures** are made by `client/scripts/make-map-picture.mjs`, with the look in `client/scripts/map-picture-style.mjs`: `map-phone.avif`, `map-phone.webp`, `map-desktop.avif`, `map-desktop.webp` and `map-desktop-2x.avif` in `client/src/assets/`. It runs on a Mac with an Apple chip, and needs Chrome and `cwebp`. The rest it downloads (about 1.7 GB, into a folder git ignores), checking the tools and the font against the SHA-256 written in the script.
 
 1.  **`client/src/data/city.js`**: add `export const CITY_ZOOM = 12;` after `CITY_CENTER`, with a comment that the live map and its picture both open with these two, and that changing either means running `scripts/make-map-picture.mjs` again, which has its own copy.
 
-2.  **`client/src/components/MapPicture.jsx`** (create): two props, `onPick(point)` and `loading`.
+2.  **`client/src/components/MapPicture.jsx`** (create): three props, `onPick(point)`, `loading` and `leaving`.
     *   Export `pointAt(x, y)`: the `[lat, lng]` that is x pixels right of and y pixels below the picture's middle. `WORLD = 512 * 2 ** CITY_ZOOM`. Longitude is `CITY_CENTER[1] + (x / WORLD) * 360`. For latitude, take `ln(tan(π/4 + lat/2))` of the center, subtract `(y / WORLD) * 2π`, and invert it: `2 * atan(exp(value)) - π/2`, in degrees.
-    *   Import the three `.webp` files from `../assets/` and use the imported addresses in `srcSet`. No `src` is needed.
-    *   Render `<div class="map-picture">` holding a `<picture>` and a credit. The `<source>` has `media="(max-width: 480px) and (max-height: 960px)"` and `srcSet` "map-phone 2x". The `<img class="map-picture__image">` has `srcSet` "map-desktop 1x, map-desktop-2x 2x", `alt="Map of New York City, centered on Manhattan"` and `draggable="false"`.
-    *   The credit is `<p class="map-picture__credit">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></p>`. After it, when `loading`, comes `<p class="map-picture__status">Loading the map…</p>`.
+    *   Import the five files from `../assets/` and use the imported addresses.
+    *   Render `<div class="map-picture">`, with the class `map-picture--leaving` too when `leaving`, holding a `<picture>` and a credit. Its three `<source>`s are, in order: the phone's AVIF and the phone's WebP, both with `media="(max-width: 480px) and (max-height: 960px)"` and "2x", and the desktop's AVIF, "map-desktop 1x, map-desktop-2x 2x". The two AVIF ones have `type="image/avif"`. The `<img class="map-picture__image">` has the desktop's WebP as its `src`, `alt="Map of New York City, centered on Manhattan"` and `draggable="false"`.
+    *   The credit is `<p class="map-picture__credit">© <a href="https://openmaptiles.org/">OpenMapTiles</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></p>`. After it, when `loading`, comes `<p class="map-picture__status">Loading the map…</p>`.
     *   On the image's `mousedown`, with the main button and without Ctrl (a Ctrl-click is a right-click on a Mac; elsewhere it's ignored too): measure the outer box, then add a one-time `mouseup` listener to `window`. On release, if the pointer moved less than 3 px (`Math.hypot`), call `onPick(pointAt(x, y))`, where x and y are the release's `clientX` and `clientY` minus those of the box's middle. Browsers send these two events for a tap on a touch screen too.
 
 3.  **`client/src/styles/map.css`**: add at the end.
-    *   `.map-picture`: `position: absolute`, `inset: 0`, `z-index: 4` (over MapLibre's controls at 3, under the toolbar at 1000), background `#f6f2ea` (the picture's land color).
+    *   `.map-picture`: `position: absolute`, `inset: 0`, `z-index: 4` (over MapLibre's controls at 3, under the toolbar at 1000), background `#f8f4f0` (the picture's land color).
+    *   `.map-picture--leaving`: `opacity: 0` and `pointer-events: none`, and, only with `prefers-reduced-motion: no-preference`, `transition: opacity 150ms linear`.
     *   `.map-picture__image`: `display: block`, `width` and `height` 100%, `object-fit: none` (its default position is the middle), `touch-action: none` (a pinch is for the map, not the page), `user-select: none`.
     *   `.map-picture__credit`: where and how large the live map's credit is: `position: absolute`, `top: var(--map-top)`, `right: 0`, `height` and `line-height` `var(--credit-height)`, `margin: 0`, `padding: 0 5px`, `font-size: 11px`, and a solid background `#fbf9f5`. Its link has `color: inherit` and `text-decoration: none`, with an underline on hover. A comment says why it's solid and not underlined (see "The Picture"). On phones it's 10px, like the live map's: in the existing `@media (max-width: 767px)` block, add the selector `.map-wrap .map-picture__credit` to the rule for `.map-wrap .maplibregl-ctrl-attrib`. The two classes make it win over the later 11px.
     *   `.map-picture__status`: `position: absolute`, `top: calc(var(--toolbar-space, 0px) + var(--space-2))` (just below the toolbar, however many rows it has: `MapView.jsx` measures `--toolbar-space`, and the zoom buttons use it too), `left: 50%`, `transform: translateX(-50%)`, `margin: 0`, `pointer-events: none`, `font-size: var(--text-sm)`, and the padding, corner, background and shadow of `.maplibregl-ctrl.map-key`. It's hidden for its first second by `animation: map-picture-status 0s 1s backwards`, whose keyframes have only `from { visibility: hidden; }`.
@@ -172,8 +200,8 @@ Steps 1 to 7 in order. `npm test` and `npm run build` in `client/` pass after st
     *   A list, `FIRST_ACTS`: `pointermove`, `pointerdown`, `touchstart`, `click`, `wheel`, `scroll`, `keydown`, `focusin`.
     *   State `mapStarted`, at first false. While rendering, if it's false and any of these is set, set it to true: `selectedPoint`, `opened.point`, `position`, `pickedView !== "walk"`, `flyTo`, `fitTo`, `restoreTo`. So a link starts the map on the first render, with no paint in between.
     *   An effect that depends on `mapStarted`: while it's false, listen on `window` for each of `FIRST_ACTS`, with `{ capture: true, passive: true }`, and set `mapStarted` to true. Its cleanup removes them all.
-    *   State `pictured`, at first true only if the address has no spot, no map position and the view "walk" (`opened.point`, `opened.map`, `opened.view`). `onDrawn` sets it to false. Nothing sets it back.
-    *   Inside the map's `ErrorBoundary`: render `CityMap` in its `Suspense` only when `mapStarted`, with `onDrawn`. After the `Suspense`, render `<MapPicture onPick={handlePictureClick} loading={mapStarted} />` when `pictured`. Before `mapStarted`, the `Suspense` is empty and the picture fills the box.
+    *   State `pictured`, at first true only if the address has no spot, no map position and the view "walk" (`opened.point`, `opened.map`, `opened.view`). `onDrawn` sets it to "leaving", unless it's false already, and an effect sets it to false 150 ms later (`PICTURE_FADE_MS`). Nothing sets it back.
+    *   Inside the map's `ErrorBoundary`: render `CityMap` in its `Suspense` only when `mapStarted`, with `onDrawn`. After the `Suspense`, render `<MapPicture onPick={handlePictureClick} loading={mapStarted} leaving={pictured === "leaving"} />` when `pictured`. Before `mapStarted`, the `Suspense` is empty and the picture fills the box.
     *   `handlePictureClick(point)`: if none of `restoreTo`, `flyTo` and `fitTo` is set, call `handleMapClick(point, { map: null })` (null: the new address starts without a map position). Otherwise set `fitTo` to null, because `CityMap` runs it after `flyTo` when both wait for the map's style, and call the existing `goToPlace({ lat, lng })` with the point, which sets `flyTo` and calls `handleMapClick`. `restoreTo` can stay, because `CityMap` runs it before `flyTo`. It works whether or not the live map has been created: as the latest request it's the `start` of a map not yet created, and `FlyTo` moves one that is.
     *   The `lazy` import of `CityMap` moves its `import()` inside the function passed to `lazy`, so that the download starts when the map is first rendered, not when `App.jsx` is loaded. Its error handling stays. The constant `mapCode` and its empty `catch` go. The comments above it, and the one at the `Suspense`, say when the download now starts.
 
@@ -183,6 +211,8 @@ Steps 1 to 7 in order. `npm test` and `npm run build` in `client/` pass after st
 
 7.  **Tests**, as listed next.
 
+8.  **`client/src/components/About.jsx`**: a paragraph under "Where the data comes from" that credits OpenStreetMap, OpenMapTiles and, for the picture's look, OSM Bright and its authors, with links to each and to CC BY 4.0. Their license asks for this somewhere easy to reach from the map.
+
 ### Tests
 
 New file, **`client/src/components/MapPicture.test.jsx`**. `getBoundingClientRect` is stubbed with the box's size and place:
@@ -191,7 +221,8 @@ New file, **`client/src/components/MapPicture.test.jsx`**. `getBoundingClientRec
 *   A press and release on the picture picks the right spot, once, at phone size (box 390 × 664 at 0, 0; tap at 175, 412 → 40.77270, -73.97463) and desktop size (box 950 × 940 at 400, 0; tap at 975, 370 → 40.79610, -73.95403).
 *   Moving 3 px or more, another button, or Ctrl picks nothing.
 *   A release after the picture has been taken off the page still picks the spot.
-*   The credit's link and the picture's text are there.
+*   The credit's two links and the picture's text are there.
+*   AVIF is offered before WebP, at both sizes.
 *   The image's `load` event calls `fetch` with low priority for each `map-script` meta in the page, and not at all without one. A failed one is ignored.
 *   "Loading the map…" is there only with `loading`.
 
@@ -203,7 +234,7 @@ Added to **`client/src/App.test.jsx`**, where a mock stands in for `CityMap` and
 *   A link with a spot, with `map=`, with `view=heat` and with `view=gaps` renders the live map at once with no picture. A link with only shared settings shows the picture.
 *   A tap on the picture asks for the score of that spot once, and passes it to the live map as `selectedPoint`. A click outside the city says so.
 *   After a borough is picked from "Go to…", a tap on the picture gives the live map a null `fitTo` and a `flyTo` with the tapped point, also when `onDrawn` was called between the press and the release. A tap with none of the three moves set gives no `flyTo`. A tap after the back button gives a `flyTo` whose `key` is greater than that of `restoreTo` (the test moves the clock on between the two).
-*   The picture stays while the live map loads, goes when it calls `onDrawn`, and doesn't come back when the view changes.
+*   The picture stays while the live map loads, fades when it calls `onDrawn`, is gone 150 ms later, and doesn't come back when `onDrawn` is called again or the view changes.
 
 Added to **`client/src/App.loading.test.jsx`**, whose existing tests pass unchanged: after a first action on the home page, each failure replaces the picture with its message and leaves the address box working: the code can't be downloaded; the map throws `MapDownloadError` (the style); the map throws `GPUInitializationError` (no WebGL).
 
@@ -230,7 +261,8 @@ For whoever reviews the build, not part of the steps above. PageSpeed needs a pu
 *   With software drawing and the processor slowed four times, three runs each: the median of the slowest answers to a tap on the address box and typing, one second after opening, is no slower than today's. The same ten seconds after opening is reported beside today's, with no limit.
 *   A borough picked, then a tap on the picture, both before and after the live map has been created behind it: the live map shows the tapped spot in its middle.
 *   The built page names both of the map's scripts, and the browser downloads each once.
-*   No Stadia address in the picture files or the script.
+*   No Stadia address in the picture files or the scripts.
+*   Coastlines, highways and Central Park are in the same place, to the pixel, before and after the live map takes over, at both sizes on normal and sharp screens. A tap during the fade scores its spot once.
 *   Not covered: a real iPhone or Android phone, and Safari. The pull request says so, and asks Kevin to try the first tap on a real iPhone before merging.
 *   At 320 px wide, where the toolbar has two rows, "Loading the map…" is in full view below it.
 *   After the merge: five PageSpeed runs per device on the live site. If a median misses its limit above, revert.

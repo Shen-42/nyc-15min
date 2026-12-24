@@ -1,273 +1,237 @@
 // Draws the still pictures of the map that the home page opens with
-// (docs/designs/still-map.md): src/assets/map-phone.webp, map-desktop.webp and
-// map-desktop-2x.webp.
-// Run from the client folder, after server/scripts/get_data.py has
-// downloaded the map data. It needs Google Chrome, which turns the drawing
-// into a WebP (CHROME says where, if not in the usual place on a Mac):
-//     node scripts/make-map-picture.mjs
+// (docs/designs/still-map.md), in src/assets. They look like the live map's
+// first view, but nothing in them comes from its provider, whose terms allow
+// stored images only with a paid plan: the tiles are made here from
+// OpenStreetMap's data, and the style is the open OSM Bright, adjusted in
+// map-picture-style.mjs.
 //
-// Everything in them comes from data this project already has: the land, the
-// city's outline, and OpenStreetMap's water, parks, and streets. Nothing
-// comes from the base map's provider. The pictures are committed; run this
-// again only to change how they look or to catch up with new data.
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { execFileSync } from "node:child_process";
+// Run from the client folder, on a Mac with an Apple chip, after npm ci:
+//     node scripts/make-map-picture.mjs
+// It needs Google Chrome (CHROME says where, if not in the usual place), and
+// cwebp (brew install webp). It downloads about 1.7 GB the first time, to
+// node_modules/.cache, which git ignores. While trying things, --out=<folder>
+// writes the pictures somewhere else, --png saves them uncompressed instead,
+// which is much faster, and --only=map-phone makes just that one.
+//
+// The pictures are committed; run this again only to change how they look or
+// to catch up with new data.
+import { execFileSync, spawn } from "node:child_process";
+import { createHash } from "node:crypto";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { fileURLToPath } from "node:url";
+import { gunzipSync } from "node:zlib";
+// Both come with MapLibre.
+import { VectorTile } from "@mapbox/vector-tile";
+import { PbfReader } from "pbf";
+import { isShown, pictureStyle } from "./map-picture-style.mjs";
 
-const SERVER = new URL("../../server/", import.meta.url);
-const OUT = new URL("../src/assets/", import.meta.url);
+const here = (path) => fileURLToPath(new URL(path, import.meta.url));
+const option = (name) => process.argv.find((a) => a.startsWith(`--${name}`))?.split("=")[1] ?? (process.argv.includes(`--${name}`) || null);
+const CACHE = here("../node_modules/.cache/map-picture");
+const OUT = resolve(option("out") ?? here("../src/assets"));
 const CHROME = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 
 // The same view as the live map's first one (CityMap.jsx, data/city.js).
 const CENTER = [40.7831, -73.9712];
 const ZOOM = 12;
-const WORLD = 512 * 2 ** ZOOM; // MapLibre's world is 512 px wide at zoom 0
-
-// In pixels at this zoom (about 13 m): streets shorter than the first are left
-// out, and those longer than the second are drawn as avenues.
-const MIN_STREET = 14;
-const AVENUE = 200;
-// Points of the street network this close become one, and a line that turns
-// more sharply than this (in radians) ends.
-const MERGE = 1.7;
-const MAX_TURN = 0.6;
 
 // width and height are CSS pixels, and scale is image pixels to each. Phones
-// have sharp screens; other screens may not, and get a smaller file.
+// have sharp screens; other screens may not, and get a smaller file. avif and
+// webp are the quality of each, out of 100; WebP is for browsers without AVIF, and
+// at the sharp desktop size it would smear, so they get the ordinary one.
 const PICTURES = [
-  { file: "map-phone.webp", width: 480, height: 960, scale: 2, quality: 0.5 },
-  { file: "map-desktop.webp", width: 2200, height: 1440, scale: 1, quality: 0.4 },
-  { file: "map-desktop-2x.webp", width: 2200, height: 1440, scale: 2, quality: 0.25 },
+  { name: "map-phone", width: 480, height: 960, scale: 2, avif: 58, webp: 39 },
+  { name: "map-desktop", width: 2200, height: 1440, scale: 1, avif: 50, webp: 46 },
+  { name: "map-desktop-2x", width: 2200, height: 1440, scale: 2, avif: 39 },
 ];
 
-const MAX_WIDTH = 2200;
-const MAX_HEIGHT = 1440;
+// ---- What it's made from, all under open licenses (see the design) ----
 
-const COLORS = { water: "#a9cbdc", land: "#f6f2ea", park: "#cfe3bd", street: "#ffffff", avenue: "#fbe3a6", outside: "#c3c5c3", edge: "#8f9594", text: "#4a5262" };
+const PLANETILER = "https://github.com/onthegomap/planetiler/releases/download/v0.11.2/planetiler_darwin_arm64.tar.gz";
+const PLANETILER_SHA256 = "941df3419485964480fb0e7f6899da4cac45cdae106c104e48e13589be1bc60e";
+const LIBAVIF = "https://github.com/AOMediaCodec/libavif/releases/download/v1.4.2/macOS-artifacts.zip";
+const LIBAVIF_SHA256 = "41f9a3db7b7697aa4f9c83d5e07a1b2e00f28f23676d3f27698eef766689a6b6";
+const ROBOTO = "https://registry.npmjs.org/@fontsource/roboto/-/roboto-5.3.1.tgz";
+const ROBOTO_SHA256 = "d46077283a3cb59a489a1693d073c872b9a2dfb67ae4b0d8c996ab225d3677dd";
+// New York and New Jersey around it. The site keeps only the newest file, so
+// this can't be pinned; the script says which one it used.
+const OSM_DATA = "https://download.bbbike.org/osm/bbbike/NewYork/NewYork.osm.pbf";
+const BOUNDS = "-74.36,40.48,-73.67,40.96";
+const BRIGHT = "https://raw.githubusercontent.com/openmaptiles/osm-bright-gl-style/563b249f7ae71528b1f1e327cb9c019d0dda4c50";
+const ICONS = ["airport_11", "wave", "road_5", "road_6", "us-highway_1", "us-highway_2", "us-interstate_2", "us-interstate_3", "us-state_1", "us-state_2", "us-state_3"];
 
-const NAMES = [
-  ["Upper West Side", 40.787, -73.9754], ["Upper East Side", 40.7736, -73.9566], ["Harlem", 40.8116, -73.9465],
-  ["Midtown", 40.7549, -73.984], ["Chelsea", 40.7465, -74.0014], ["East Village", 40.7265, -73.9815],
-  ["Tribeca", 40.7163, -74.0086], ["Washington Heights", 40.8417, -73.9394], ["Astoria", 40.7644, -73.9235],
-  ["Long Island City", 40.7447, -73.9485], ["Sunnyside", 40.7433, -73.9196], ["Greenpoint", 40.7304, -73.9515],
-  ["Williamsburg", 40.7081, -73.9571], ["Mott Haven", 40.8091, -73.9229], ["Jackson Heights", 40.7557, -73.8831],
-  ["Brooklyn Heights", 40.696, -73.9933], ["Bushwick", 40.6944, -73.9213], ["Fordham", 40.8593, -73.8985],
-  ["Hunts Point", 40.8126, -73.884], ["Flushing", 40.7654, -73.8174], ["Forest Hills", 40.7196, -73.8448],
-];
+const sha256 = (path) => createHash("sha256").update(readFileSync(path)).digest("hex");
+const run = (command, args) => execFileSync(command, args, { stdio: ["ignore", "ignore", "inherit"], cwd: CACHE });
 
-// ---- Reading the data ----
-
-const json = (path) => JSON.parse(readFileSync(new URL(path, SERVER)));
-
-// The arrays in a NumPy .npz file, which is a zip of uncompressed .npy files.
-function readNpz(path) {
-  const zip = readFileSync(new URL(path, SERVER));
-  const arrays = {};
-  const end = zip.lastIndexOf("PK\x05\x06");
-  let entry = zip.readUInt32LE(end + 16);
-  for (let n = zip.readUInt16LE(end + 10); n > 0; n--) {
-    const nameLength = zip.readUInt16LE(entry + 28);
-    const name = zip.toString("utf8", entry + 46, entry + 46 + nameLength).replace(".npy", "");
-    const local = zip.readUInt32LE(entry + 42);
-    const start = local + 30 + zip.readUInt16LE(local + 26) + zip.readUInt16LE(local + 28);
-    const npy = zip.subarray(start, start + zip.readUInt32LE(entry + 20));
-    const header = 10 + npy.readUInt16LE(8);
-    const type = npy.toString("latin1", 10, header).match(/'descr': '<(\w)/)[1];
-    const data = npy.buffer.slice(npy.byteOffset + header, npy.byteOffset + npy.length);
-    if (type === "f") arrays[name] = new Float64Array(data);
-    if (type === "i" && npy.includes("<i4")) arrays[name] = new Int32Array(data);
-    entry += 46 + nameLength + zip.readUInt16LE(entry + 30) + zip.readUInt16LE(entry + 32);
+function download(url, file, hash) {
+  const path = join(CACHE, file);
+  if (!existsSync(path)) {
+    console.log("Downloading", url);
+    run("curl", ["-sSfL", "--create-dirs", "-o", `${path}.part`, url]);
+    renameSync(`${path}.part`, path);
   }
-  return arrays;
+  if (hash && sha256(path) !== hash) throw new Error(`${path} isn't the file expected from ${url}`);
+  return path;
 }
 
-// ---- Drawing ----
+mkdirSync(CACHE, { recursive: true });
+const style = JSON.parse(readFileSync(download(`${BRIGHT}/style.json`, "style/style.json")));
+for (const icon of ICONS) download(`${BRIGHT}/icons/${icon}.svg`, `style/${icon}.svg`);
+const roboto = download(ROBOTO, "downloads/roboto-5.3.1.tgz", ROBOTO_SHA256);
+if (!existsSync(join(CACHE, "roboto/package"))) {
+  mkdirSync(join(CACHE, "roboto"), { recursive: true });
+  run("tar", ["xzf", roboto, "-C", "roboto"]);
+}
+const libavif = download(LIBAVIF, "downloads/libavif-mac.zip", LIBAVIF_SHA256);
+if (!existsSync(join(CACHE, "libavif/avifenc"))) run("unzip", ["-oq", libavif, "-d", "libavif"]);
+if (!existsSync(join(CACHE, "nyc.mbtiles"))) {
+  const planetiler = download(PLANETILER, "downloads/planetiler_darwin_arm64.tar.gz", PLANETILER_SHA256);
+  mkdirSync(join(CACHE, "planetiler"), { recursive: true });
+  run("tar", ["xzf", planetiler, "-C", "planetiler"]);
+  const data = download(OSM_DATA, "downloads/NewYork.osm.pbf");
+  console.log("Making the tiles from", data, sha256(data), statSync(data).mtime.toISOString());
+  run("./planetiler/planetiler", ["-Xmx3g", "--download", "--download-dir=downloads", `--osm-path=${data}`, `--bounds=${BOUNDS}`, "--minzoom=11", "--maxzoom=14", "--output=nyc.mbtiles"]);
+}
+
+// ---- Drawing it with MapLibre, in Chrome ----
+
+const lngLat = ([lat, lng]) => [lng, lat];
+const outline = JSON.parse(readFileSync(here("../src/data/city-outline.json"))).rings;
+// The same as in CityMap.jsx: everything outside the city, greyed out.
+const WORLD = [[-85, -180], [-85, 180], [85, 180], [85, -180]];
+const outside = { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [WORLD, ...outline].map((ring) => ring.map(lngLat)) } };
 
 const mercator = (lat) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
-// [lat, lng] to CSS pixels right of and below the picture's middle.
-const project = ([lat, lng]) => [
-  ((lng - CENTER[1]) / 360) * WORLD,
-  ((mercator(CENTER[0]) - mercator(lat)) / (2 * Math.PI)) * WORLD,
-];
+// Pixels right of and below the picture's middle, to a position.
+const toLngLat = ([x, y]) => {
+  const world = 512 * 2 ** ZOOM;
+  const north = mercator(CENTER[0]) - (y / world) * 2 * Math.PI;
+  return [CENTER[1] + (x / world) * 360, ((2 * Math.atan(Math.exp(north)) - Math.PI / 2) * 180) / Math.PI];
+};
 
-// Fewer points for the same line: none moves by more than tolerance pixels.
-function simplify(points, tolerance) {
-  if (points.length < 3) return points;
-  const [a, b] = [points[0], points.at(-1)];
-  const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
-  const length = Math.hypot(dx, dy);
-  let far = 0;
-  let farthest = 0;
-  for (let i = 1; i < points.length - 1; i++) {
-    const [x, y] = [points[i][0] - a[0], points[i][1] - a[1]];
-    const off = length ? Math.abs(x * dy - y * dx) / length : Math.hypot(x, y);
-    if (off > farthest) [far, farthest] = [i, off];
-  }
-  if (farthest <= tolerance) return [a, b];
-  return [...simplify(points.slice(0, far + 1), tolerance).slice(0, -1), ...simplify(points.slice(far), tolerance)];
-}
+const tiles = new DatabaseSync(join(CACHE, "nyc.mbtiles"), { readOnly: true });
+const readTile = tiles.prepare("select tile_data from tiles where zoom_level = ? and tile_column = ? and tile_row = ?");
 
-function isInsidePolygon([x, y], ring) {
-  return ring.reduce((inside, [ax, ay], i) => {
-    const [bx, by] = ring.at(i - 1);
-    return ay > y !== by > y && x < ax + ((y - ay) / (by - ay)) * (bx - ax) ? !inside : inside;
-  }, false);
-}
-
-// The part of a closed shape inside the box: cut along one side at a time.
-function clip(ring, [left, top, right, bottom]) {
-  const sides = [[0, left, 1], [0, right, -1], [1, top, 1], [1, bottom, -1]];
-  return sides.reduce((points, [axis, at, sign]) => {
-    const inside = (p) => (p[axis] - at) * sign >= 0;
-    return points.flatMap((p, i) => {
-      const before = points.at(i - 1);
-      if (inside(p) === inside(before)) return inside(p) ? [p] : [];
-      const t = (at - before[axis]) / (p[axis] - before[axis]);
-      const cut = [before[0] + t * (p[0] - before[0]), before[1] + t * (p[1] - before[1])];
-      return inside(p) ? [cut, p] : [cut];
-    });
-  }, ring);
-}
-
-// A path in half pixels, each point relative to the last.
-function path(lines, closed) {
-  let at = [0, 0];
-  let d = "";
-  for (const line of lines) {
-    const points = line.map(([x, y]) => [Math.round(x * 2), Math.round(y * 2)]);
-    const steps = [];
-    let last = at;
-    points.forEach((p, i) => {
-      const step = [p[0] - last[0], p[1] - last[1]];
-      if (i && !step[0] && !step[1]) return;
-      steps.push(step);
-      last = p;
-    });
-    if (steps.length < (closed ? 3 : 2)) continue;
-    d += "m" + steps.map(([x, y]) => `${x}${y < 0 ? "" : " "}${y}`).join(" ") + (closed ? "z" : "");
-    at = closed ? points[0] : last;
-  }
-  return d;
-}
-
-// Streets, from the walking network. In much of the city that has a line for
-// each sidewalk, which at this zoom are a pixel or so apart, so points closer
-// than MERGE become one. The rest is joined end to end, going as straight as
-// possible, into lines as long as they go.
-function readStreets(parks) {
-  const graph = readNpz("data/walk_graph.npz");
-  const raw = Array.from(graph.lat, (lat, i) => project([lat, graph.lng[i]]));
-  const groups = [];
-  const cells = new Map();
-  const key = (x, y) => `${Math.floor(x / MERGE)},${Math.floor(y / MERGE)}`;
-  const groupOf = raw.map(([x, y]) => {
-    if (Math.abs(x) > MAX_WIDTH / 2 + 50 || Math.abs(y) > MAX_HEIGHT / 2 + 50) return -1;
-    for (const dx of [-MERGE, 0, MERGE])
-      for (const dy of [-MERGE, 0, MERGE])
-        for (const g of cells.get(key(x + dx, y + dy)) ?? [])
-          if (Math.hypot(groups[g].x / groups[g].n - x, groups[g].y / groups[g].n - y) < MERGE) {
-            groups[g] = { x: groups[g].x + x, y: groups[g].y + y, n: groups[g].n + 1 };
-            return g;
-          }
-    const k = key(x, y);
-    cells.set(k, [...(cells.get(k) ?? []), groups.length]);
-    return groups.push({ x, y, n: 1 }) - 1;
-  });
-  const at = groups.map(({ x, y, n }) => [x / n, y / n]);
-  const beside = at.map(() => new Set());
-  const boxed = parks.map((ring) => ({ ring, box: [0, 1].flatMap((i) => [Math.min(...ring.map((p) => p[i])), Math.max(...ring.map((p) => p[i]))]) }));
-  const inPark = (p) => boxed.some(({ ring, box: [l, r, t, b] }) => p[0] > l && p[0] < r && p[1] > t && p[1] < b && isInsidePolygon(p, ring));
-  graph.edge_a.forEach((a, i) => {
-    const [from, to] = [groupOf[a], groupOf[graph.edge_b[i]]];
-    if (from < 0 || to < 0 || from === to) return;
-    if (inPark([(at[from][0] + at[to][0]) / 2, (at[from][1] + at[to][1]) / 2])) return;
-    beside[from].add(to);
-    beside[to].add(from);
-  });
-  const lines = [];
-  const walk = (from) => {
-    const line = [from];
-    for (;;) {
-      const here = line.at(-1);
-      const [hx, hy] = at[here];
-      const [px, py] = line.length > 1 ? at[line.at(-2)] : at[here];
-      const turn = (n) => Math.abs(Math.atan2((hx - px) * (at[n][1] - hy) - (hy - py) * (at[n][0] - hx), (hx - px) * (at[n][0] - hx) + (hy - py) * (at[n][1] - hy)));
-      const to = [...beside[here]].map((n) => [turn(n), n]).sort((a, b) => a[0] - b[0])[0];
-      if (!to || to[0] > MAX_TURN) break;
-      beside[here].delete(to[1]);
-      beside[to[1]].delete(here);
-      line.push(to[1]);
+// The names, from the tiles for zoom 14: those for 12 have no neighborhoods.
+function readPlaces() {
+  const places = new Map();
+  for (const { x, row, data } of tiles.prepare("select tile_column x, tile_row row, tile_data data from tiles where zoom_level = 14").all()) {
+    const layer = new VectorTile(new PbfReader(gunzipSync(data))).layers.place;
+    for (let i = 0; i < (layer?.length ?? 0); i++) {
+      const place = layer.feature(i).toGeoJSON(x, 2 ** 14 - 1 - row, 14);
+      // Near a tile's edge, a place is in both tiles.
+      if (isShown(place.properties, place.geometry.coordinates)) places.set(JSON.stringify([place.properties.name, place.geometry.coordinates.map((c) => c.toFixed(3))]), place);
     }
-    if (line.length > 1) lines.push(line.map((n) => at[n]));
-    return line.length > 1;
-  };
-  // From the ends first, so a street isn't started in its middle.
-  for (const ends of [1, 3, 2, 4, 5]) beside.forEach((others, n) => { if (others.size === ends) walk(n); });
-  beside.forEach((others, n) => { while (others.size && walk(n)); });
-  return lines;
+  }
+  return { type: "FeatureCollection", features: [...places.values()] };
 }
 
-const lengthOf = (line) => line.reduce((sum, p, i) => sum + (i ? Math.hypot(p[0] - line[i - 1][0], p[1] - line[i - 1][1]) : 0), 0);
-const areaOf = (ring) => Math.abs(ring.reduce((sum, p, i) => sum + ring.at(i - 1)[0] * p[1] - p[0] * ring.at(i - 1)[1], 0)) / 2;
+const drawPage = ({ width, height, scale }) => `<!doctype html>
+<link rel="stylesheet" href="/maplibre/maplibre-gl.css">
+<body style="margin:0"><div id="map" style="width:${width}px;height:${height}px"></div>
+<script type="module">
+  import { Map, setWorkerUrl } from "/maplibre/maplibre-gl.mjs";
+  setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
+  const fail = (e) => fetch("/failed", { method: "POST", body: String(e?.error?.message ?? e?.message ?? e) });
+  addEventListener("error", fail);
+  addEventListener("unhandledrejection", (e) => fail(e.reason));
+  const { style, icons } = await (await fetch("/style.json")).json();
+  // The icons, at the picture's own sharpness.
+  const images = {};
+  for (const [name, svg] of Object.entries(icons)) {
+    const image = new Image();
+    image.src = "data:image/svg+xml;base64," + btoa(svg);
+    await image.decode();
+    const canvas = new OffscreenCanvas(Math.round(image.width * ${scale}), Math.round(image.height * ${scale}));
+    const context = canvas.getContext("2d");
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    images[name] = context.getImageData(0, 0, canvas.width, canvas.height);
+  }
+  const map = new Map({
+    container: "map", style: { ...style, sources: {}, layers: [] }, center: ${JSON.stringify(lngLat(CENTER))}, zoom: ${ZOOM}, pixelRatio: ${scale},
+    maxCanvasSize: [8192, 8192], canvasContextAttributes: { preserveDrawingBuffer: true, antialias: true },
+    interactive: false, attributionControl: false, fadeDuration: 0,
+  });
+  map.on("error", fail);
+  map.once("load", () => {
+    for (const [id, image] of Object.entries(images)) map.addImage(id, image, { pixelRatio: ${scale} });
+    for (const [id, source] of Object.entries(style.sources)) map.addSource(id, source);
+    // Half the size makes it use the tiles for the next zoom.
+    map.getSource("finer").tileSize = 256;
+    for (const layer of style.layers) map.addLayer(layer);
+    map.once("idle", () => map.getCanvas().toBlob((png) => fetch("/picture", { method: "POST", body: png })));
+  });
+</script>`;
 
-const land = Object.values(json("geo/boroughs.json").boroughs).flat();
-const outline = json("geo/city-outline.json").rings;
-const parks = json("data/parks.json").filter((p) => !["prison", "airport"].includes(p.kind)).flatMap((p) => p.rings);
-const lakes = json("data/water.json")
-  .flatMap((w) => (w.geometry.type === "Polygon" ? [w.geometry.coordinates] : w.geometry.coordinates))
-  .map((polygon) => polygon[0].map(([lng, lat]) => [lat, lng]));
-const streets = readStreets(parks.map((ring) => ring.map(project)));
+const icons = Object.fromEntries(ICONS.map((name) => [name, readFileSync(join(CACHE, `style/${name}.svg`), "utf8")]));
+const places = readPlaces();
+const TYPES = { mjs: "text/javascript", css: "text/css", woff2: "font/woff2", json: "application/json" };
 
-// Not left as an SVG: painting this many lines kept the page busy for up to 3 seconds.
-function toWebp(svg, { width, height, scale, quality }) {
-  const page = join(tmpdir(), "map-picture.html");
-  const source = `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
-  writeFileSync(
-    page,
-    `<!doctype html><body><script>
-      const image = new Image();
-      image.onload = () => {
-        const canvas = Object.assign(document.createElement("canvas"), { width: ${width * scale}, height: ${height * scale} });
-        canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
-        document.body.textContent = canvas.toDataURL("image/webp", ${quality});
-      };
-      image.src = "${source}";
-    </script>`
-  );
-  const args = ["--headless=new", "--disable-gpu", "--virtual-time-budget=20000", "--dump-dom", `file://${page}`];
-  const dom = execFileSync(CHROME, args, { maxBuffer: 1e9, stdio: ["ignore", "pipe", "ignore"] }).toString();
-  rmSync(page);
-  return Buffer.from(dom.match(/data:image\/webp;base64,([^<]+)/)[1], "base64");
+function draw(picture) {
+  return new Promise((drawn, reject) => {
+    const profile = mkdtempSync(join(tmpdir(), "map-picture-"));
+    let chrome;
+    const server = createServer((req, res) => {
+      const { pathname } = new URL(req.url, "http://localhost");
+      const [, folder, ...rest] = pathname.split("/");
+      const send = (body, type, headers) => res.writeHead(200, { "Content-Type": type, ...headers }).end(body);
+      if (req.method === "POST") {
+        const parts = [];
+        req.on("data", (part) => parts.push(part)).on("end", () => {
+          res.end();
+          const body = Buffer.concat(parts);
+          done(folder === "picture" ? null : new Error(body.toString()), body);
+        });
+      } else if (pathname === "/") send(drawPage(picture), "text/html");
+      else if (pathname === "/style.json") {
+        const origin = `http://127.0.0.1:${server.address().port}`;
+        send(JSON.stringify({ style: pictureStyle(style, { origin, places, outside, toLngLat }), icons }), TYPES.json);
+      } else if (folder === "tiles") {
+        const [z, x, y] = rest.map((n) => parseInt(n));
+        const tile = readTile.get(z, x, 2 ** z - 1 - y);
+        if (tile) send(tile.tile_data, "application/x-protobuf", { "Content-Encoding": "gzip" });
+        else res.writeHead(204).end();
+      } else if (folder === "maplibre") send(readFileSync(here(`../node_modules/maplibre-gl/dist/${rest[0]}`)), TYPES[rest[0].split(".").pop()]);
+      else if (folder === "fonts") send(readFileSync(join(CACHE, `roboto/package/files/${rest[0]}`)), TYPES.woff2);
+      else res.writeHead(404).end();
+    });
+    const timer = setTimeout(() => done(new Error("Chrome drew nothing in 20 seconds")), 20_000);
+    function done(error, png) {
+      clearTimeout(timer);
+      server.close();
+      chrome.once("exit", () => rmSync(profile, { recursive: true, force: true, maxRetries: 5 }));
+      chrome.kill();
+      if (error) reject(error);
+      else drawn(png);
+    }
+    server.listen(0, "127.0.0.1", () => {
+      const args = ["--headless=new", "--no-first-run", `--user-data-dir=${profile}`, `--window-size=${picture.width},${picture.height}`];
+      chrome = spawn(CHROME, [...args, `http://127.0.0.1:${server.address().port}/`], { stdio: "ignore" });
+    });
+  });
 }
 
-for (const { file, width, height, scale, quality } of PICTURES) {
-  const [w, h] = [width / 2, height / 2];
-  const box = [-w - 4, -h - 4, w + 4, h + 4];
-  const shapes = (rings, tolerance, minArea) =>
-    rings.map((r) => simplify(clip(r.map(project), box), tolerance)).filter((r) => r.length > 2 && areaOf(r) >= minArea);
-  const inBox = ([x, y]) => x > box[0] && x < box[2] && y > box[1] && y < box[3];
-  const lines = (minimum, maximum) =>
-    streets
-      .filter((l) => l.some(inBox) && lengthOf(l) >= minimum && lengthOf(l) < maximum)
-      .map((l) => simplify(l.slice(Math.max(0, l.findIndex(inBox) - 1), l.findLastIndex(inBox) + 2), 0.9));
-  const c = COLORS;
-  const labels = NAMES.map(([name, ...point]) => [name, project(point)])
-    .filter(([, [x, y]]) => Math.abs(x) < w - 50 && Math.abs(y) < h - 10)
-    .map(([name, [x, y]]) => `<text x="${Math.round(x * 2)}" y="${Math.round(y * 2)}">${name}</text>`)
-    .join("");
-  const svg =
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${-width} ${-height} ${width * 2} ${height * 2}">` +
-    `<path fill="${c.water}" d="M${-width}${-height}h${width * 2}v${height * 2}h${-width * 2}z"/>` +
-    `<path fill="${c.land}" d="${path(shapes(land, 0.5, 2), true)}"/>` +
-    `<path fill="${c.park}" d="${path(shapes(parks, 0.5, 12), true)}"/>` +
-    `<path fill="${c.water}" d="${path(shapes(lakes, 0.5, 6), true)}"/>` +
-    `<g fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="${c.street}" stroke-width="2" d="${path(lines(MIN_STREET, AVENUE), false)}"/>` +
-    `<path stroke="${c.avenue}" stroke-width="4" d="${path(lines(AVENUE, Infinity), false)}"/></g>` +
-    `<path fill="${c.outside}" stroke="${c.edge}" stroke-width="2" fill-rule="evenodd" d="M${-width - 20}${-height - 20}h${width * 2 + 40}v${height * 2 + 40}h${-width * 2 - 40}zm${width + 20} ${height + 20}${path(shapes(outline, 0.5, 0), true)}"/>` +
-    `<g fill="${c.text}" stroke="#fff" stroke-width="5" stroke-linejoin="round" paint-order="stroke" text-anchor="middle" font-family="system-ui,sans-serif" font-size="25">${labels}</g></svg>\n`;
-  mkdirSync(OUT, { recursive: true });
-  const webp = toWebp(svg, { width, height, scale, quality });
-  writeFileSync(new URL(file, OUT), webp);
-  console.log(file, `${Math.round(webp.length / 1024)} KiB`);
+// ---- Saving it ----
+
+const only = option("only");
+mkdirSync(OUT, { recursive: true });
+for (const picture of PICTURES.filter((p) => !only || p.name === only)) {
+  const png = join(CACHE, `${picture.name}.png`);
+  writeFileSync(png, await draw(picture));
+  if (option("png")) {
+    copyFileSync(png, join(OUT, `${picture.name}.png`));
+    continue;
+  }
+  const files = [join(OUT, `${picture.name}.avif`)];
+  // 444 keeps color at full resolution, without which thin orange lines go olive.
+  run("./libavif/avifenc", ["-s", "1", "-y", "444", "-d", "8", "-a", "tune=iq", "-q", `${picture.avif}`, png, files[0]]);
+  if (picture.webp) {
+    files.push(join(OUT, `${picture.name}.webp`));
+    run("cwebp", ["-quiet", "-m", "6", "-sharp_yuv", "-q", `${picture.webp}`, png, "-o", files[1]]);
+  }
+  console.log(files.map((f) => `${f} ${Math.round(statSync(f).size / 1024)} KiB`).join("\n"));
 }
