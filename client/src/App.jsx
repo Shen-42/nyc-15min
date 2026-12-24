@@ -7,6 +7,7 @@ import AccountDialog from "./account/AccountDialog";
 import AuthDialog from "./account/AuthDialog";
 import { useAccount } from "./account/useAccount";
 import { useAccountData } from "./account/useAccountData";
+import MapPicture from "./components/MapPicture";
 import MapView from "./components/MapView";
 import ResultsPanel from "./components/ResultsPanel";
 import { BOROUGHS, isInCityLimits } from "./data/city";
@@ -20,13 +21,18 @@ import { atQuery, formatHour, nycNow } from "./data/time";
 import { addRecent, describeSpot, loadRecent } from "./data/recent";
 
 // The map's code (MapLibre) is most of the site's script, and searching
-// doesn't need it. So it's a download of its own, started right away, and the
-// panel works meanwhile. Nothing the panel imports may import maplibre-gl.
-const mapCode = import("./components/CityMap").catch((cause) => {
-  throw Object.assign(new Error("The map couldn't be downloaded.", { cause }), { name: "MapDownloadError" });
-});
-mapCode.catch(() => {}); // shown by the map's ErrorBoundary
-const CityMap = lazy(() => mapCode);
+// doesn't need it. So it's a download of its own, started when the map is
+// first rendered (mapStarted, below), and the panel works meanwhile. Nothing
+// the panel imports may import maplibre-gl.
+const CityMap = lazy(() =>
+  import("./components/CityMap").catch((cause) => {
+    // Shown by the map's ErrorBoundary.
+    throw Object.assign(new Error("The map couldn't be downloaded.", { cause }), { name: "MapDownloadError" });
+  })
+);
+
+// What counts as the visitor's first action, which starts the live map.
+const FIRST_ACTS = ["pointermove", "pointerdown", "touchstart", "click", "wheel", "scroll", "keydown", "focusin"];
 
 const MINUTES = 15;
 // Wait this long after the last change to the needs form before re-scoring,
@@ -117,6 +123,18 @@ export default function App() {
   const [flyTo, setFlyTo] = useState(null);
   // The same for the back button, which returns to an exact position.
   const [restoreTo, setRestoreTo] = useState(null);
+  // The home page opens with a still picture of the map (MapPicture.jsx). The
+  // live map starts behind it, once and for good, at the visitor's first
+  // action, or as soon as something needs it, such as a link to a spot.
+  const [mapStarted, setMapStarted] = useState(false);
+  if (
+    !mapStarted &&
+    (selectedPoint || opened.point || position || pickedView !== "walk" || flyTo || fitTo || restoreTo)
+  ) {
+    setMapStarted(true);
+  }
+  // True until the live map has drawn. Never for a link the picture doesn't show.
+  const [pictured, setPictured] = useState(!opened.point && !opened.map && opened.view === "walk");
   // A short note shown on the map at a spot that was turned away ("That's
   // in Central Park"), as well as in the panel: { point, text, key } or null.
   const [mapNote, setMapNote] = useState(null);
@@ -140,6 +158,15 @@ export default function App() {
   resultRef.current = result;
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
+  useEffect(() => {
+    if (mapStarted) return;
+    const start = () => setMapStarted(true);
+    const options = { capture: true, passive: true };
+    for (const act of FIRST_ACTS) window.addEventListener(act, start, options);
+    return () => {
+      for (const act of FIRST_ACTS) window.removeEventListener(act, start, options);
+    };
+  }, [mapStarted]);
   // The map's buttons are gone. If one had focus, on to the message's button.
   useEffect(() => {
     if (mapFailed && document.activeElement === document.body) document.querySelector(".map-wrap button")?.focus();
@@ -481,6 +508,17 @@ export default function App() {
     searchFrom(point, label);
   }
 
+  // A tap on the still picture. If the map was already asked to go elsewhere,
+  // it's sent to the tapped spot instead, which the picture showed.
+  function handlePictureClick(point) {
+    if (!restoreTo && !flyTo && !fitTo) {
+      handleMapClick(point, { map: null });
+      return;
+    }
+    setFitTo(null); // CityMap would run it after flyTo
+    goToPlace({ lat: point[0], lng: point[1] });
+  }
+
   function searchFrom(point, label = null) {
     spotLabel.current = label;
     setPicked(null);
@@ -700,34 +738,39 @@ export default function App() {
       <div className="map-wrap" data-focus={selection?.category}>
         {!mapFailed && <MapView view={view} onChange={changeView} onPickBorough={pickBorough} />}
         <ErrorBoundary name="map" onError={() => setMapFailed(true)}>
-        {/* Until the map's code arrives, a blank map of the same size and color. */}
+        {/* The map's code is downloaded once the map has started. Until it arrives, a
+            blank map of the same size and color, behind the picture if there is one. */}
         <Suspense fallback={<div className="map" />}>
-          <CityMap
-            selectedPoint={selectedPoint}
-            area={result?.area}
-            areaKey={result?.id}
-            // A pulsing ring at the spot until the shaded area is drawn.
-            pending={status === "loading" || Boolean(result?.areaPending)}
-            areaLabel={areaLabel}
-            note={mapNote}
-            onNoteClose={(key) => setMapNote((n) => (n?.key === key ? null : n))}
-            places={openPlaces}
-            selection={selection}
-            barriers={result?.barriers ?? []}
-            view={view}
-            grid={grid}
-            land={land}
-            weights={weights}
-            gapCategory={gapCategory}
-            sheet={sheet}
-            start={start}
-            restore={restoreTo}
-            flyTo={flyTo}
-            fitTo={fitTo}
-            onViewChange={handleMapMove}
-            onMapClick={handleMapClick}
-          />
+          {mapStarted && (
+            <CityMap
+              selectedPoint={selectedPoint}
+              area={result?.area}
+              areaKey={result?.id}
+              // A pulsing ring at the spot until the shaded area is drawn.
+              pending={status === "loading" || Boolean(result?.areaPending)}
+              areaLabel={areaLabel}
+              note={mapNote}
+              onNoteClose={(key) => setMapNote((n) => (n?.key === key ? null : n))}
+              places={openPlaces}
+              selection={selection}
+              barriers={result?.barriers ?? []}
+              view={view}
+              grid={grid}
+              land={land}
+              weights={weights}
+              gapCategory={gapCategory}
+              sheet={sheet}
+              start={start}
+              restore={restoreTo}
+              flyTo={flyTo}
+              fitTo={fitTo}
+              onViewChange={handleMapMove}
+              onDrawn={() => setPictured(false)}
+              onMapClick={handleMapClick}
+            />
+          )}
         </Suspense>
+        {pictured && <MapPicture onPick={handlePictureClick} loading={mapStarted} />}
         </ErrorBoundary>
       </div>
     </div>

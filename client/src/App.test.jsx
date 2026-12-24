@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
+import { pointAt } from "./components/MapPicture";
 import land from "./data/boroughs.json";
 import { DEFAULT_WEIGHTS, PRESETS } from "./data/profiles";
 
@@ -47,6 +48,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date("2026-12-23T17:00:00Z")); // noon on a Wednesday in New York
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+  map.props = null;
   requests = [];
   amenities = [];
   listNearest = () => [];
@@ -78,6 +80,13 @@ async function open(address) {
   await wait(0);
   vi.spyOn(Storage.prototype, "setItem").mockImplementation((key, value) => writes.push([key, value]));
 }
+
+// A first action, which starts the live map on the home page.
+const moveMouse = async () => {
+  fireEvent.pointerMove(document.body);
+  await wait(0);
+  expect(map.props).not.toBeNull();
+};
 
 const press = async (name) => {
   fireEvent.click(screen.getByRole("button", { name }));
@@ -221,6 +230,7 @@ describe("a shared link's settings", () => {
 describe("Focus", () => {
   it("moves to the title when a message's button goes", async () => {
     await open("/");
+    await moveMouse();
     let refuse = true;
     answer((url) => {
       if (url.includes("/api/nearest-street")) {
@@ -397,6 +407,7 @@ describe("What is on screen", () => {
 
   it("tries a failed change of needs again once the search it interrupted has a score", async () => {
     await open("/");
+    await moveMouse();
     await wait(1000);
     let finish;
     let calls = 0;
@@ -554,6 +565,7 @@ describe("Compare with a recent spot", () => {
   const compare = () => placesRequests().slice(2); // after the two searches
   const twoSpots = async () => {
     await open();
+    await moveMouse();
     await mapClick([40.75, -73.98]);
     await mapClick([40.76, -73.97]);
   };
@@ -571,6 +583,7 @@ describe("Compare with a recent spot", () => {
   it("needs a second spot, and asks for the first one as the score on screen was asked for", async () => {
     own(weightsOf("student"));
     await open();
+    await moveMouse();
     await mapClick([40.75, -73.98]);
     expect(screen.queryByRole("button", { name: LINK })).toBeNull();
     await mapClick([40.76, -73.97]);
@@ -673,6 +686,7 @@ describe("the page's address", () => {
 
   it("finishes the entry being left when a spot is picked", async () => {
     await open("/");
+    await moveMouse();
     await moveMap([40.85, -73.88], 13);
     await act(async () => map.props.onMapClick([40.7, -73.9]));
     await wait(1000);
@@ -955,6 +969,7 @@ describe("The sheet on a phone", () => {
 
   it("keeps the title for screen readers, in sight only with the sheet open", async () => {
     await open("/");
+    await moveMouse();
     const header = () => title().closest(".panel__header").className;
     expect(header()).toBe("panel__header");
     await mapClick([40.7282, -73.7949]);
@@ -1075,5 +1090,134 @@ describe("With the server down", () => {
     fetch.mockImplementation(() => new Promise(() => {}));
     await press("Try again");
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+describe("The still picture of the map", () => {
+  const picture = () => screen.queryByRole("img", { name: "Map of New York City, centered on Manhattan" });
+  const pickBorough = (name) =>
+    fireEvent.change(screen.getByRole("combobox", { name: "Go to a borough" }), { target: { value: name } });
+  // jsdom has no layout, so the picture's middle is at 0, 0.
+  const hold = (x, y) => fireEvent.mouseDown(picture(), { clientX: x, clientY: y });
+  const release = async (x, y) => {
+    fireEvent.mouseUp(window, { clientX: x, clientY: y });
+    await wait(1000);
+  };
+  const tap = async (x, y) => {
+    hold(x, y);
+    await release(x, y);
+  };
+
+  it("is all there is on the home page until the visitor does something", async () => {
+    await open("/");
+    expect(picture()).toBeTruthy();
+    expect(map.props).toBeNull();
+    await wait(60_000);
+    expect(picture()).toBeTruthy();
+    expect(map.props).toBeNull();
+  });
+
+  it.each(["pointermove", "pointerdown", "touchstart", "click", "wheel", "scroll", "keydown", "focusin"])(
+    "starts the live map on %s",
+    async (type) => {
+      await open("/");
+      expect(map.props).toBeNull();
+      fireEvent(document.body, new Event(type, { bubbles: true }));
+      await wait(0);
+      expect(map.props).not.toBeNull();
+    }
+  );
+
+  it("starts the live map on Back", async () => {
+    window.history.replaceState(null, "", "/");
+    window.history.pushState(null, "", "/");
+    await open();
+    expect(map.props).toBeNull();
+    await back();
+    expect(map.props.restore).toMatchObject({ map: null, point: null });
+  });
+
+  it("starts the live map when a borough is picked", async () => {
+    await open("/");
+    pickBorough("Queens");
+    await wait(0);
+    expect(map.props.start).toBe(map.props.fitTo);
+    expect(map.props.fitTo.bounds).toBeTruthy();
+  });
+
+  it.each([`/?${SPOT}`, "/?map=40.85000_-73.88000_13.00", "/?view=heat", "/?view=gaps"])(
+    "isn't there for %s, which starts the live map at once",
+    async (address) => {
+      await open(address);
+      expect(picture()).toBeNull();
+      expect(map.props).not.toBeNull();
+    }
+  );
+
+  it("is there for a link with only shared settings", async () => {
+    await open(`/?v=2&needs=${RETIREE}`);
+    expect(notice()).toBe("Showing shared settings.");
+    expect(picture()).toBeTruthy();
+    expect(map.props).toBeNull();
+  });
+
+  it("scores the spot that's tapped, once", async () => {
+    await open("/");
+    await tap(100, -100);
+    const point = pointAt(100, -100);
+    expect(placesRequests()).toHaveLength(1);
+    expect(placesRequests()[0]).toContain(`lat=${point[0]}&lng=${point[1]}&`);
+    expect(map.props).toMatchObject({ selectedPoint: point, restore: null, flyTo: null, fitTo: null });
+  });
+
+  it("says so when the tap is outside the city", async () => {
+    await open("/");
+    await tap(-1000, 0); // New Jersey
+    expect(screen.getByText(/outside NYC/)).toBeTruthy();
+    expect(placesRequests()).toHaveLength(0);
+  });
+
+  it("sends the live map to the tapped spot after a borough was picked", async () => {
+    await open("/");
+    pickBorough("Queens");
+    await wait(1000);
+    await tap(100, -100);
+    expect(map.props.fitTo).toBeNull();
+    expect(map.props.flyTo.point).toEqual(pointAt(100, -100));
+  });
+
+  it("does the same when the live map takes over during the tap", async () => {
+    await open("/");
+    pickBorough("Queens");
+    await wait(1000);
+    hold(100, -100);
+    await act(async () => map.props.onDrawn());
+    expect(picture()).toBeNull();
+    await release(100, -100);
+    expect(map.props.fitTo).toBeNull();
+    expect(map.props.flyTo.point).toEqual(pointAt(100, -100));
+    expect(placesRequests()).toHaveLength(1);
+  });
+
+  it("sends the live map to the tapped spot after Back", async () => {
+    window.history.replaceState(null, "", "/");
+    window.history.pushState(null, "", "/");
+    await open();
+    await back(); // and a second goes by
+    await tap(100, -100);
+    expect(map.props.flyTo.point).toEqual(pointAt(100, -100));
+    expect(map.props.flyTo.key).toBeGreaterThan(map.props.restore.key);
+  });
+
+  it("stays while the live map loads, and goes for good once that has drawn", async () => {
+    await open("/");
+    await moveMouse();
+    await wait(5000);
+    expect(picture()).toBeTruthy();
+    await act(async () => map.props.onDrawn());
+    expect(picture()).toBeNull();
+    await press("Score map");
+    await press("Your walk");
+    expect(picture()).toBeNull();
   });
 });

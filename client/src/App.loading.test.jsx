@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import land from "./data/boroughs.json";
 
 // The map's code arrives, or fails to, when a test says so. Mocked afresh for
-// each test (below), because App.jsx starts the download when it's imported.
+// each test (below), because App.jsx keeps the download once it has started.
 const map = { arrive: null, fail: null, props: null };
 vi.mock("./account/useAccount", () => ({
   useAccount: () => ({ enabled: false, session: null, notice: null, authFetch() {}, setNotice() {}, endRecovery() {} }),
@@ -132,4 +132,33 @@ it("stops offering Manhattan on the map once there is no map", async () => {
   await screen.findByText("The map couldn't load");
   expect(screen.queryByRole("button", { name: "Go to Manhattan" })).toBeNull();
   expect(screen.getByText(/outside NYC/)).toBeTruthy();
+});
+
+const named = (name) => Object.assign(new Error("no map"), { name });
+
+it.each([
+  ["its code can't be downloaded", null, "The map couldn't load"],
+  ["the base map's style can't be loaded", named("MapDownloadError"), "The map couldn't load"],
+  ["the browser has no WebGL 2", named("GPUInitializationError"), "This browser can't draw the map"],
+])("puts a message in the picture's place after a first action when %s", async (_, thrown, message) => {
+  if (thrown) {
+    const Broken = () => {
+      throw thrown;
+    };
+    vi.doMock("./components/CityMap", () => ({ default: Broken }));
+  }
+  await open();
+  const picture = () => screen.queryByRole("img", { name: /^Map of New York City/ });
+  await settle();
+  expect(picture()).toBeTruthy();
+  expect(screen.queryByRole("alert")).toBeNull();
+
+  fireEvent.pointerMove(document.body);
+  await settle();
+  if (!thrown) map.fail();
+  expect((await screen.findByRole("alert")).textContent).toContain(message);
+  expect(picture()).toBeNull();
+  fireEvent.change(screen.getByRole("combobox", { name: /address/i }), { target: { value: "1 Main Street" } });
+  fireEvent.mouseDown(await screen.findByRole("option", { name: /1 Main Street/ }));
+  await scoreShown();
 });
