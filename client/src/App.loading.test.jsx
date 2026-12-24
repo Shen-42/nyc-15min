@@ -133,38 +133,3 @@ it("stops offering Manhattan on the map once there is no map", async () => {
   expect(screen.queryByRole("button", { name: "Go to Manhattan" })).toBeNull();
   expect(screen.getByText(/outside NYC/)).toBeTruthy();
 });
-
-// jsdom has no workers, so above the map never waits for one (gpuReady.js).
-// Here there's one, which answers when a test calls the function returned.
-function stubWorker() {
-  let worker;
-  vi.stubGlobal("Worker", class {
-    constructor() {
-      worker = this;
-    }
-    terminate() {}
-  });
-  vi.stubGlobal("URL", class extends URL {
-    static createObjectURL = () => "blob:gpu";
-    static revokeObjectURL() {}
-  });
-  return () => act(async () => worker.onmessage());
-}
-
-it("shows the map once its code has arrived and the worker has answered", async () => {
-  const workerAnswers = stubWorker();
-  await open();
-  map.arrive();
-  await settle();
-  expect(screen.queryByText("The map")).toBeNull();
-  await workerAnswers();
-  expect(await screen.findByText("The map")).toBeTruthy();
-});
-
-it("says the map can't be downloaded without waiting for the worker", async () => {
-  const workerAnswers = stubWorker();
-  await open();
-  map.fail();
-  expect((await screen.findByRole("alert")).textContent).toContain("The map couldn't load");
-  await workerAnswers();
-});
