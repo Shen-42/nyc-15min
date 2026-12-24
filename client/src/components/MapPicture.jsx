@@ -17,6 +17,17 @@ export function pointAt(x, y) {
   return [((2 * Math.atan(Math.exp(north)) - Math.PI / 2) * 180) / Math.PI, lng + (x / WORLD) * 360];
 }
 
+// Fetches the live map's scripts for the browser to keep, without running them,
+// so the map starts sooner. vite.config.js names them in the built page. Not
+// <link rel="prefetch">, which Safari doesn't support as far as is known.
+function fetchMapScripts() {
+  for (const { content } of document.querySelectorAll('meta[name="map-script"]')) {
+    fetch(content, { priority: "low" })
+      .then((res) => res.arrayBuffer())
+      .catch(() => {}); // the map downloads it itself when it starts
+  }
+}
+
 // A still picture of the live map's first view, in its place until it has
 // drawn (docs/designs/still-map.md). Made by scripts/make-map-picture.mjs.
 // onPick gets the [lat, lng] of a tap. loading: the live map has started.
@@ -44,6 +55,7 @@ export default function MapPicture({ onPick, loading }) {
           srcSet={`${desktop} 1x, ${desktop2x} 2x`}
           alt="Map of New York City, centered on Manhattan"
           draggable="false"
+          onLoad={fetchMapScripts} // not sooner, which would delay the picture
           onMouseDown={handleMouseDown}
         />
       </picture>
