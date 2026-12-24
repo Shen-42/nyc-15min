@@ -243,7 +243,8 @@
     padding-inline: 2px;
   }
 
-  .map-wrap .maplibregl-ctrl-attrib {
+  .map-wrap .maplibregl-ctrl-attrib,
+  .map-wrap .map-picture__credit {
     font-size: 10px;
   }
 
@@ -386,4 +387,71 @@
   border: 2px solid var(--color-walk);
   border-radius: 2px;
   background: rgb(31 36 48 / 0.12);
+}
+
+/* ---- The still picture of the map (MapPicture.jsx) ----
+   Over the live map and its controls (3) until that has drawn, and under the
+   toolbar (1000). The background is the picture's land color. */
+.map-picture {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  background: #f6f2ea;
+}
+
+/* Never scaled, and its middle is always the map's: a tap is measured from there. */
+.map-picture__image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: none;
+  touch-action: none; /* a pinch is for the map, not the page */
+  user-select: none;
+}
+
+/* Where the live map's credit is. Solid, and with no underline until hover,
+   for speed: without a graphics card, each new kind of drawing (see-through,
+   underlined) takes the browser about 40 ms to set up before the first paint. */
+.map-picture__credit {
+  position: absolute;
+  top: var(--map-top);
+  right: 0;
+  height: var(--credit-height);
+  margin: 0;
+  padding: 0 5px;
+  background: #fbf9f5;
+  font-size: 11px;
+  line-height: var(--credit-height);
+}
+
+.map-picture__credit a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.map-picture__credit a:hover {
+  text-decoration: underline;
+}
+
+/* "Loading the map…", just below the toolbar. Hidden for its first second,
+   so a quick start never shows it. */
+.map-picture__status {
+  position: absolute;
+  top: calc(var(--toolbar-space, 0px) + var(--space-2));
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-float);
+  font-size: var(--text-sm);
+  pointer-events: none;
+  animation: map-picture-status 0s 1s backwards;
+}
+
+@keyframes map-picture-status {
+  from {
+    visibility: hidden;
+  }
 }

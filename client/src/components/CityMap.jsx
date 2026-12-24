@@ -9,7 +9,7 @@ import { AttributionControl, LngLatBounds, Map as MapLibreMap, NavigationControl
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 
 setWorkerUrl(maplibreWorkerUrl);
-import { CITY_BOUNDS, CITY_CENTER, CITY_OUTLINE, OUTER_RING } from "../data/city";
+import { CITY_BOUNDS, CITY_CENTER, CITY_OUTLINE, CITY_ZOOM, OUTER_RING } from "../data/city";
 import BarrierMarkers from "./BarrierMarkers";
 import GridLayer from "./GridLayer";
 import MapMarker, { MapContext, useMap, useMapEvent } from "./MapMarker";
@@ -347,6 +347,8 @@ export default function CityMap({
   note = null,
   onNoteClose = () => {},
   onViewChange = () => {},
+  // Called once the first view is drawn, maybe more than once.
+  onDrawn = () => {},
   onMapClick,
 }) {
   // The map, once its style has loaded; nothing is drawn on it before then.
@@ -366,7 +368,7 @@ export default function CityMap({
       // Where a link or an early search says, or Manhattan. Only read once.
       center: lngLat(start.point ?? CITY_CENTER),
       // MapLibre's zoom levels are one less than Leaflet's for the same view.
-      zoom: start.point ? 14 : 12,
+      zoom: start.point ? 14 : CITY_ZOOM,
       minZoom: MIN_ZOOM,
       maxZoom: MAX_ZOOM,
       maxBounds: CITY_BOUNDS.map(lngLat),
@@ -394,6 +396,10 @@ export default function CityMap({
     // sheet on phones never covers it. Kept on one line, never folded into a button.
     m.addControl(new AttributionControl({ compact: false }), "top-right");
     m.addControl(new NavigationControl({ showCompass: false }), "top-left");
+    // When the first tiles are drawn or have failed. One that never answers
+    // holds "load" back for good, so there's a limit, from style.load on.
+    m.once("load", () => onDrawn());
+    let drawnTimer;
     let styled = false;
     const timer = setTimeout(() => setFailed(true), STYLE_TIMEOUT_MS);
     m.on("error", ({ error }) => {
@@ -405,6 +411,7 @@ export default function CityMap({
     m.once("style.load", () => {
       styled = true;
       clearTimeout(timer);
+      drawnTimer = setTimeout(() => onDrawn(), STYLE_TIMEOUT_MS);
       m.addSource("outside-mask", { type: "geojson", data: MASK });
       m.addLayer({ id: "outside-mask", type: "fill", source: "outside-mask", paint: { "fill-color": "#333", "fill-opacity": 0.35 } });
       m.addLayer({ id: "outside-mask-edge", type: "line", source: "outside-mask", paint: { "line-color": "#666", "line-width": 1 } });
@@ -412,6 +419,7 @@ export default function CityMap({
     });
     return () => {
       clearTimeout(timer);
+      clearTimeout(drawnTimer);
       setMap(null);
       // After the shapes and markers on it have taken themselves off.
       queueMicrotask(() => m.remove());
