@@ -3,6 +3,7 @@ import { SLOW_REQUEST_MS, apiFetch } from "./api";
 import { fetchArea } from "./area";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { errorText, failureText, worthRetrying } from "./errors";
+import { gpuReady } from "./gpuReady";
 import AccountDialog from "./account/AccountDialog";
 import AuthDialog from "./account/AuthDialog";
 import { useAccount } from "./account/useAccount";
@@ -22,9 +23,11 @@ import { addRecent, describeSpot, loadRecent } from "./data/recent";
 // The map's code (MapLibre) is most of the site's script, and searching
 // doesn't need it. So it's a download of its own, started right away, and the
 // panel works meanwhile. Nothing the panel imports may import maplibre-gl.
-const mapCode = import("./components/CityMap").catch((cause) => {
+// The map also waits until a worker has woken the browser's GPU process (gpuReady.js).
+const mapDownload = import("./components/CityMap").catch((cause) => {
   throw Object.assign(new Error("The map couldn't be downloaded.", { cause }), { name: "MapDownloadError" });
 });
+const mapCode = Promise.all([mapDownload, gpuReady()]).then(([code]) => code);
 mapCode.catch(() => {}); // shown by the map's ErrorBoundary
 const CityMap = lazy(() => mapCode);
 
