@@ -69,11 +69,24 @@ it("still picks the spot when the picture goes during the tap", () => {
   expect(onPick).toHaveBeenCalledTimes(1);
 });
 
-it("credits OpenStreetMap", () => {
+it("credits OpenMapTiles and OpenStreetMap", () => {
   show();
-  const link = screen.getByRole("link", { name: "OpenStreetMap contributors" });
-  expect(link.getAttribute("href")).toBe("https://www.openstreetmap.org/copyright");
-  expect(link.parentElement.textContent).toBe("© OpenStreetMap contributors");
+  const tiles = screen.getByRole("link", { name: "OpenMapTiles" });
+  const data = screen.getByRole("link", { name: "OpenStreetMap contributors" });
+  expect(tiles.getAttribute("href")).toBe("https://openmaptiles.org/");
+  expect(data.getAttribute("href")).toBe("https://www.openstreetmap.org/copyright");
+  expect(data.parentElement.textContent).toBe("© OpenMapTiles © OpenStreetMap contributors");
+});
+
+it("offers AVIF first, and WebP to browsers without it", () => {
+  show();
+  const sources = [...image().parentElement.querySelectorAll("source")].map((s) => [Boolean(s.media), s.type, s.srcset]);
+  expect(sources).toEqual([
+    [true, "image/avif", expect.stringMatching(/map-phone\.avif 2x$/)],
+    [true, "", expect.stringMatching(/map-phone\.webp 2x$/)],
+    [false, "image/avif", expect.stringMatching(/map-desktop\.avif 1x, .*map-desktop-2x\.avif 2x$/)],
+  ]);
+  expect(image().getAttribute("src")).toMatch(/map-desktop\.webp$/);
 });
 
 it("fetches the map's scripts once the picture has loaded, and ignores a failure", async () => {

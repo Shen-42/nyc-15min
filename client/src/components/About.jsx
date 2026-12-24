@@ -22,6 +22,21 @@ export default function About({ open, onClose }) {
           Streets, paths, and places are from OpenStreetMap, refreshed every month. Curb ramps are from NYC DOT,
           addresses from NYC Planning&rsquo;s GeoSearch, and the base map from Stadia Maps.
         </p>
+        <p>
+          The still picture that the map opens with is made from OpenStreetMap&rsquo;s data in the{" "}
+          <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">
+            OpenMapTiles
+          </a>{" "}
+          layout. Its look is adapted from{" "}
+          <a href="https://github.com/openmaptiles/osm-bright-gl-style" target="_blank" rel="noreferrer">
+            OSM Bright
+          </a>{" "}
+          by MapTiler, OpenMapTiles contributors, and Mapbox (
+          <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">
+            CC BY 4.0
+          </a>
+          ).
+        </p>
         <h3 className="dialog__heading">What it can&rsquo;t tell you</h3>
         <p>
           OpenStreetMap misses some shops and clinics, and many places have no opening hours listed. The walk assumes

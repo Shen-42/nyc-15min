@@ -396,7 +396,20 @@
   position: absolute;
   inset: 0;
   z-index: 4;
-  background: #f6f2ea;
+  background: #f8f4f0;
+}
+
+/* The live map has drawn: fades out over 150 ms (PICTURE_FADE_MS in App.jsx),
+   or goes at once with reduced motion. Taps already go to the live map. */
+.map-picture--leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .map-picture--leaving {
+    transition: opacity 150ms linear;
+  }
 }
 
 /* Never scaled, and its middle is always the map's: a tap is measured from there. */

@@ -1,12 +1,15 @@
-import desktop from "../assets/map-desktop.webp";
-import desktop2x from "../assets/map-desktop-2x.webp";
-import phone from "../assets/map-phone.webp";
+import desktop from "../assets/map-desktop.avif";
+import desktopWebp from "../assets/map-desktop.webp";
+import desktop2x from "../assets/map-desktop-2x.avif";
+import phone from "../assets/map-phone.avif";
+import phoneWebp from "../assets/map-phone.webp";
 import { CITY_CENTER, CITY_ZOOM } from "../data/city";
 
 // MapLibre's world is 512 px wide at zoom 0, and doubles with each level.
 const WORLD = 512 * 2 ** CITY_ZOOM;
 // A press that moves this far, in pixels, is a drag. MapLibre's own limit.
 const CLICK_TOLERANCE = 3;
+const PHONE = "(max-width: 480px) and (max-height: 960px)";
 
 // The [lat, lng] x pixels right of and y pixels below the picture's middle, in
 // the live map's projection (Web Mercator).
@@ -31,7 +34,8 @@ function fetchMapScripts() {
 // A still picture of the live map's first view, in its place until it has
 // drawn (docs/designs/still-map.md). Made by scripts/make-map-picture.mjs.
 // onPick gets the [lat, lng] of a tap. loading: the live map has started.
-export default function MapPicture({ onPick, loading }) {
+// leaving: it has drawn, and the picture fades out over it.
+export default function MapPicture({ onPick, loading, leaving }) {
   // Not "click", which the browser doesn't send if the live map takes the
   // picture's place between press and release. On the window for the same
   // reason. Browsers send both events for a tap on a touch screen too.
@@ -47,12 +51,14 @@ export default function MapPicture({ onPick, loading }) {
   }
 
   return (
-    <div className="map-picture">
+    <div className={leaving ? "map-picture map-picture--leaving" : "map-picture"}>
       <picture>
-        <source media="(max-width: 480px) and (max-height: 960px)" srcSet={`${phone} 2x`} />
+        <source media={PHONE} type="image/avif" srcSet={`${phone} 2x`} />
+        <source media={PHONE} srcSet={`${phoneWebp} 2x`} />
+        <source type="image/avif" srcSet={`${desktop} 1x, ${desktop2x} 2x`} />
         <img
           className="map-picture__image"
-          srcSet={`${desktop} 1x, ${desktop2x} 2x`}
+          src={desktopWebp}
           alt="Map of New York City, centered on Manhattan"
           draggable="false"
           onLoad={fetchMapScripts} // not sooner, which would delay the picture
@@ -60,7 +66,8 @@ export default function MapPicture({ onPick, loading }) {
         />
       </picture>
       <p className="map-picture__credit">
-        © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>
+        © <a href="https://openmaptiles.org/">OpenMapTiles</a> ©{" "}
+        <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>
       </p>
       {loading && <p className="map-picture__status">Loading the map…</p>}
     </div>
