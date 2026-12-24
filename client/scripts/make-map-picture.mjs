@@ -14,7 +14,8 @@
 // which is much faster, and --only=map-phone makes just that one.
 //
 // The pictures are committed; run this again only to change how they look or
-// to catch up with new data.
+// to catch up with new data. For new data, delete nyc.mbtiles and
+// downloads/NewYork.osm.pbf in that cache folder first.
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -71,7 +72,7 @@ function download(url, file, hash) {
   const path = join(CACHE, file);
   if (!existsSync(path)) {
     console.log("Downloading", url);
-    run("curl", ["-sSfL", "--create-dirs", "-o", `${path}.part`, url]);
+    run("curl", ["-sSfLR", "--create-dirs", "-o", `${path}.part`, url]);
     renameSync(`${path}.part`, path);
   }
   if (hash && sha256(path) !== hash) throw new Error(`${path} isn't the file expected from ${url}`);
@@ -94,7 +95,8 @@ if (!existsSync(join(CACHE, "nyc.mbtiles"))) {
   run("tar", ["xzf", planetiler, "-C", "planetiler"]);
   const data = download(OSM_DATA, "downloads/NewYork.osm.pbf");
   console.log("Making the tiles from", data, sha256(data), statSync(data).mtime.toISOString());
-  run("./planetiler/planetiler", ["-Xmx3g", "--download", "--download-dir=downloads", `--osm-path=${data}`, `--bounds=${BOUNDS}`, "--minzoom=11", "--maxzoom=14", "--output=nyc.mbtiles"]);
+  run("./planetiler/planetiler", ["-Xmx3g", "--download", "--download-dir=downloads", `--osm-path=${data}`, `--bounds=${BOUNDS}`, "--minzoom=11", "--maxzoom=14", "--output=part.mbtiles", "--force"]);
+  renameSync(join(CACHE, "part.mbtiles"), join(CACHE, "nyc.mbtiles"));
 }
 
 // ---- Drawing it with MapLibre, in Chrome ----

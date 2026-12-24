@@ -23,7 +23,7 @@ PageSpeed Insights (Google's test page, which opens a site on a slow simulated p
 | First text, and largest item | 902 ms (902 to 904) | 244 ms (242 to 248) |
 | Layout shift | 0 | 0 |
 
-Total Blocking Time (TBT) adds up how long the page couldn't respond while loading. Speed Index is how soon the visible page fills in, and layout shift is how much things jump. The first text and the largest item appear in under a second, and nothing on the page moves, so blocking and the slow map are what's left to fix. A prototype of this design, measured the same way at a temporary address, scored 100 in all five mobile runs and all five desktop runs, with no blocking. (It didn't yet fetch the map's worker script ahead or have the "Loading the map…" line, both described below. The finished build is measured again.) The map's code (MapLibre) draws with WebGL, the browser's way to use the graphics card, and on a machine without a graphics card the main thread waits while software does that work.
+Total Blocking Time (TBT) adds up how long the page couldn't respond while loading. Speed Index is how soon the visible page fills in, and layout shift is how much things jump. The first text and the largest item appear in under a second, and nothing on the page moves, so blocking and the slow map are what's left to fix. A prototype of this design, measured the same way at a temporary address, scored 100 in all five mobile runs and all five desktop runs, with no blocking. (It didn't yet fetch the map's worker script ahead or have the "Loading the map…" line, both described below. The build with the first picture, which was much smaller, and the one with today's are measured under "What the New Picture Costs".) The map's code (MapLibre) draws with WebGL, the browser's way to use the graphics card, and on a machine without a graphics card the main thread waits while software does that work.
 
 On a computer with a graphics card the wait should be short, so many visitors will notice little. Without one, the gain is real for someone who starts early: in a local test with software drawing and a slowed processor, tapping the address box and typing one second after opening got its slowest answer after 1,008 to 1,088 ms today and 352 to 688 ms with the prototype (three runs each). For someone who waits until today's map has loaded, it's a loss: the map's start now comes with their first action. The same test ten seconds after opening gave 264 ms today and 296 to 432 ms with the prototype.
 
@@ -94,7 +94,7 @@ The first version was a simplified drawing with white streets and about 20 names
 
 *   **Nothing in it comes from Stadia,** the base map's provider, whose terms allow stored images only with a paid plan. No tile, style file, icon, font or screenshot of theirs is used or stored in the repository.
 *   **It's drawn by the same software from the same open sources.** Stadia's map is based on OSM Bright, an open style for tiles in the OpenMapTiles layout, filled with OpenStreetMap's data. The script `client/scripts/make-map-picture.mjs` makes such tiles itself with Planetiler, from an extract of OpenStreetMap, and draws them with MapLibre in headless Chrome. It adds the site's own grey outside the city.
-*   **Some things were set by eye, by looking at the live map:** where the 99 road signs and the four river names are, which place names are left out, the size and spacing of the names, and six small parks and cemeteries that the live map doesn't show. They are lists in `client/scripts/map-picture-style.mjs`.
+*   **Some things were set by eye, by looking at the live map:** where the 105 road signs and the four river names are, which place names are left out, the size and spacing of the names, and six small parks and cemeteries that the live map doesn't show. They are lists in `client/scripts/map-picture-style.mjs`.
 *   **What still differs:** where the dashes of dashed lines fall, a few hairlines, some specks of blue (pools) in Queens, and slightly softer lines on ordinary desktop screens.
 *   **Two sizes, five files.** Phones up to 480 px wide and 960 px tall get 480 × 960 CSS pixels (layout units; a sharp screen uses several real pixels for each), at double resolution. Everything else gets 2200 × 1440 CSS pixels, at normal or, on sharp screens, double resolution. On a map larger than that, the land color fills the rest.
 
@@ -110,6 +110,23 @@ The first version was a simplified drawing with white streets and about 20 names
 *   **The credit has a solid background, and its links are underlined only on hover,** as MapLibre's are. This matters for speed. Without a graphics card, each new kind of drawing takes the browser's graphics process about 40 ms to set up, and the first paint waits for it. With an underline and a see-through background, local mobile tests had 266 to 502 ms of blocking; without them, 0 to 13 ms.
 *   **It fades out over 150 ms** once the live map has drawn, which hides the small differences. With reduced motion it goes at once. Taps go to the live map from the start of the fade.
 
+### What the New Picture Costs
+
+It's a larger download, so it appears later on slow connections. Both versions were measured on December 24, 2026, five runs each: PageSpeed Insights at a temporary address, and simulated slow 4G (1.6 Mbps, 150 ms round trips) on a Mac with a graphics card, with a screen of 390 × 664. Medians, with ranges:
+
+| | First version | New picture |
+| --- | --- | --- |
+| PageSpeed score, mobile | 100 (99 to 100) | 100 (all five) |
+| PageSpeed score, desktop | 100 | 100 (all five) |
+| Largest item, mobile | 902 ms (902 to 903) | 903 ms (902 to 1,357) |
+| Largest item, desktop | 413 ms (402 to 422) | 582 ms (582 to 583) |
+| Blocking, mobile | 0 ms (0 to 114) | 0 ms (0 to 1) |
+| Slow 4G: the picture has loaded, after opening | 1.80 s (1.77 to 1.83) | 2.25 s (2.24 to 2.37) |
+| Slow 4G: from a touch once the map's scripts are there to a drawn live map | 3.81 s (3.79 to 3.82) | 3.80 s (3.77 to 3.95) |
+| Slow 4G: from a touch as soon as the picture shows to a drawn live map | 6.01 s (5.99 to 6.16) | 6.02 s (5.99 to 6.13) |
+
+The touch itself takes as long as before. But the picture, and the map's scripts that are fetched after it, come about 0.45 seconds later. The slow 4G picture times are from ten runs each. The fade adds 0.15 seconds after the live map has drawn, but the map can already be used then.
+
 ### Licenses
 
 All of these allow a stored picture on a public site.
@@ -118,7 +135,7 @@ All of these allow a stored picture on a public site.
 | --- | --- | --- |
 | [OpenStreetMap](https://www.openstreetmap.org/copyright)'s data, from [BBBike](https://download.bbbike.org/osm/bbbike/NewYork/) | ODbL | The credit on the picture |
 | [OpenMapTiles](https://openmaptiles.org/) layout of the tiles | BSD 3-Clause (code), CC BY 4.0 (design) | A visible credit with a link, on the picture |
-| [OSM Bright](https://github.com/openmaptiles/osm-bright-gl-style), style and icons | BSD 3-Clause (code), CC BY 4.0 (design) | The license text, in `client/scripts/osm-bright-LICENSE.md`; a credit for the design, in About; a note that it was changed, in both |
+| [OSM Bright](https://github.com/openmaptiles/osm-bright-gl-style), style and icons | BSD 3-Clause (code), CC BY 4.0 (design) | The license text, in `client/scripts/osm-bright-LICENSE.md`; a credit for the design, in About; a note that it was changed, in `map-picture-style.mjs` and in About |
 | [Roboto](https://fonts.google.com/specimen/Roboto), the names' font | SIL Open Font License 1.1 | Nothing for a picture; the font isn't in the repository |
 | [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/), which Planetiler downloads | Public domain | Nothing |
 | [Planetiler](https://github.com/onthegomap/planetiler), which makes the tiles | Apache 2.0 | Nothing for its output; it isn't in the repository |
@@ -126,7 +143,7 @@ All of these allow a stored picture on a public site.
 
 ## What Visitors Lose
 
-*   **A wait at the first action.** The live map starts then, not on opening. On a simulated slow 4G connection (1.6 Mbps, 150 ms round trips, the speed PageSpeed gives a phone), today's map has drawn 7.3 seconds after opening (median of five runs). With the prototype, on a Mac with a graphics card (medians of three to five runs, in the pull request for the finished build):
+*   **A wait at the first action.** The live map starts then, not on opening. On a simulated slow 4G connection (1.6 Mbps, 150 ms round trips, the speed PageSpeed gives a phone), today's map has drawn 7.3 seconds after opening (median of five runs). With the prototype and its smaller picture, on a Mac with a graphics card (medians of three to five runs; see "What the New Picture Costs" for today's):
     *   A touch once the map's scripts are there: 3.8 seconds from the touch (3.8 to 4.4). They were there about 4.4 seconds after opening.
     *   A touch as soon as the picture shows, 1.8 seconds after opening: 6.0 seconds from the touch. In all, that is about half a second later than today.
     *   Someone who first acts after today's map would have loaded waits about 3.8 seconds where today they wait for nothing.
@@ -140,7 +157,7 @@ All of these allow a stored picture on a public site.
 ## Risks & Mitigations
 
 *   **The score measures a page nobody has touched.** PageSpeed doesn't move or tap, so it never sees the live map's cost. Visitors still pay that cost, later, and only if they do something. The score alone doesn't show that they are better off.
-*   **On desktop, the largest item appears later:** at a median of 421 ms (402 to 423) with the prototype, against 244 ms today. A live map isn't counted as an item, but a picture is, and it can't arrive before the page's script. Google calls anything up to 2,500 ms good. On phones the number doesn't change.
+*   **On desktop, the largest item appears later:** at a median of 582 ms with the new picture (421 ms with the prototype), against 244 ms with the live map on opening. A live map isn't counted as an item, but a picture is, and it can't arrive before the page's script. Google calls anything up to 2,500 ms good. On phones the number doesn't change.
 *   **Local tests may not predict PageSpeed.** They were wrong about pull request #87 (see "Alternatives Considered"). Only PageSpeed's own results decide whether this ships.
 *   **The picture can go out of date.** If Stadia changes its style or data, the change to the live map shows more, but nothing breaks. If `CITY_CENTER` or the first zoom changes, the picture must be made again, or it shows a different place from the one a tap picks. A comment beside both constants says so. New streets matter little at this zoom. The tiles can't be made exactly the same again, because BBBike keeps only its newest extract. The script prints the date and SHA-256 of the one it used; the committed pictures are from the one of December 19, 2026 (`2d8dc184…`).
 *   **A finger or button held down while the live map takes over.** In Chrome the spot is still scored, once. A long press is not a tap, as today.
@@ -211,7 +228,7 @@ Steps 1 to 8 in order, except that the tests (7) come last. `npm test` and `npm 
 
 7.  **Tests**, as listed next.
 
-8.  **`client/src/components/About.jsx`**: a paragraph under "Where the data comes from" that credits OpenStreetMap, OpenMapTiles and, for the picture's look, OSM Bright and its authors, with links to each and to CC BY 4.0. Their license asks for this somewhere easy to reach from the map.
+8.  **`client/src/components/About.jsx`**: a paragraph under "Where the data comes from" that credits OpenStreetMap, OpenMapTiles and, for the picture's look, OSM Bright and its authors, with links to the last two and to CC BY 4.0. Their license asks for this somewhere easy to reach from the map.
 
 ### Tests
 
