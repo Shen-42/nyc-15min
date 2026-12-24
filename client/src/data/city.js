@@ -8,6 +8,11 @@ import outline from "./city-outline.json";
 
 // The map opens on Manhattan.
 export const CITY_CENTER = [40.7831, -73.9712];
+// MapLibre's zoom level for that first view. The live map and the still
+// picture shown before it (MapPicture.jsx) both open with these two. After
+// changing either, change the copy in scripts/make-map-picture.mjs too and run
+// it again, or the picture shows a different place from the one a tap picks.
+export const CITY_ZOOM = 12;
 
 // The map can't be panned past this box around the city: [south-west, north-east].
 // It's wider than the city by half a screen at the lowest zoom, so that any
