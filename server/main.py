@@ -32,6 +32,7 @@ from graph import WalkGraph
 from grid import Grid
 from hours import parse_at, status_at
 from modes import NO_RAMP_PENALTY_MIN, SPEEDS, load_no_ramp_nodes, parse_mode
+from pausing_redis import PausingRedis
 from rate_limit import RateLimited, RateLimiter, make_counter
 from scoring import parse_weights, score_walk, settings_with_weights
 from shared_cache import fingerprint, make_shared_cache
@@ -409,7 +410,8 @@ def connect_redis():
         return None
     import redis
 
-    return redis.from_url(url, socket_timeout=0.5, socket_connect_timeout=0.5)
+    client = redis.from_url(url, socket_timeout=0.5, socket_connect_timeout=0.5)
+    return PausingRedis(client, (redis.ConnectionError, redis.TimeoutError))
 
 
 redis_client = connect_redis()
