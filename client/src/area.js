@@ -3,6 +3,7 @@ import { worthRetrying } from "./errors";
 
 // Wait this long before trying the shaded area a second time.
 const AREA_RETRY_DELAY_MS = 1500;
+const AREA_TYPES = ["Polygon", "MultiPolygon"];
 
 // The shaded walking area for a search (card 14). It's the slowest request
 // and the least important (the score and places come separately), so a
@@ -16,7 +17,12 @@ export async function fetchArea(query, { wait = AREA_RETRY_DELAY_MS } = {}) {
     if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, wait));
     try {
       const res = await apiFetch(`/api/area?${query}`);
-      if (res.ok) return await res.json();
+      if (res.ok) {
+        const data = await res.json();
+        // The map would crash on anything that isn't an area.
+        if (!AREA_TYPES.includes(data?.area?.type) || !Array.isArray(data.area.coordinates)) throw new Error("There's no area in the answer.");
+        return data;
+      }
       if (!worthRetrying(res.status)) return null;
       lastError = new Error(`error ${res.status}`);
     } catch (err) {

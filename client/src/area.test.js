@@ -25,3 +25,12 @@ it("doesn't retry a spot the server turned away", async () => {
   expect(await fetchArea("lat=1&lng=2", { wait: 0 })).toBeNull();
   expect(apiFetch).toHaveBeenCalledTimes(1);
 });
+
+it.each(["<html>", "null", '{"area": null}', '{"area": "hello"}', '{"area": {"type": "Point", "coordinates": []}}'])(
+  "treats %s as a failure (F11 in chaos/FAULTS.md: the map crashed)",
+  async (body) => {
+    apiFetch.mockImplementation(async () => new Response(body));
+    await expect(fetchArea("lat=1&lng=2", { wait: 0 })).rejects.toThrow();
+    expect(apiFetch).toHaveBeenCalledTimes(2);
+  }
+);
