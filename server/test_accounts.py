@@ -4,7 +4,10 @@ Tokens are signed with a key made here, standing in for Supabase's, and data
 is kept in memory, so these run without a Supabase project.
 """
 
+import http.client
 import inspect
+import io
+import json
 import time
 import uuid
 
@@ -29,7 +32,7 @@ WEIGHTS = {c: s["weight"] for c, s in CATEGORY_SETTINGS.items()}
 HOME = {"name": "Home", "lat": 40.7831, "lng": -73.9712}
 
 
-def token(user, key=KEY, expires_in=3600, issuer=f"{URL}/auth/v1"):
+def token(user, key=KEY, expires_in=3600, issuer=f"{URL}/auth/v1", kid=None):
     claims = {
         "sub": user,
         "email": f"{user[:6]}@example.com",
@@ -38,7 +41,7 @@ def token(user, key=KEY, expires_in=3600, issuer=f"{URL}/auth/v1"):
         "iss": issuer,
         "exp": int(time.time()) + expires_in,
     }
-    return jwt.encode(claims, key, algorithm="ES256")
+    return jwt.encode(claims, key, algorithm="ES256", headers={"kid": kid} if kid else None)
 
 
 # A bare TestClient looks like a bot (traffic.py).
@@ -276,3 +279,41 @@ def test_requests_dont_queue_for_keys_that_cant_be_downloaded(monkeypatch):
         with pytest.raises(AuthUnavailable):
             auth.verify(token(ALICE))
     assert tries == [10]
+
+
+def published(monkeypatch, *answers):
+    """SupabaseAuth with these answers from the address of its public keys, in turn."""
+    left = list(answers)
+
+    def open_url(*args, **kwargs):
+        answer = left.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return io.BytesIO(answer)
+
+    monkeypatch.setattr("urllib.request.OpenerDirector.open", open_url)
+    return SupabaseAuth(URL, "unused")
+
+
+KEY_SET = json.dumps({"keys": [{**json.loads(jwt.algorithms.ECAlgorithm.to_jwk(KEY.public_key())), "kid": "k1", "use": "sig"}]}).encode()
+
+
+@pytest.mark.parametrize(
+    "answer", [TimeoutError("timed out"), ConnectionResetError("reset"), http.client.IncompleteRead(b""), b"<html>", b"[]", b"{}", b'{"keys": []}']
+)
+def test_no_public_keys_is_an_outage_not_a_bad_token(client, monkeypatch, answer):
+    """F04: the 401 signed people out, though nothing was wrong with their token."""
+    auth = published(monkeypatch, answer, KEY_SET)
+    monkeypatch.setattr(accounts, "auth", auth)
+    good = {"Authorization": f"Bearer {token(ALICE, kid='k1')}"}
+    res = client.get("/api/me", headers=good)
+    assert res.status_code == 503 and "Couldn't check your sign-in" in res.json()["detail"]
+    assert client.get("/api/me", headers={"Authorization": "Bearer made-up"}).status_code == 401
+    auth.keys.retry_at = 0  # a few seconds later
+    assert client.get("/api/me", headers=good).status_code == 200
+
+
+def test_with_keys_a_token_signed_by_someone_else_is_still_refused(client, monkeypatch):
+    monkeypatch.setattr(accounts, "auth", published(monkeypatch, KEY_SET))
+    for made_up in (token(ALICE, key=STRANGER_KEY, kid="k1"), token(ALICE, kid="another")):
+        assert client.get("/api/me", headers={"Authorization": f"Bearer {made_up}"}).status_code == 401

@@ -50,10 +50,13 @@ class PublishedKeys(PyJWKClient):
         if time.monotonic() < self.retry_at:
             raise AuthUnavailable("The keys couldn't be downloaded a moment ago")
         try:
-            return super().fetch_data()
-        except jwt.PyJWKClientConnectionError as err:
+            keys = super().fetch_data()
+            jwt.PyJWKSet.from_dict(keys)  # raises if there are none in it
+            return keys
+        except Exception as err:  # no answer, half of one, or a page instead of keys
+            self.jwk_set_cache.put(None)  # it may have been kept already
             self.retry_at = time.monotonic() + KEYS_RETRY_S
-            raise AuthUnavailable(str(err)) from None
+            raise AuthUnavailable(f"No public keys: {type(err).__name__}: {err}") from None
 
 
 class SupabaseAuth:
@@ -65,8 +68,8 @@ class SupabaseAuth:
         self.issuer = f"{self.url}/auth/v1"
         self.secret_key = secret_key
         if key_for is None:
-            jwks = PublishedKeys(f"{self.issuer}/.well-known/jwks.json", cache_keys=True, lifespan=600, timeout=10)
-            key_for = lambda token: jwks.get_signing_key_from_jwt(token).key  # noqa: E731
+            self.keys = PublishedKeys(f"{self.issuer}/.well-known/jwks.json", cache_keys=True, lifespan=600, timeout=10)
+            key_for = lambda token: self.keys.get_signing_key_from_jwt(token).key  # noqa: E731
         self.key_for = key_for
 
     def verify(self, token):
@@ -88,7 +91,7 @@ class SupabaseAuth:
             )
         except jwt.ExpiredSignatureError:
             raise AuthError(SESSION_EXPIRED, expired=True) from None
-        except jwt.PyJWTError:  # bad signature, wrong issuer, or the keys couldn't be fetched
+        except jwt.PyJWTError:  # bad signature, wrong issuer, or a key that isn't Supabase's
             raise AuthError(SIGN_IN_AGAIN) from None
         return {"id": claims["sub"], "email": claims.get("email")}
 
