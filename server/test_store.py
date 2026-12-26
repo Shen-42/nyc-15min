@@ -125,3 +125,11 @@ def test_json_of_another_shape_is_an_outage(call, body):
     store, _ = make_store(lambda r: httpx.Response(200, json=body))
     with pytest.raises(StoreError):
         CALLS[call](store)
+
+
+@pytest.mark.parametrize("call", [c for c in CALLS if c != "save_first_profile"])
+def test_a_conflict_nobody_expects_is_an_outage(call):
+    """F07 in chaos/FAULTS.md: deleting an account said it was done, with nothing deleted."""
+    store, _ = make_store(lambda r: httpx.Response(409, json=[]))
+    with pytest.raises(StoreError):
+        CALLS[call](store)

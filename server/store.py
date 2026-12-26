@@ -110,13 +110,15 @@ class SupabaseStore:
             self.headers["Authorization"] = f"Bearer {secret_key}"
         self.client = client or httpx.Client(timeout=10)
 
-    def _request(self, method, path, **kwargs):
+    def _request(self, method, path, conflict_ok=False, **kwargs):
+        """Supabase's answer. StoreError if it failed. With conflict_ok, a 409
+        is returned too, for the caller to handle."""
         headers = {**self.headers, **kwargs.pop("headers", {})}
         try:
             res = self.client.request(method, f"{self.url}{path}", headers=headers, **kwargs)
         except httpx.HTTPError as err:
             raise StoreError(f"Supabase unreachable: {err}") from None
-        if res.status_code >= 400 and res.status_code != 409:
+        if res.status_code >= 400 and not (conflict_ok and res.status_code == 409):
             raise StoreError(f"Supabase {method} {path}: {res.status_code} {res.text[:200]}")
         return res
 
@@ -185,6 +187,7 @@ class SupabaseStore:
             res = self._request(
                 "POST",
                 "/rest/v1/profiles",
+                conflict_ok=True,
                 json={"user_id": user_id, **body},
                 headers={"Prefer": "return=representation"},
             )
