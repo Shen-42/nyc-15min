@@ -40,7 +40,8 @@ class SharedCache:
         return f"area:{self.version}:{key}"
 
     def get(self, key):
-        """The saved value, or None if there isn't one (or Redis is down)."""
+        """The saved area, or None if there isn't one, it's damaged, or Redis
+        is down. The area is then drawn again, and saved over a damaged one."""
         try:
             raw = self.client.get(self._key(key))
         except Exception as err:
@@ -49,8 +50,16 @@ class SharedCache:
         if raw is None:
             self.misses += 1
             return None
+        try:
+            area = json.loads(gzip.decompress(raw))
+            if area["type"] not in ("Polygon", "MultiPolygon") or not isinstance(area["coordinates"], list):
+                raise ValueError(f"not an area: {area['type']}")
+        except Exception as err:  # gzip, zlib, and json each raise their own kinds
+            print(f"Damaged area in the shared cache, drawing it again: {key}: {type(err).__name__}: {err}")
+            self.misses += 1
+            return None
         self.hits += 1
-        return json.loads(gzip.decompress(raw))
+        return area
 
     def set(self, key, value):
         try:
