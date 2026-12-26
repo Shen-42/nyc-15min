@@ -2,6 +2,13 @@ import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "../api";
 import { authEnabled, loadSupabase, neededAtStart, supabaseReady } from "./supabase";
 
+const COULDNT_CHECK = "Couldn't check your sign-in. Try again in a minute.";
+
+// Whether Supabase failed to answer, rather than refusing the session.
+function isOutage({ name, status }) {
+  return name === "AuthRetryableFetchError" || name === "AuthUnknownError" || status === 429 || status >= 500;
+}
+
 // Signs out everywhere. If Supabase can't be told, it keeps the session, so
 // then at least this browser forgets it. Resolves to false in that case.
 async function endSession(supabase) {
@@ -49,7 +56,7 @@ export function useAccount() {
 
   // Sends the request with the current token. If the server says the token
   // expired (the tab was left open a long time, say), refresh it once and
-  // try again; if that fails too, sign out and say why.
+  // try again; if that's refused too, sign out and say why.
   const authFetch = useCallback(async (path, options = {}) => {
     const send = (token) =>
       apiFetch(path, {
@@ -66,6 +73,8 @@ export function useAccount() {
     let res = await send(data.session.access_token);
     if (res.status === 401) {
       const refreshed = await supabase.auth.refreshSession();
+      // The session may be fine, so stay signed in. Callers show this like any answer from the API.
+      if (refreshed.error && isOutage(refreshed.error)) return Response.json({ detail: COULDNT_CHECK }, { status: 503 });
       if (refreshed.data.session) res = await send(refreshed.data.session.access_token);
       if (res.status === 401) {
         await endSession(supabase);

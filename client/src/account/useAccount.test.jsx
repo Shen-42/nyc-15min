@@ -65,3 +65,32 @@ it("signs out everywhere when Supabase is up", async () => {
   expect(account.current.session).toBeNull();
   expect(account.current.notice).toBeNull();
 });
+
+const outage = { data: { session: null }, error: Object.assign(new Error("Failed to fetch"), { name: "AuthRetryableFetchError", status: 0 }) };
+const refused = { data: { session: null }, error: Object.assign(new Error("Refresh Token Not Found"), { name: "AuthApiError", status: 400 }) };
+
+it.each([
+  ["can't be reached", outage],
+  ["answers 500", { data: { session: null }, error: Object.assign(new Error("oops"), { name: "AuthApiError", status: 500 }) }],
+  ["answers 429", { data: { session: null }, error: Object.assign(new Error("slow down"), { name: "AuthApiError", status: 429 }) }],
+])("doesn't call a session expired when the sign-in service %s", async (_, answer) => {
+  // F15 in chaos/FAULTS.md
+  const account = await signedIn();
+  auth.refreshSession.mockResolvedValue(answer);
+  answers = [401];
+  const res = await act(() => account.current.authFetch("/api/saved-places"));
+  expect(res.status).toBe(503);
+  expect((await res.json()).detail).toMatch(/Couldn't check your sign-in/);
+  expect(auth.signOut).not.toHaveBeenCalled();
+  expect(account.current.session).toBe(SESSION);
+  expect(account.current.notice).toBeNull();
+});
+
+it("still signs out when the session really expired", async () => {
+  const account = await signedIn();
+  auth.refreshSession.mockResolvedValue(refused);
+  answers = [401];
+  await act(() => account.current.authFetch("/api/saved-places"));
+  expect(account.current.session).toBeNull();
+  expect(account.current.notice.text).toMatch(/session expired/);
+});
