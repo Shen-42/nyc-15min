@@ -2,6 +2,14 @@ import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "../api";
 import { authEnabled, loadSupabase, neededAtStart, supabaseReady } from "./supabase";
 
+// Signs out everywhere. If Supabase can't be told, it keeps the session, so
+// then at least this browser forgets it. Resolves to false in that case.
+async function endSession(supabase) {
+  const { error } = await supabase.auth.signOut();
+  if (error) await supabase.auth.signOut({ scope: "local" });
+  return !error;
+}
+
 // Who is signed in, and a fetch that sends their token (card 13).
 //
 // session: Supabase's session, or null. user: { id, email, role } from our
@@ -60,7 +68,7 @@ export function useAccount() {
       const refreshed = await supabase.auth.refreshSession();
       if (refreshed.data.session) res = await send(refreshed.data.session.access_token);
       if (res.status === 401) {
-        await supabase.auth.signOut();
+        await endSession(supabase);
         setNotice({ kind: "warn", text: "Your session expired. Sign in again to continue." });
       }
     }
@@ -83,6 +91,11 @@ export function useAccount() {
     };
   }, [userId, authFetch]);
 
+  async function signOut() {
+    if (await endSession(await loadSupabase())) return;
+    setNotice({ kind: "warn", text: "You're signed out here, but the sign-in service didn't answer, so other devices may still be signed in." });
+  }
+
   return {
     enabled: authEnabled,
     session,
@@ -92,6 +105,6 @@ export function useAccount() {
     endRecovery: () => setRecovering(false),
     notice,
     setNotice,
-    signOut: () => loadSupabase().then((supabase) => supabase.auth.signOut()),
+    signOut,
   };
 }
