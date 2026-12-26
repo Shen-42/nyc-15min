@@ -41,6 +41,8 @@ const PICTURE_FADE_MS = 150; // as in map.css
 const RESCORE_DELAY_MS = 400;
 // The same for the view and map position in the page's address.
 const ADDRESS_DELAY_MS = 300;
+// While the server can't be reached, check it again this often.
+const HEALTH_RETRY_MS = 15_000;
 
 // What the page was opened with: the address, and, after a reload during a
 // shared visit, the shared settings kept with this page in the tab's history.
@@ -183,17 +185,24 @@ export default function App() {
   const pointRef = useRef(null);
   // Counts the searches the server has answered.
   const answers = useRef(0);
+  const healthTimer = useRef(null);
 
   // Wake the server as soon as the page opens, so it's likely ready by the
-  // time someone picks a spot. Run again by "Try again" if it failed.
-  function checkHealth() {
+  // time someone picks a spot. If that fails, it's checked again until it
+  // works, so the message goes by itself. "Try again" does it at once.
+  function checkHealth({ quietly = false } = {}) {
+    clearTimeout(healthTimer.current);
     const before = answers.current;
-    // A search answered since then knows better than a check that failed.
-    const failed = () => setServerDown(answers.current === before);
-    setServerDown(false);
+    const failed = () => {
+      // A search answered since then knows better than a check that failed.
+      if (answers.current !== before) return;
+      setServerDown(true);
+      healthTimer.current = setTimeout(() => checkHealth({ quietly: true }), HEALTH_RETRY_MS);
+    };
+    if (!quietly) setServerDown(false);
     const slow = setTimeout(() => setWaking(true), SLOW_REQUEST_MS);
     apiFetch("/api/health")
-      .then((res) => !res.ok && failed())
+      .then((res) => (res.ok ? setServerDown(false) : failed()))
       .catch(failed)
       .finally(() => {
         clearTimeout(slow);
@@ -203,10 +212,14 @@ export default function App() {
 
   function serverAnswered() {
     answers.current++;
+    clearTimeout(healthTimer.current);
     setServerDown(false);
   }
 
-  useEffect(checkHealth, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    checkHealth();
+    return () => clearTimeout(healthTimer.current);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Remember the visitor's own needs and way of getting around. Apart from
   // the re-scoring below, so changing a shared link's settings saves nothing.
@@ -671,7 +684,7 @@ export default function App() {
         areaLabel={areaLabel}
         message={message}
         serverDown={serverDown && status !== "loading" && !message?.retry} // else the search speaks for itself
-        onRetryHealth={checkHealth}
+        onRetryHealth={() => checkHealth()}
         waking={waking}
         places={result?.places ?? []}
         selection={selection}

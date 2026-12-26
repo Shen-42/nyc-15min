@@ -1240,3 +1240,23 @@ describe("an answer that can't be read (F10 in chaos/FAULTS.md)", () => {
     expect(oldScore()).not.toBeNull();
   });
 });
+
+describe("the server is down when the page opens (F16 in chaos/FAULTS.md)", () => {
+  it("says so until it's back, without asking to try again", async () => {
+    let up = false;
+    answer((url) => {
+      if (url.includes("/api/health") && !up) throw new TypeError("Failed to fetch");
+    });
+    const checks = () => requests.filter((url) => url.includes("/api/health")).length;
+    await open("/");
+    expect(screen.queryByText(/Can't connect/)).not.toBeNull();
+    await wait(20_000);
+    expect(screen.queryByText(/Can't connect/)).not.toBeNull();
+    up = true;
+    await wait(20_000);
+    expect(screen.queryByText(/Can't connect/)).toBeNull();
+    const asked = checks();
+    await wait(120_000);
+    expect(checks()).toBe(asked); // it doesn't keep the free server awake
+  });
+});
