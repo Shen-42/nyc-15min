@@ -27,6 +27,8 @@ export function useAccountData({ account, weights, mode, setWeights, setMode }) 
   const [saveAttempt, setSaveAttempt] = useState(0);
   const version = useRef(0);
   const synced = useRef(null);
+  // Saves this tab sent that got no clear answer. One of them may have worked.
+  const unanswered = useRef(new Set());
   // Read inside async code, where the values could be stale.
   const needs = useRef(null);
   needs.current = needsKey(weights, mode);
@@ -34,6 +36,7 @@ export function useAccountData({ account, weights, mode, setWeights, setMode }) 
   const { authFetch, setNotice } = account;
 
   function apply(profile) {
+    unanswered.current.clear();
     version.current = profile.version;
     synced.current = needsKey(profile.weights, profile.mode);
     setWeights(profile.weights);
@@ -46,6 +49,7 @@ export function useAccountData({ account, weights, mode, setWeights, setMode }) 
     setPlacesError(false);
     version.current = 0;
     synced.current = null;
+    unanswered.current.clear();
     if (!userId) return;
     let current = true;
     let timer = null;
@@ -90,11 +94,19 @@ export function useAccountData({ account, weights, mode, setWeights, setMode }) 
   }, [userId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (!ready || needsKey(weights, mode) === synced.current) return;
+    // Changed back while a save was unanswered: that one may have worked, so this is saved too.
+    if (!ready || (needsKey(weights, mode) === synced.current && !unanswered.current.size)) return;
     let retry = null;
     let current = true;
+    const saved = (profile) => {
+      version.current = profile.version;
+      synced.current = needsKey(profile.weights, profile.mode);
+      unanswered.current.clear();
+      setNotice((notice) => (notice === NOT_SAVED ? null : notice));
+    };
     // Repeating this is safe: the server refuses a version it already has.
     const failed = () => {
+      unanswered.current.add(needsKey(weights, mode));
       if (!current) return; // a newer change is about to be saved
       setNotice(NOT_SAVED);
       retry = setTimeout(() => setSaveAttempt((n) => n + 1), RETRY_MS);
@@ -106,12 +118,15 @@ export function useAccountData({ account, weights, mode, setWeights, setMode }) 
           body: JSON.stringify({ weights, mode, version: version.current }),
         });
         if (res.ok) {
-          const { profile } = await res.json();
-          version.current = profile.version;
-          synced.current = needsKey(profile.weights, profile.mode);
-          setNotice((notice) => (notice === NOT_SAVED ? null : notice));
+          saved((await res.json()).profile);
         } else if (res.status === 409) {
           const { profile } = await res.json();
+          if (profile && unanswered.current.has(needsKey(profile.weights, profile.mode))) {
+            // Not another tab's: an earlier save from here did work.
+            saved(profile);
+            if (needs.current !== synced.current) setSaveAttempt((n) => n + 1);
+            return;
+          }
           if (profile) apply(profile);
           setNotice({ kind: "warn", text: "Your needs were changed in another tab or device. Showing the latest." });
         } else if (worthRetrying(res.status)) failed();

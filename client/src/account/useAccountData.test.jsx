@@ -118,3 +118,61 @@ describe("while needs can't be saved (F19 in chaos/FAULTS.md)", () => {
     expect(data.current.notice).toBeNull();
   });
 });
+
+describe("when needs were saved but the answer was lost (F20 in chaos/FAULTS.md)", () => {
+  const lose = (path, method) => {
+    if (method !== "PUT") return undefined;
+    save(JSON.parse(authFetch.mock.lastCall[1].body));
+    return json({ detail: "Saving isn't available right now." }, 503);
+  };
+
+  it("saves the next change, instead of undoing it", async () => {
+    const data = await open();
+    fail = lose;
+    act(() => data.current.setWeights(weightsOf("retiree")));
+    await wait(1000);
+    fail = () => undefined;
+    act(() => data.current.setWeights(weightsOf("student")));
+    await wait(1000);
+    await wait(1000);
+    expect(data.current.weights).toEqual(weightsOf("student"));
+    expect(server.profile.weights).toEqual(weightsOf("student"));
+    expect(data.current.notice).toBeNull();
+  });
+
+  it("saves a change back to what was there before", async () => {
+    const data = await open();
+    fail = lose;
+    act(() => data.current.setWeights(weightsOf("retiree")));
+    await wait(1000);
+    fail = () => undefined;
+    act(() => data.current.setWeights(weightsOf("parent")));
+    await wait(1000);
+    await wait(1000);
+    expect(server.profile.weights).toEqual(weightsOf("parent"));
+    expect(data.current.weights).toEqual(weightsOf("parent"));
+    expect(data.current.notice).toBeNull();
+  });
+
+  it("still shows a change from another tab", async () => {
+    const data = await open();
+    server.profile = { weights: weightsOf("student"), mode: "wheelchair", version: 2, updated_at: "x" };
+    act(() => data.current.setWeights(weightsOf("retiree")));
+    await wait(1000);
+    expect(data.current.weights).toEqual(weightsOf("student"));
+    expect(data.current.notice.text).toMatch(/another tab/);
+  });
+
+  it("takes trying the same change again as saved", async () => {
+    const data = await open();
+    fail = lose;
+    act(() => data.current.setWeights(weightsOf("retiree")));
+    await wait(1000);
+    fail = () => undefined;
+    await wait(20_000);
+    await wait(1000);
+    expect(data.current.weights).toEqual(weightsOf("retiree"));
+    expect(server.profile.version).toBe(2);
+    expect(data.current.notice).toBeNull();
+  });
+});
