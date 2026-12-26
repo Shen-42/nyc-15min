@@ -143,6 +143,8 @@ async def lifespan(app):
         waterways = Outlines([(n, s) for n, s, _ in named if s.geom_type in areas])
         water_labels = NearestName([item for item in named if item[1].geom_type not in areas], land=big_land())
         print(f"Loaded {len(waterways)} named water areas and {len(water_labels)} river lines and bay labels")
+    else:
+        print(f"No waterways file at {WATERWAYS_FILE}. Rivers won't be named. Run: python scripts/build_water.py")
     if (found := read_data(PARKS_FILE, load_parks)) is not None:
         parks = Outlines(found)
         print(f"Loaded {len(parks)} parks")

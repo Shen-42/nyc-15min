@@ -365,3 +365,19 @@ def test_a_damaged_data_file_is_left_out(setting, tmp_path, monkeypatch, capsys)
     assert "Couldn't read" in (log := capsys.readouterr().out) and "grid-damaged.json" in log
     main.cached_search.cache_clear()
     main.cached_area.cache_clear()
+
+
+def test_every_missing_data_file_is_in_the_log(tmp_path, monkeypatch, capsys):
+    """F26 in chaos/FAULTS.md: waterways.json was the one that wasn't."""
+    import main
+
+    names = ["AMENITIES_FILE", "PARKS_FILE", "WATER_FILE", "WATERWAYS_FILE", "RAMPS_FILE", "GRAPH_FILE"]
+    for name in ("walk_graph", "amenities", "places_index", "amenity_by_id", "parks", "water", "waterways", "ramp_penalty", "grid"):
+        monkeypatch.setattr(main, name, getattr(main, name))  # put back afterwards
+    for name in names:
+        monkeypatch.setattr(main, name, tmp_path / getattr(main, name).name)
+    monkeypatch.setattr(main, "DATA_DIR", tmp_path)
+    with TestClient(app, headers=BROWSER):
+        log = capsys.readouterr().out
+    for name in names:
+        assert getattr(main, name).name in log
