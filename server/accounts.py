@@ -128,6 +128,9 @@ def me(user=Depends(current_user)):
 
 
 class PlaceIn(BaseModel):
+    # Made by the browser, and the same when it tries again, so that a save
+    # whose answer was lost isn't made twice.
+    id: uuid.UUID | None = None
     name: str
     lat: float
     lng: float
@@ -145,9 +148,12 @@ def add_place(place: PlaceIn, user=Depends(current_user)):
         raise HTTPException(status_code=422, detail="Give the place a name of 1 to 60 characters.")
     if not (LAT_RANGE[0] <= place.lat <= LAT_RANGE[1] and LNG_RANGE[0] <= place.lng <= LNG_RANGE[1]):
         raise HTTPException(status_code=422, detail="That's outside NYC.")
+    place_id = str(place.id) if place.id else None
     if stored(store.count_places, user["id"]) >= MAX_PLACES:
+        if place_id and (saved := stored(store.get_place, user["id"], place_id)):
+            return saved
         raise HTTPException(status_code=422, detail=f"You can save up to {MAX_PLACES} places. Remove one first.")
-    return stored(store.add_place, user["id"], name, round(place.lat, 6), round(place.lng, 6))
+    return stored(store.add_place, user["id"], name, round(place.lat, 6), round(place.lng, 6), place_id)
 
 
 @router.delete("/api/saved-places/{place_id}", status_code=204)

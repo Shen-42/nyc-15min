@@ -146,3 +146,22 @@ def test_another_404_doesnt_mean_the_account_is_gone(body):
     store, _ = make_store(lambda r: httpx.Response(404, json=body))
     with pytest.raises(StoreError):
         store.delete_user(USER)
+
+
+def test_saving_a_place_again_with_its_id_gives_back_the_saved_one():
+    """F13 in chaos/FAULTS.md: the first answer was lost, and the second try made a copy."""
+    row = {"id": "33333333-3333-3333-3333-333333333333", "name": "Home", "lat": 40.78, "lng": -73.97, "created_at": "x"}
+
+    def handler(request):
+        if request.method == "POST":
+            assert json.loads(request.content)["id"] == row["id"]
+            return httpx.Response(409, json={"code": "23505"})
+        assert request.url.params["id"] == f"eq.{row['id']}" and request.url.params["user_id"] == f"eq.{USER}"
+        return httpx.Response(200, json=found)
+
+    store, _ = make_store(handler)
+    found = [row]
+    assert store.add_place(USER, "Home", 40.78, -73.97, row["id"]) == row
+    found = []  # someone else's place has that id
+    with pytest.raises(StoreError):
+        store.add_place(USER, "Home", 40.78, -73.97, row["id"])

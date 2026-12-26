@@ -145,6 +145,18 @@ def test_place_limit(client):
     assert res.status_code == 422 and str(MAX_PLACES) in res.json()["detail"]
 
 
+def test_saving_a_place_twice_with_the_same_id_keeps_one(client):
+    """F13 in chaos/FAULTS.md. Also when it was the last one that fit."""
+    for i in range(MAX_PLACES - 1):
+        client.store.add_place(ALICE, f"Spot {i}", 40.78, -73.97)
+    body = {**HOME, "id": str(uuid.uuid4())}
+    first, second = (client.post("/api/saved-places", json=body, headers=signed_in(ALICE)) for _ in range(2))
+    assert first.status_code == second.status_code == 201 and first.json() == second.json()
+    assert first.json()["id"] == body["id"]
+    assert len(client.store.list_places(ALICE)) == MAX_PLACES
+    assert client.post("/api/saved-places", json={**HOME, "id": "nope"}, headers=signed_in(ALICE)).status_code == 422
+
+
 def test_removing_a_made_up_id_is_a_404(client):
     assert client.delete("/api/saved-places/not-an-id", headers=signed_in(ALICE)).status_code == 404
 

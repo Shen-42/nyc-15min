@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { errorText } from "./errors";
 
 // "Save spot", a button under the score it saves (card 13).
@@ -9,6 +9,7 @@ export default function SaveSpot({ point, account, onNeedSignIn, onSaved }) {
   const [error, setError] = useState(null);
   const [saved, setSaved] = useState(null);
   const [busy, setBusy] = useState(false);
+  const attempt = useRef({}); // the last save tried: { of, id }
 
   if (saved && saved.point === point) {
     return (
@@ -34,14 +35,19 @@ export default function SaveSpot({ point, account, onNeedSignIn, onSaved }) {
     event.preventDefault();
     const clean = name.trim();
     if (!clean) return setError("Give the place a name.");
+    // Trying again sends the same id, so the server can tell it's the same
+    // save if it was only the answer that got lost.
+    const of = JSON.stringify([clean, point]);
+    if (attempt.current.of !== of) attempt.current = { of, id: crypto.randomUUID?.() }; // only over https
     setBusy(true);
     try {
       const res = await account.authFetch("/api/saved-places", {
         method: "POST",
-        body: JSON.stringify({ name: clean, lat: point[0], lng: point[1] }),
+        body: JSON.stringify({ id: attempt.current.id, name: clean, lat: point[0], lng: point[1] }),
       });
       if (!res.ok) return setError(await errorText(res));
       const place = await res.json();
+      attempt.current = {};
       setSaved({ name: place.name, point });
       setNaming(false);
       setName("");

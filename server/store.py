@@ -46,8 +46,14 @@ class MemoryStore:
     def count_places(self, user_id):
         return sum(1 for p in self.places.values() if p["user_id"] == user_id)
 
-    def add_place(self, user_id, name, lat, lng):
-        row = {"id": str(uuid.uuid4()), "user_id": user_id, "name": name, "lat": lat, "lng": lng, "created_at": now()}
+    def get_place(self, user_id, place_id):
+        row = self.places.get(place_id)
+        return public(row) if row and row["user_id"] == user_id else None
+
+    def add_place(self, user_id, name, lat, lng, place_id=None):
+        if place_id in self.places:
+            return self.get_place(user_id, place_id)
+        row = {"id": place_id or str(uuid.uuid4()), "user_id": user_id, "name": name, "lat": lat, "lng": lng, "created_at": now()}
         self.places[row["id"]] = row
         return public(row)
 
@@ -153,13 +159,32 @@ class SupabaseStore:
     def count_places(self, user_id):
         return self._count("saved_places", {"user_id": f"eq.{user_id}"})
 
-    def add_place(self, user_id, name, lat, lng):
+    def get_place(self, user_id, place_id):
+        res = self._request(
+            "GET",
+            "/rest/v1/saved_places",
+            params={"id": f"eq.{place_id}", "user_id": f"eq.{user_id}", "select": "id,name,lat,lng,created_at"},
+        )
+        rows = read_rows(res, PLACE_COLUMNS)
+        return rows[0] if rows else None
+
+    def add_place(self, user_id, name, lat, lng, place_id=None):
+        row = {"user_id": user_id, "name": name, "lat": lat, "lng": lng}
+        if place_id:
+            row["id"] = place_id
         res = self._request(
             "POST",
             "/rest/v1/saved_places",
-            json={"user_id": user_id, "name": name, "lat": lat, "lng": lng},
+            conflict_ok=place_id is not None,
+            json=row,
             headers={"Prefer": "return=representation"},
         )
+        if res.status_code == 409:
+            # Saved by an earlier try whose answer was lost.
+            saved = self.get_place(user_id, place_id)
+            if saved is None:
+                raise StoreError("Supabase POST /rest/v1/saved_places: 409 for a place this user doesn't have")
+            return saved
         return self._saved(res, PLACE_COLUMNS)
 
     def delete_place(self, user_id, place_id):
