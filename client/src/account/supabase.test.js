@@ -1,4 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
+import { authMessage } from "./errors";
 
 // supabase.js reads its settings when it loads, so each test loads it afresh.
 async function load() {
@@ -30,4 +31,30 @@ it("is needed at start when arriving from a sign-in email", async () => {
   expect((await load()).neededAtStart()).toBe(true);
   window.history.replaceState(null, "", "/#error=access_denied&error_description=expired");
   expect((await load()).neededAtStart()).toBe(true);
+});
+
+it("gives up on a sign-in the server never answers", async () => {
+  // F18 in chaos/FAULTS.md: the dialog said "Please wait…" for good.
+  vi.useFakeTimers();
+  vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+    const controller = new AbortController();
+    setTimeout(() => controller.abort(new DOMException("signal timed out", "TimeoutError")), ms);
+    return controller.signal;
+  });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((url, { signal } = {}) => new Promise((_, reject) => signal?.addEventListener("abort", () => reject(signal.reason))))
+  );
+  try {
+    const supabase = await (await load()).loadSupabase();
+    let answer = null;
+    supabase.auth.signInWithPassword({ email: "a@example.com", password: "password" }).then((a) => (answer = a));
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(answer).not.toBeNull();
+    expect(authMessage(answer.error)).toMatch(/took too long/);
+  } finally {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  }
 });
