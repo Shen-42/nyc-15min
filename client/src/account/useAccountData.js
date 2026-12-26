@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { CATEGORIES } from "../data/categories";
+import { worthRetrying } from "../errors";
 import { errorText } from "./errors";
 
 // Wait this long after the last change to "Your needs" before saving it.
 const PROFILE_SAVE_DELAY_MS = 800;
 // Wait this long before trying something that failed again.
 const RETRY_MS = 15_000;
+const NOT_SAVED = { kind: "warn", text: "Couldn't save your needs. They'll be saved once saving works again." };
 
 // The same needs in a stable form, to tell whether they changed.
 const needsKey = (weights, mode) => `${CATEGORIES.map((c) => weights[c.id]).join(",")}:${mode}`;
@@ -21,6 +23,8 @@ export function useAccountData({ account, weights, mode, setWeights, setMode }) 
   const [places, setPlaces] = useState([]);
   const [placesError, setPlacesError] = useState(false);
   const [ready, setReady] = useState(false);
+  // Bumped to try a save that failed again.
+  const [saveAttempt, setSaveAttempt] = useState(0);
   const version = useRef(0);
   const synced = useRef(null);
   // Read inside async code, where the values could be stale.
@@ -87,6 +91,14 @@ export function useAccountData({ account, weights, mode, setWeights, setMode }) 
 
   useEffect(() => {
     if (!ready || needsKey(weights, mode) === synced.current) return;
+    let retry = null;
+    let current = true;
+    // Repeating this is safe: the server refuses a version it already has.
+    const failed = () => {
+      if (!current) return; // a newer change is about to be saved
+      setNotice(NOT_SAVED);
+      retry = setTimeout(() => setSaveAttempt((n) => n + 1), RETRY_MS);
+    };
     const timer = setTimeout(async () => {
       try {
         const res = await authFetch("/api/profile", {
@@ -97,17 +109,22 @@ export function useAccountData({ account, weights, mode, setWeights, setMode }) 
           const { profile } = await res.json();
           version.current = profile.version;
           synced.current = needsKey(profile.weights, profile.mode);
+          setNotice((notice) => (notice === NOT_SAVED ? null : notice));
         } else if (res.status === 409) {
           const { profile } = await res.json();
           if (profile) apply(profile);
           setNotice({ kind: "warn", text: "Your needs were changed in another tab or device. Showing the latest." });
-        }
+        } else if (worthRetrying(res.status)) failed();
       } catch {
-        // Not saved this time; the next change tries again.
+        failed();
       }
     }, PROFILE_SAVE_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, [ready, weights, mode]); // eslint-disable-line react-hooks/exhaustive-deps
+    return () => {
+      current = false;
+      clearTimeout(timer);
+      clearTimeout(retry);
+    };
+  }, [ready, weights, mode, saveAttempt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function removePlace(place) {
     setPlaces((list) => list.filter((p) => p.id !== place.id));

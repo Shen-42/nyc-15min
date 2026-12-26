@@ -87,3 +87,34 @@ describe("while saved places can't be loaded (F09 in chaos/FAULTS.md)", () => {
     expect(screen.getByText(/Couldn't load your saved places/)).toBeTruthy();
   });
 });
+
+describe("while needs can't be saved (F19 in chaos/FAULTS.md)", () => {
+  it.each([
+    ["Supabase is down", () => json({ detail: "Saving isn't available right now." }, 503)],
+    ["the server can't be reached", () => Promise.reject(new TypeError("Failed to fetch"))],
+  ])("says so when %s, and saves them once it's back", async (_, answer) => {
+    const data = await open();
+    fail = (path, method) => (method === "PUT" ? answer() : undefined);
+    act(() => data.current.setWeights(weightsOf("retiree")));
+    await wait(1000);
+    expect(data.current.notice.text).toMatch(/Couldn't save your needs/);
+    await wait(20_000);
+    expect(data.current.notice.text).toMatch(/Couldn't save your needs/);
+    fail = () => undefined;
+    await wait(20_000);
+    await wait(1000);
+    expect(server.profile.weights).toEqual(weightsOf("retiree"));
+    expect(data.current.notice).toBeNull();
+  });
+
+  it("doesn't repeat a save the server refused", async () => {
+    const data = await open();
+    fail = (path, method) => (method === "PUT" ? json({ detail: "Pick at least one kind of place." }, 422) : undefined);
+    act(() => data.current.setWeights(weightsOf("retiree")));
+    await wait(1000);
+    const asked = authFetch.mock.calls.length;
+    await wait(60_000);
+    expect(authFetch.mock.calls.length).toBe(asked);
+    expect(data.current.notice).toBeNull();
+  });
+});
