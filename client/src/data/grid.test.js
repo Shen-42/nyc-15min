@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { cellScore, combineGrids, decodeGrid, inPark, isGap } from "./grid";
+import { mapDataText } from "../errors";
+import { cellScore, combineGrids, decodeGrid, inPark, isGap, loadBoroughGrid, loadGridIndex } from "./grid";
 
 const CATEGORIES = ["grocery", "pharmacy", "clinic", "park", "school", "subway"];
 const PARK = 1 << 6;
@@ -55,5 +56,22 @@ describe("the city grid (card 15)", () => {
     expect(combined.best.grocery).toEqual([{ borough: "Bronx", spot }]);
     expect(combined.best.subway).toEqual([]);
     expect(combineGrids({})).toBeNull();
+  });
+});
+
+describe("a file that can't be read (F25 in chaos/FAULTS.md)", () => {
+  const answering = (body) => async () => new Response(body);
+  const text = (promise) => promise.then(() => null, mapDataText);
+
+  it.each(["<html>", "{}", "null", '{"cut sho', JSON.stringify({ ...file("Queens", []), gaps: null })])("says so for %s in place of a grid", async (body) => {
+    expect(await text(loadBoroughGrid("queens.json", answering(body)))).toBe("The map data couldn't be read. Try again in a minute.");
+  });
+
+  it("says so for an index with nothing in it", async () => {
+    expect(await text(loadGridIndex(answering("null")))).toMatch(/isn't set up here|couldn't be read/);
+  });
+
+  it("leaves a good file alone", async () => {
+    expect((await loadBoroughGrid("queens.json", answering(JSON.stringify(file("Queens", []))))).meta.borough).toBe("Queens");
   });
 });
