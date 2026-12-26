@@ -35,8 +35,8 @@ export function useAccount() {
   // from then on.
   useEffect(() => {
     if (!authEnabled) return;
-    // If it can't be downloaded, the visitor shows as signed out, and
-    // signing in tries again.
+    // If it can't be downloaded, the visitor shows as signed out, and the
+    // sign-in dialog says to reload.
     if (neededAtStart()) loadSupabase().catch(() => {});
     let subscription = null;
     let current = true;

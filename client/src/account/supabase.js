@@ -32,10 +32,11 @@ export function loadSupabase() {
       resolveReady(client);
       return client;
     })
-    .catch((err) => {
-      // The download failed: the next call tries again.
+    .catch((cause) => {
+      // Browsers remember a script that failed to download, so trying again
+      // seldom works without reloading the page. The dialog says to do that.
       loading = null;
-      throw err;
+      throw Object.assign(new Error("Sign-in couldn't be downloaded.", { cause }), { name: "SignInDownloadError" });
     });
   return loading;
 }

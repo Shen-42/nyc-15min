@@ -373,10 +373,13 @@ def script_signin_fails(v):
     v.fail(scripts)
     fill_sign_in(v)
     submit(v)
-    see("it says so", v.sees("can't reach the sign-in service", 5), v.messages())
+    see("it says to reload", v.sees("reload the page", 5), v.messages())
     v.page.unroute(scripts)
+    v.page.reload()
+    v.start_map()
+    fill_sign_in(v)
     submit(v)
-    see("trying again works", wait_until(v, v.signed_in, 15) is not None, v.messages())
+    see("signing in works after a reload", wait_until(v, v.signed_in, 15) is not None, v.messages())
 
 
 def offline_mid_search(v):

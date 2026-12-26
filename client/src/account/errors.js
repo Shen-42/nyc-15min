@@ -3,6 +3,7 @@ export { errorText } from "../errors";
 
 // Supabase Auth's messages, in the site's words.
 export function authMessage(error) {
+  if (error?.name === "SignInDownloadError") return "Sign-in couldn't be loaded. Check your connection, then reload the page."; // supabase.js
   const text = error?.message ?? "";
   if (/invalid login credentials/i.test(text)) return "Wrong email or password.";
   if (/email not confirmed/i.test(text)) return "Confirm your email first. Check your inbox for the link.";

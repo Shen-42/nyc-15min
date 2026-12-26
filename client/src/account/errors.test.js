@@ -1,5 +1,5 @@
 import { AuthApiError, AuthRetryableFetchError, AuthUnknownError } from "@supabase/supabase-js";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { authMessage } from "./errors";
 
 describe("authMessage while the sign-in service is in trouble (F22 in chaos/FAULTS.md)", () => {
@@ -27,4 +27,18 @@ describe("authMessage while the sign-in service is in trouble (F22 in chaos/FAUL
     const wait = "For security purposes, you can only request this after 45 seconds.";
     expect(authMessage(new AuthApiError(wait, 429, "over_email_send_rate_limit"))).toBe(wait);
   });
+});
+
+it("says to reload when the sign-in script couldn't be downloaded (F23 in chaos/FAULTS.md)", async () => {
+  vi.resetModules();
+  vi.stubEnv("VITE_SUPABASE_URL", "https://abcdefgh.supabase.co");
+  vi.stubEnv("VITE_SUPABASE_PUBLISHABLE_KEY", "sb_publishable_test");
+  vi.doMock("@supabase/supabase-js", () => {
+    throw new TypeError("error loading dynamically imported module: https://example.com/assets/index-abc.js"); // Firefox's words
+  });
+  const { loadSupabase } = await import("./supabase");
+  const error = await loadSupabase().catch((err) => err);
+  expect(authMessage(error)).toBe("Sign-in couldn't be loaded. Check your connection, then reload the page.");
+  vi.doUnmock("@supabase/supabase-js");
+  vi.unstubAllEnvs();
 });
