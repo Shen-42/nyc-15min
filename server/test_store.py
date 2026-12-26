@@ -97,3 +97,31 @@ def test_outages_become_store_errors():
     store, _ = make_store(lambda r: httpx.Response(500, text="oops"))
     with pytest.raises(StoreError):
         store.list_places(USER)
+
+
+CALLS = {
+    "list_places": lambda s: s.list_places(USER),
+    "count_places": lambda s: s.count_places(USER),
+    "add_place": lambda s: s.add_place(USER, "Home", 40.78, -73.97),
+    "delete_place": lambda s: s.delete_place(USER, "22222222-2222-2222-2222-222222222222"),
+    "get_profile": lambda s: s.get_profile(USER),
+    "save_first_profile": lambda s: s.save_profile(USER, {}, "walk", 0),
+    "save_profile": lambda s: s.save_profile(USER, {}, "walk", 1),
+    "delete_user": lambda s: s.delete_user(USER),
+}
+
+
+@pytest.mark.parametrize("call", CALLS)
+def test_a_page_in_place_of_data_is_an_outage(call):
+    """F06 in chaos/FAULTS.md: a 200 was trusted, whatever came with it."""
+    store, _ = make_store(lambda r: httpx.Response(200, text="<html>Down for maintenance</html>"))
+    with pytest.raises(StoreError):
+        CALLS[call](store)
+
+
+@pytest.mark.parametrize("body", [{"message": "maintenance"}, ["x"], [{"other": 1}], None])
+@pytest.mark.parametrize("call", ["list_places", "add_place", "delete_place", "get_profile", "save_first_profile", "save_profile"])
+def test_json_of_another_shape_is_an_outage(call, body):
+    store, _ = make_store(lambda r: httpx.Response(200, json=body))
+    with pytest.raises(StoreError):
+        CALLS[call](store)

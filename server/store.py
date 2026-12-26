@@ -79,9 +79,25 @@ class MemoryStore:
         return {"profiles": len(self.profiles), "saved_places": len(self.places)}
 
 
+PLACE_COLUMNS = ("id", "name", "lat", "lng", "created_at")
+PROFILE_COLUMNS = ("weights", "mode", "version", "updated_at")
+
+
 def public(row):
     """A saved place as the API returns it (no user id)."""
-    return {k: row[k] for k in ("id", "name", "lat", "lng", "created_at")}
+    return {k: row[k] for k in PLACE_COLUMNS}
+
+
+def read_rows(res, columns):
+    """The rows in Supabase's answer, with these columns. StoreError if it's
+    anything else: a page from a proxy can come with a 200 too."""
+    try:
+        rows = res.json()
+        if not isinstance(rows, list):
+            raise ValueError("not a list of rows")
+        return [{k: row[k] for k in columns} for row in rows]
+    except (ValueError, TypeError, KeyError) as err:
+        raise StoreError(f"Unreadable answer from Supabase: {err!r}: {res.text[:200]}") from None
 
 
 class SupabaseStore:
@@ -104,6 +120,13 @@ class SupabaseStore:
             raise StoreError(f"Supabase {method} {path}: {res.status_code} {res.text[:200]}")
         return res
 
+    def _saved(self, res, columns):
+        """The one row a save gives back."""
+        rows = read_rows(res, columns)
+        if not rows:
+            raise StoreError("Supabase answered a save without the saved row")
+        return rows[0]
+
     def _count(self, table, filters=None):
         res = self._request(
             "GET",
@@ -111,7 +134,10 @@ class SupabaseStore:
             params={"select": "*", **(filters or {})},
             headers={"Prefer": "count=exact", "Range": "0-0"},
         )
-        return int(res.headers.get("content-range", "*/0").split("/")[-1])
+        try:
+            return int(res.headers["content-range"].split("/")[-1])
+        except (KeyError, ValueError):
+            raise StoreError(f"No count in Supabase's answer: {res.text[:200]}") from None
 
     def list_places(self, user_id):
         res = self._request(
@@ -119,7 +145,7 @@ class SupabaseStore:
             "/rest/v1/saved_places",
             params={"user_id": f"eq.{user_id}", "select": "id,name,lat,lng,created_at", "order": "created_at.asc"},
         )
-        return res.json()
+        return read_rows(res, PLACE_COLUMNS)
 
     def count_places(self, user_id):
         return self._count("saved_places", {"user_id": f"eq.{user_id}"})
@@ -131,7 +157,7 @@ class SupabaseStore:
             json={"user_id": user_id, "name": name, "lat": lat, "lng": lng},
             headers={"Prefer": "return=representation"},
         )
-        return public(res.json()[0])
+        return self._saved(res, PLACE_COLUMNS)
 
     def delete_place(self, user_id, place_id):
         res = self._request(
@@ -140,7 +166,7 @@ class SupabaseStore:
             params={"id": f"eq.{place_id}", "user_id": f"eq.{user_id}"},
             headers={"Prefer": "return=representation"},
         )
-        return bool(res.json())
+        return bool(read_rows(res, ("id",)))
 
     def get_profile(self, user_id):
         res = self._request(
@@ -148,7 +174,7 @@ class SupabaseStore:
             "/rest/v1/profiles",
             params={"user_id": f"eq.{user_id}", "select": "weights,mode,version,updated_at"},
         )
-        rows = res.json()
+        rows = read_rows(res, PROFILE_COLUMNS)
         return rows[0] if rows else None
 
     def save_profile(self, user_id, weights, mode, version):
@@ -173,16 +199,19 @@ class SupabaseStore:
                 json=body,
                 headers={"Prefer": "return=representation"},
             )
-            if not res.json():
+            if not read_rows(res, PROFILE_COLUMNS):
                 raise Conflict(self.get_profile(user_id))
-        row = res.json()[0]
-        return {k: row[k] for k in ("weights", "mode", "version", "updated_at")}
+        return self._saved(res, PROFILE_COLUMNS)
 
     def delete_user(self, user_id):
         # The tables cascade from auth.users (on delete cascade), so deleting
         # the sign-in removes the saved places and profile in the same
         # transaction: either all of it goes or none of it does.
-        self._request("DELETE", f"/auth/v1/admin/users/{user_id}")
+        res = self._request("DELETE", f"/auth/v1/admin/users/{user_id}")
+        try:
+            res.json()
+        except ValueError:  # a page, so nothing says it was deleted
+            raise StoreError(f"Unreadable answer from Supabase: {res.text[:200]}") from None
 
     def stats(self):
         return {"profiles": self._count("profiles"), "saved_places": self._count("saved_places")}
