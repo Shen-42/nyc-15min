@@ -1,0 +1,69 @@
+# A copy of the live setup that can be broken safely (chaos/README.md). Every
+# value is made up. The network has no way out: nothing here can reach the
+# real site, Supabase, Stadia, GeoSearch, or anything else.
+name: nyc15min-chaos
+
+x-labels: &labels
+  chaos: nyc15min # the only containers monkey.py may touch
+
+services:
+  api:
+    build: { context: .., dockerfile: chaos/Dockerfile, target: api }
+    image: nyc15min-chaos-api:${CHAOS_TAG:-latest}
+    labels: *labels
+    networks: [sandbox]
+    # Render's free plan. API_CPUS=0.1 for a cold start as slow as Render's.
+    mem_limit: 512m
+    memswap_limit: 512m
+    cpus: ${API_CPUS:-1}
+    environment:
+      RENDER: "true"
+      ALLOWED_ORIGINS: http://site
+      REDIS_URL: redis://toxiproxy:6379
+      SUPABASE_URL: http://toxiproxy:9999
+      SUPABASE_SECRET_KEY: sb_secret_sandbox
+      ADMIN_USER_IDS: 00000000-0000-4000-8000-00000000000a
+      RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-100000}
+      # NTFY_TOPIC, RESEND_API_KEY, ALERT_EMAIL_TO and GH_REFRESH_TOKEN stay unset.
+    depends_on: [toxiproxy, redis, supabase]
+
+  redis:
+    image: redis:7.4-alpine
+    labels: *labels
+    networks: [sandbox]
+    entrypoint: [redis-server, --maxmemory, 25mb, --maxmemory-policy, allkeys-lru, --save, "", --appendonly, "no"]
+
+  supabase:
+    image: nyc15min-chaos-api:${CHAOS_TAG:-latest}
+    labels: *labels
+    networks: [sandbox]
+    working_dir: /srv/chaos
+    command: [python, fake_supabase.py]
+    volumes: [supabase-data:/data] # its rows outlive a kill, as the real one's would
+
+  # Between the API (and the browser's sign-in) and what they depend on.
+  toxiproxy:
+    image: ghcr.io/shopify/toxiproxy:2.12.0
+    networks: [sandbox]
+    command: [-host=0.0.0.0, -config=/etc/toxiproxy.json]
+    volumes: [./toxiproxy.json:/etc/toxiproxy.json:ro]
+
+  site:
+    build: { context: .., dockerfile: chaos/Dockerfile, target: site }
+    image: nyc15min-chaos-site:${CHAOS_TAG:-latest}
+    networks: [sandbox]
+
+  driver:
+    build: { context: .., dockerfile: chaos/Dockerfile, target: driver }
+    image: nyc15min-chaos-driver:${CHAOS_TAG:-latest}
+    networks: [sandbox]
+    init: true
+    shm_size: 1g
+    volumes: [.:/chaos:ro]
+
+networks:
+  sandbox:
+    internal: true
+
+volumes:
+  supabase-data:

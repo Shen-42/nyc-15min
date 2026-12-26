@@ -1,0 +1,16 @@
+# Only what the images need, and never a .env file or local map data.
+*
+!server
+!client
+!chaos/fake_supabase.py
+!chaos/Caddyfile
+server/data
+server/cache
+server/.venv
+client/node_modules
+client/dist
+client/public/grid
+**/.env*
+**/*.local
+**/__pycache__
+**/.pytest_cache

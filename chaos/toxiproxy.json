@@ -1,0 +1,5 @@
+[
+  { "name": "redis", "listen": "0.0.0.0:6379", "upstream": "redis:6379" },
+  { "name": "supabase", "listen": "0.0.0.0:9999", "upstream": "supabase:9000" },
+  { "name": "supabase-browser", "listen": "0.0.0.0:9998", "upstream": "supabase:9000" }
+]
