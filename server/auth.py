@@ -102,9 +102,14 @@ class SupabaseAuth:
                 headers={"apikey": self.secret_key, "Authorization": f"Bearer {token}"},
                 timeout=10,
             )
-        except httpx.HTTPError:
-            raise AuthError("Couldn't check your sign-in. Try again in a minute.") from None
-        if res.status_code != 200:
+        except httpx.HTTPError as err:
+            raise AuthUnavailable(f"Supabase unreachable: {err}") from None
+        if res.status_code in (401, 403):
             raise AuthError(SESSION_EXPIRED, expired=True)
-        user = res.json()
-        return {"id": user["id"], "email": user.get("email")}
+        if res.status_code != 200:
+            raise AuthUnavailable(f"Supabase GET /auth/v1/user: {res.status_code} {res.text[:200]}")
+        try:
+            user = res.json()
+            return {"id": user["id"], "email": user.get("email")}
+        except (ValueError, TypeError, KeyError) as err:
+            raise AuthUnavailable(f"Supabase GET /auth/v1/user: unreadable answer: {err!r}") from None

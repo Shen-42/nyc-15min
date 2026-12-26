@@ -18,6 +18,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi.testclient import TestClient
 
 import accounts
+import auth as auth_module
 import main
 from auth import AuthUnavailable, SupabaseAuth
 from scoring import CATEGORY_SETTINGS
@@ -317,3 +318,36 @@ def test_with_keys_a_token_signed_by_someone_else_is_still_refused(client, monke
     monkeypatch.setattr(accounts, "auth", published(monkeypatch, KEY_SET))
     for made_up in (token(ALICE, key=STRANGER_KEY, kid="k1"), token(ALICE, kid="another")):
         assert client.get("/api/me", headers={"Authorization": f"Bearer {made_up}"}).status_code == 401
+
+
+def old_style(monkeypatch, handler):
+    """Accounts on a project that still signs with HS256, where Supabase is asked about each token."""
+    monkeypatch.setattr(auth_module.httpx, "get", handler)
+    return {"Authorization": "Bearer " + jwt.encode({"sub": ALICE}, "a-shared-secret-of-enough-length!", algorithm="HS256")}
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [httpx.Response(500), httpx.Response(429), httpx.Response(200, text="<html>"), httpx.Response(200, json=[]), httpx.Response(200, json={"message": "x"}), httpx.ConnectError("down")],
+)
+def test_supabase_unable_to_check_an_old_token_is_an_outage(client, monkeypatch, answer):
+    """F05: it said the session had expired, or was a 500."""
+
+    def get(*args, **kwargs):
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    res = client.get("/api/me", headers=old_style(monkeypatch, get))
+    assert res.status_code == 503 and "Couldn't check your sign-in" in res.json()["detail"]
+
+
+@pytest.mark.parametrize("status", [401, 403])
+def test_an_old_token_supabase_refuses_is_still_refused(client, monkeypatch, status):
+    res = client.get("/api/me", headers=old_style(monkeypatch, lambda *a, **k: httpx.Response(status, json={})))
+    assert res.status_code == 401 and "expired" in res.json()["detail"]
+
+
+def test_an_old_token_supabase_accepts_works(client, monkeypatch):
+    res = client.get("/api/me", headers=old_style(monkeypatch, lambda *a, **k: httpx.Response(200, json={"id": ALICE, "email": "a@example.com"})))
+    assert res.status_code == 200 and res.json()["id"] == ALICE
