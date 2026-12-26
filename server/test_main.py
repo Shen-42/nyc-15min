@@ -381,3 +381,13 @@ def test_every_missing_data_file_is_in_the_log(tmp_path, monkeypatch, capsys):
         log = capsys.readouterr().out
     for name in names:
         assert getattr(main, name).name in log
+
+
+def test_visitors_arent_told_to_build_the_graph(monkeypatch):
+    """F27 in chaos/FAULTS.md."""
+    import main
+
+    monkeypatch.setattr(main, "walk_graph", None)
+    res = client.get("/api/places", params={"lat": 40.758, "lng": -73.9855})
+    assert res.status_code == 503
+    assert res.json()["detail"] == "Searching isn't available right now. Try again later."

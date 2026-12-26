@@ -312,7 +312,7 @@ def require_graph():
     if walk_graph is None:
         raise HTTPException(
             status_code=503,
-            detail="Walking graph not built yet. Run: python scripts/build_graph.py",
+            detail="Searching isn't available right now. Try again later.",
         )
     return walk_graph
 
