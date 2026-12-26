@@ -133,3 +133,16 @@ def test_a_conflict_nobody_expects_is_an_outage(call):
     store, _ = make_store(lambda r: httpx.Response(409, json=[]))
     with pytest.raises(StoreError):
         CALLS[call](store)
+
+
+def test_deleting_an_account_that_is_gone_is_done():
+    """F14 in chaos/FAULTS.md: the first answer was lost, and every later try failed."""
+    store, _ = make_store(lambda r: httpx.Response(404, json={"code": 404, "error_code": "user_not_found", "msg": "User not found"}))
+    store.delete_user(USER)
+
+
+@pytest.mark.parametrize("body", [{"message": "no Route matched"}, ["x"], None])
+def test_another_404_doesnt_mean_the_account_is_gone(body):
+    store, _ = make_store(lambda r: httpx.Response(404, json=body))
+    with pytest.raises(StoreError):
+        store.delete_user(USER)

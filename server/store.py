@@ -110,15 +110,16 @@ class SupabaseStore:
             self.headers["Authorization"] = f"Bearer {secret_key}"
         self.client = client or httpx.Client(timeout=10)
 
-    def _request(self, method, path, conflict_ok=False, **kwargs):
-        """Supabase's answer. StoreError if it failed. With conflict_ok, a 409
-        is returned too, for the caller to handle."""
+    def _request(self, method, path, conflict_ok=False, missing_ok=False, **kwargs):
+        """Supabase's answer. StoreError if it failed. With conflict_ok a 409
+        is returned too, and with missing_ok a 404, for the caller to handle."""
+        expected = {409: conflict_ok, 404: missing_ok}
         headers = {**self.headers, **kwargs.pop("headers", {})}
         try:
             res = self.client.request(method, f"{self.url}{path}", headers=headers, **kwargs)
         except httpx.HTTPError as err:
             raise StoreError(f"Supabase unreachable: {err}") from None
-        if res.status_code >= 400 and not (conflict_ok and res.status_code == 409):
+        if res.status_code >= 400 and not expected.get(res.status_code):
             raise StoreError(f"Supabase {method} {path}: {res.status_code} {res.text[:200]}")
         return res
 
@@ -210,11 +211,14 @@ class SupabaseStore:
         # The tables cascade from auth.users (on delete cascade), so deleting
         # the sign-in removes the saved places and profile in the same
         # transaction: either all of it goes or none of it does.
-        res = self._request("DELETE", f"/auth/v1/admin/users/{user_id}")
+        res = self._request("DELETE", f"/auth/v1/admin/users/{user_id}", missing_ok=True)
         try:
-            res.json()
+            answer = res.json()
         except ValueError:  # a page, so nothing says it was deleted
             raise StoreError(f"Unreadable answer from Supabase: {res.text[:200]}") from None
+        # Already gone is done: it's what's left after a try whose answer was lost.
+        if res.status_code == 404 and not (isinstance(answer, dict) and answer.get("error_code") == "user_not_found"):
+            raise StoreError(f"Supabase couldn't delete a user: 404 {res.text[:200]}")
 
     def stats(self):
         return {"profiles": self._count("profiles"), "saved_places": self._count("saved_places")}
