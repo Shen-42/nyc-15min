@@ -2,7 +2,7 @@ import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { SLOW_REQUEST_MS, apiFetch } from "./api";
 import { fetchArea } from "./area";
 import ErrorBoundary from "./components/ErrorBoundary";
-import { errorText, failureText, worthRetrying } from "./errors";
+import { errorText, failureText, readScore, worthRetrying } from "./errors";
 import AccountDialog from "./account/AccountDialog";
 import AuthDialog from "./account/AuthDialog";
 import { useAccount } from "./account/useAccount";
@@ -340,7 +340,7 @@ export default function App() {
         setMessage({ kind: retry ? "error" : "warn", text, retry });
         return;
       }
-      const data = await res.json();
+      const data = await readScore(res);
       if (!current()) return;
       // The latest search has no score to update: it failed, or is still
       // waiting with older settings. Search in full.
@@ -402,7 +402,7 @@ export default function App() {
         setStatus("done");
         return;
       }
-      const data = await res.json();
+      const data = await readScore(res);
       if (requestId !== latestRequest.current) return;
       // Show the score and places now. The old area is cleared so it never
       // sits under the new dot.
@@ -436,7 +436,7 @@ export default function App() {
     } catch (err) {
       if (requestId !== latestRequest.current) return;
       // fetch() throws when the server can't be reached at all, or when the
-      // request timed out.
+      // request timed out; readScore when the answer has no score in it.
       setResult(null);
       setMessage({ kind: "error", text: failureText(err), retry: () => findWalkingArea(point) });
       setStatus("done");

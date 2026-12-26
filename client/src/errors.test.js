@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { errorText, failureText, worthRetrying } from "./errors";
+import { errorText, failureText, readScore, worthRetrying } from "./errors";
 
 const response = (status, body) => new Response(body === undefined ? "" : JSON.stringify(body), { status });
 
@@ -39,4 +39,20 @@ describe("a wait after too many requests", () => {
     expect(await errorText(blocked("30"))).toBe("The server's text.");
     expect(await errorText(blocked())).toBe("The server's text.");
   });
+});
+
+describe("readScore (F10 in chaos/FAULTS.md)", () => {
+  const good = { amenities: [], score: { score: 45, categories: [] } };
+
+  it("gives back an answer with a score", async () => {
+    expect(await readScore(response(200, good))).toEqual(good);
+  });
+
+  it.each(["<html>Bad gateway", "{}", "null", '{"amenities": []}', '{"amenities": {}, "score": {"categories": []}}'])(
+    "says %s is the server's fault, not the connection's",
+    async (body) => {
+      const err = await readScore(new Response(body)).catch((e) => e);
+      expect(failureText(err)).toMatch(/our side/);
+    }
+  );
 });

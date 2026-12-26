@@ -1227,3 +1227,16 @@ describe("The still picture of the map", () => {
     expect(picture()).toBeNull();
   });
 });
+
+describe("an answer that can't be read (F10 in chaos/FAULTS.md)", () => {
+  it("offers to try again, and the panel keeps working", async () => {
+    answer((url) => (url.includes("/api/places") ? json({}) : undefined));
+    await open(`/?${SPOT}`);
+    await wait(1000);
+    expect(screen.queryByText("The panel stopped working")).toBeNull();
+    expect(screen.getByRole("alert").textContent).toMatch(/our side/);
+    answer((url) => (url.includes("/api/places") ? json({ amenities, score: score(), mode: "walk", borough: "Queens" }) : undefined));
+    await press("Try again");
+    expect(oldScore()).not.toBeNull();
+  });
+});
