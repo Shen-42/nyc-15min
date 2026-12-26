@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { failureText } from "../errors";
+import { mapDataText } from "../errors";
 import { BOROUGHS, boxesOverlap } from "./city";
 import { combineGrids, loadBoroughGrid, loadGridIndex } from "./grid";
 
@@ -24,7 +24,7 @@ export function useGrid(view, mapView, borough) {
   useEffect(() => {
     if (view === "walk" || !mapView) return;
     setGridError(null);
-    const fail = (err) => setGridError({ text: err instanceof TypeError ? failureText(err) : err.message });
+    const fail = (err) => setGridError({ text: mapDataText(err) });
     if (!gridIndex) {
       loadGridIndex().then(setGridIndex, fail);
       return;

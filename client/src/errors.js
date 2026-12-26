@@ -34,6 +34,12 @@ export function failureText(err) {
   return "Can't reach the server. Check your connection, then try again.";
 }
 
+// The same for the score map's files, which the site serves itself.
+export function mapDataText(err) {
+  if (err?.name === "TimeoutError") return "The map data took too long to load. Check your connection, then try again.";
+  return err instanceof TypeError ? failureText(err) : err.message;
+}
+
 // Whether trying the same request again could help. A 422 (water, a park,
 // too far from a street) or 429 (too many searches) won't change right away.
 export function worthRetrying(status) {
