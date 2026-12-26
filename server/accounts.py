@@ -29,9 +29,10 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from auth import AuthError, SupabaseAuth
+from auth import AuthError, AuthUnavailable, SupabaseAuth
 from modes import parse_mode
 from scoring import CATEGORY_SETTINGS, MAX_IMPORTANCE
+from slots import Busy, Slots
 from store import MAX_PLACES, Conflict, StoreError, SupabaseStore
 
 router = APIRouter()
@@ -43,6 +44,9 @@ admin_ids = set()
 usage = None
 rate_check = None  # main.check_rate_limit
 ip_of = None  # main.client_ip
+# Apart, so that slow tables don't keep anyone from being recognized.
+auth_slots = Slots()
+store_slots = Slots()
 github = {"token": None, "repo": "Shen-42/nyc-15min", "workflow": "refresh-data.yml"}
 
 # The same box the search routes accept (main.py): the five boroughs since
@@ -74,7 +78,8 @@ def setup(usage_counter, rate_limit, client_ip):
 
 
 def current_user(request: Request):
-    """The signed-in user, from the Authorization header. 401 if missing or invalid."""
+    """The signed-in user, from the Authorization header. 401 if missing or
+    invalid, 503 if Supabase can't be asked."""
     if auth is None or store is None:
         raise HTTPException(status_code=503, detail="Accounts aren't set up on this server.")
     # Counted by address before the token is checked, so made-up tokens are
@@ -85,7 +90,11 @@ def current_user(request: Request):
     if not header.lower().startswith("bearer "):
         raise HTTPException(status_code=401, detail="Sign in to continue.", headers={"WWW-Authenticate": "Bearer"})
     try:
-        user = auth.verify(header[7:].strip())
+        with auth_slots.slot():
+            user = auth.verify(header[7:].strip())
+    except (AuthUnavailable, Busy) as err:
+        print(f"Couldn't check a sign-in: {err}")
+        raise HTTPException(status_code=503, detail="Couldn't check your sign-in. Try again in a minute.") from None
     except AuthError as err:
         raise HTTPException(status_code=401, detail=err.message, headers={"WWW-Authenticate": "Bearer"}) from None
     user["role"] = "admin" if user["id"] in admin_ids else "user"
@@ -103,8 +112,9 @@ def require_admin(user=Depends(current_user)):
 def stored(call, *args):
     """Run a store call, turning Supabase outages into a readable 503."""
     try:
-        return call(*args)
-    except StoreError as err:
+        with store_slots.slot():
+            return call(*args)
+    except (StoreError, Busy) as err:
         print(err)
         raise HTTPException(status_code=503, detail="Saving isn't available right now. Try again in a minute.") from None
 

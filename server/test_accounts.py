@@ -4,6 +4,7 @@ Tokens are signed with a key made here, standing in for Supabase's, and data
 is kept in memory, so these run without a Supabase project.
 """
 
+import inspect
 import time
 import uuid
 
@@ -15,8 +16,9 @@ from fastapi.testclient import TestClient
 
 import accounts
 import main
-from auth import SupabaseAuth
+from auth import AuthUnavailable, SupabaseAuth
 from scoring import CATEGORY_SETTINGS
+from slots import Slots
 from store import MAX_PLACES, MemoryStore
 
 URL = "https://test.supabase.co"
@@ -233,3 +235,44 @@ def test_made_up_tokens_are_rate_limited_by_address(client, monkeypatch):
         assert client.get("/api/me", headers=garbage).status_code == 401
     assert client.get("/api/me", headers=garbage).status_code == 429
     main.rate_limiter.counter.clear()
+
+
+# ---- Supabase in trouble (chaos/FAULTS.md) ----
+
+
+def busy(client, monkeypatch, name):
+    """Every slot for one kind of call to Supabase is taken by a call that hangs."""
+    slots = Slots(most=1, wait_s=0.01)
+    monkeypatch.setattr(accounts, name, slots)
+    return slots.slot()
+
+
+def test_health_never_waits_for_a_free_thread():
+    """F01: requests stuck on Supabase took every thread, and Render restarts
+    an API whose health check doesn't answer."""
+    assert inspect.iscoroutinefunction(main.health)
+
+
+@pytest.mark.parametrize("name, path", [("auth_slots", "/api/me"), ("store_slots", "/api/saved-places")])
+def test_only_so_many_requests_wait_on_supabase(client, monkeypatch, name, path):
+    """F01: the rest are told to try again at once."""
+    with busy(client, monkeypatch, name):
+        res = client.get(path, headers=signed_in(ALICE))
+        assert res.status_code == 503 and "Try again in a minute" in res.json()["detail"]
+    assert client.get(path, headers=signed_in(ALICE)).status_code == 200  # the slot is free again
+
+
+def test_requests_dont_queue_for_keys_that_cant_be_downloaded(monkeypatch):
+    """F01: each one waited for the one before it, 30 seconds at a time."""
+    tries = []
+
+    def hang(*args, timeout, **kwargs):
+        tries.append(timeout)
+        raise TimeoutError("timed out")
+
+    monkeypatch.setattr("urllib.request.OpenerDirector.open", hang)
+    auth = SupabaseAuth(URL, "unused")
+    for _ in range(5):
+        with pytest.raises(AuthUnavailable):
+            auth.verify(token(ALICE))
+    assert tries == [10]

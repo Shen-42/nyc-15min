@@ -12,6 +12,8 @@ still on the older shared-secret (HS256) keys are checked by asking
 Supabase's /auth/v1/user instead, as Supabase recommends.
 """
 
+import time
+
 import httpx
 import jwt
 from jwt import PyJWKClient
@@ -27,6 +29,33 @@ class AuthError(Exception):
         self.expired = expired
 
 
+class AuthUnavailable(Exception):
+    """Supabase couldn't be asked whether a token is good. The token may be
+    fine, so this must never sign anyone out, and it may not be, so it must
+    never let anyone in either."""
+
+
+# After the keys couldn't be downloaded, don't try again for this long.
+KEYS_RETRY_S = 5
+
+
+class PublishedKeys(PyJWKClient):
+    """Supabase's public keys. PyJWKClient lets one request at a time download
+    them while the others wait in line, so when that fails, those behind it
+    are told at once instead of each trying again."""
+
+    retry_at = 0
+
+    def fetch_data(self):
+        if time.monotonic() < self.retry_at:
+            raise AuthUnavailable("The keys couldn't be downloaded a moment ago")
+        try:
+            return super().fetch_data()
+        except jwt.PyJWKClientConnectionError as err:
+            self.retry_at = time.monotonic() + KEYS_RETRY_S
+            raise AuthUnavailable(str(err)) from None
+
+
 class SupabaseAuth:
     def __init__(self, url, secret_key, key_for=None):
         """url: https://<project>.supabase.co. secret_key: only used for
@@ -36,12 +65,13 @@ class SupabaseAuth:
         self.issuer = f"{self.url}/auth/v1"
         self.secret_key = secret_key
         if key_for is None:
-            jwks = PyJWKClient(f"{self.issuer}/.well-known/jwks.json", cache_keys=True, lifespan=600)
+            jwks = PublishedKeys(f"{self.issuer}/.well-known/jwks.json", cache_keys=True, lifespan=600, timeout=10)
             key_for = lambda token: jwks.get_signing_key_from_jwt(token).key  # noqa: E731
         self.key_for = key_for
 
     def verify(self, token):
-        """{"id", "email"} for a valid token. Raises AuthError otherwise."""
+        """{"id", "email"} for a valid token. Raises AuthError otherwise, or
+        AuthUnavailable if there's no telling."""
         try:
             header = jwt.get_unverified_header(token)
         except jwt.PyJWTError:

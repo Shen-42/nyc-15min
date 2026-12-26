@@ -303,8 +303,10 @@ def require_graph():
 
 
 @app.get("/api/health")
-def health():
-    """Lets the front end check that the server is up."""
+async def health():
+    """Lets the front end check that the server is up. async, so it answers
+    even while other requests hold every thread: Render restarts the API when
+    this doesn't."""
     return {"status": "ok", "version": app.version, "data_release": DATA_RELEASE, "graph_loaded": walk_graph is not None}
 
 
