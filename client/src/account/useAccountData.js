@@ -4,6 +4,8 @@ import { errorText } from "./errors";
 
 // Wait this long after the last change to "Your needs" before saving it.
 const PROFILE_SAVE_DELAY_MS = 800;
+// Wait this long before trying something that failed again.
+const RETRY_MS = 15_000;
 
 // The same needs in a stable form, to tell whether they changed.
 const needsKey = (weights, mode) => `${CATEGORIES.map((c) => weights[c.id]).join(",")}:${mode}`;
@@ -17,9 +19,13 @@ const needsKey = (weights, mode) => `${CATEGORIES.map((c) => weights[c.id]).join
 // save and sends the latest profile, which is shown instead with a notice.
 export function useAccountData({ account, weights, mode, setWeights, setMode }) {
   const [places, setPlaces] = useState([]);
+  const [placesError, setPlacesError] = useState(false);
   const [ready, setReady] = useState(false);
   const version = useRef(0);
   const synced = useRef(null);
+  // Read inside async code, where the values could be stale.
+  const needs = useRef(null);
+  needs.current = needsKey(weights, mode);
   const userId = account.session?.user?.id;
   const { authFetch, setNotice } = account;
 
@@ -33,27 +39,49 @@ export function useAccountData({ account, weights, mode, setWeights, setMode }) 
   useEffect(() => {
     setReady(false);
     setPlaces([]);
+    setPlacesError(false);
     version.current = 0;
     synced.current = null;
     if (!userId) return;
     let current = true;
-    (async () => {
-      try {
-        const [placesRes, profileRes] = await Promise.all([authFetch("/api/saved-places"), authFetch("/api/profile")]);
-        if (!current) return;
-        if (placesRes.ok) setPlaces((await placesRes.json()).places);
-        if (profileRes.ok) {
-          const { profile } = await profileRes.json();
-          if (!current) return;
-          if (profile) apply(profile);
-          setReady(true);
-        }
-      } catch {
-        // Offline or server asleep: keep working with this browser's settings.
-      }
-    })();
+    let timer = null;
+    const atSignIn = needs.current;
+
+    async function loadPlaces() {
+      const res = await authFetch("/api/saved-places");
+      const { places: loaded } = await res.json();
+      if (!Array.isArray(loaded)) throw new Error("no places in the answer");
+      if (!current) return;
+      setPlaces(loaded);
+      setPlacesError(false);
+    }
+
+    async function loadProfile() {
+      const res = await authFetch("/api/profile");
+      const { profile } = await res.json();
+      if (profile === undefined) throw new Error("no profile in the answer");
+      if (!current) return;
+      if (profile && needs.current !== atSignIn) {
+        // Changed while the saved ones couldn't be loaded: the change is newer, so it's saved over them.
+        version.current = profile.version;
+        synced.current = needsKey(profile.weights, profile.mode);
+      } else if (profile) apply(profile);
+      setReady(true);
+    }
+
+    // What fails (offline, server asleep, Supabase down) is tried again until
+    // it works. Until then, this browser's settings stay.
+    async function load(parts) {
+      const results = await Promise.allSettled(parts.map((part) => part()));
+      if (!current) return;
+      const failed = parts.filter((_, i) => results[i].status === "rejected");
+      if (failed.includes(loadPlaces)) setPlacesError(true);
+      if (failed.length) timer = setTimeout(() => load(failed), RETRY_MS);
+    }
+    load([loadPlaces, loadProfile]);
     return () => {
       current = false;
+      clearTimeout(timer);
     };
   }, [userId]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -95,7 +123,9 @@ export function useAccountData({ account, weights, mode, setWeights, setMode }) 
 
   return {
     places,
-    addPlace: (place) => setPlaces((list) => [...list, place]),
+    placesError,
+    // One saved while the list couldn't be loaded may be in it by now.
+    addPlace: (place) => setPlaces((list) => [...list.filter((p) => p.id !== place.id), place]),
     removePlace,
   };
 }

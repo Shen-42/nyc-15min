@@ -708,6 +708,7 @@ export default function App() {
         selectedPoint={selectedPoint}
         account={account}
         savedPlaces={saved.places}
+        savedPlacesError={saved.placesError}
         onSignIn={openSignIn}
         onOpenAccount={() => setAccountOpen(true)}
         onPlaceSaved={saved.addPlace}
@@ -734,7 +735,7 @@ export default function App() {
             open={accountOpen}
             onClose={() => setAccountOpen(false)}
             account={account}
-            savedCount={saved.places.length}
+            savedCount={saved.placesError ? null : saved.places.length}
             onDeleted={() => account.setNotice({ kind: "ok", text: "Your account and its data were deleted." })}
           />
         </>

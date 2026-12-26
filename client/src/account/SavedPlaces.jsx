@@ -1,16 +1,24 @@
 import Icon from "../components/Icon";
 
 // "Saved places" in the settings (card 13): go back to one, or remove it.
-export default function SavedPlaces({ places, onGo, onRemove }) {
+// failed: they couldn't be loaded, and useAccountData is trying again.
+export default function SavedPlaces({ places, failed = false, onGo, onRemove }) {
   return (
     <details className="disclosure">
       <summary className="disclosure__summary">
-        Saved places <span className="disclosure__value">{places.length}</span>
+        Saved places <span className="disclosure__value">{failed ? "not loaded" : places.length}</span>
         <Icon name="chevron" />
       </summary>
       <div className="disclosure__body">
+        {failed && (
+          <p className="hint" role="status">
+            Couldn't load your saved places. They'll show here once saving works again.
+          </p>
+        )}
         {places.length === 0 ? (
-          <p className="hint">Nothing saved yet. Use “Save spot” under a score.</p>
+          failed ? null : (
+            <p className="hint">Nothing saved yet. Use “Save spot” under a score.</p>
+          )
         ) : (
           <ul className="saved-list">
             {places.map((place) => (
