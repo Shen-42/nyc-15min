@@ -19,13 +19,13 @@ This needs the internet, for packages and the map data. After changing the serve
 ## Run
 
 ```bash
-python3 chaos/experiments.py                                  # every experiment, about 7 minutes
+python3 chaos/experiments.py                                  # every experiment, a few minutes
 python3 chaos/experiments.py redis-hangs jwks-down --repeat 2 # some of them, twice
 python3 chaos/monkey_run.py --seed 15 --duration 900          # random kills under steady traffic
 python3 chaos/latency.py                                      # p50 and p95 with nothing broken
 ```
 
-Each command starts its own sandbox and takes it down when it's done. `experiments.py` runs up to 11 at once, which takes about 6 GB of memory; name a few experiments, or a `--group`, on a smaller computer. Run `latency.py` with nothing else going on.
+Each command starts its own sandbox and takes it down when it's done. `experiments.py` runs up to 11 at once, which takes about 4 GB of memory; name a few experiments, or a `--group`, on a smaller computer. Run `latency.py` with nothing else going on.
 
 Results are printed, and saved in `chaos/results/` (ignored by git) with the API's log.
 
