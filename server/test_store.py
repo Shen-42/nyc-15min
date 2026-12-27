@@ -97,3 +97,71 @@ def test_outages_become_store_errors():
     store, _ = make_store(lambda r: httpx.Response(500, text="oops"))
     with pytest.raises(StoreError):
         store.list_places(USER)
+
+
+CALLS = {
+    "list_places": lambda s: s.list_places(USER),
+    "count_places": lambda s: s.count_places(USER),
+    "add_place": lambda s: s.add_place(USER, "Home", 40.78, -73.97),
+    "delete_place": lambda s: s.delete_place(USER, "22222222-2222-2222-2222-222222222222"),
+    "get_profile": lambda s: s.get_profile(USER),
+    "save_first_profile": lambda s: s.save_profile(USER, {}, "walk", 0),
+    "save_profile": lambda s: s.save_profile(USER, {}, "walk", 1),
+    "delete_user": lambda s: s.delete_user(USER),
+}
+
+
+@pytest.mark.parametrize("call", CALLS)
+def test_a_page_in_place_of_data_is_an_outage(call):
+    """F06 in chaos/FAULTS.md: a 200 was trusted, whatever came with it."""
+    store, _ = make_store(lambda r: httpx.Response(200, text="<html>Down for maintenance</html>"))
+    with pytest.raises(StoreError):
+        CALLS[call](store)
+
+
+@pytest.mark.parametrize("body", [{"message": "maintenance"}, ["x"], [{"other": 1}], None])
+@pytest.mark.parametrize("call", ["list_places", "add_place", "delete_place", "get_profile", "save_first_profile", "save_profile"])
+def test_json_of_another_shape_is_an_outage(call, body):
+    store, _ = make_store(lambda r: httpx.Response(200, json=body))
+    with pytest.raises(StoreError):
+        CALLS[call](store)
+
+
+@pytest.mark.parametrize("call", [c for c in CALLS if c != "save_first_profile"])
+def test_a_conflict_nobody_expects_is_an_outage(call):
+    """F07 in chaos/FAULTS.md: deleting an account said it was done, with nothing deleted."""
+    store, _ = make_store(lambda r: httpx.Response(409, json=[]))
+    with pytest.raises(StoreError):
+        CALLS[call](store)
+
+
+def test_deleting_an_account_that_is_gone_is_done():
+    """F14 in chaos/FAULTS.md: the first answer was lost, and every later try failed."""
+    store, _ = make_store(lambda r: httpx.Response(404, json={"code": 404, "error_code": "user_not_found", "msg": "User not found"}))
+    store.delete_user(USER)
+
+
+@pytest.mark.parametrize("body", [{"message": "no Route matched"}, ["x"], None])
+def test_another_404_doesnt_mean_the_account_is_gone(body):
+    store, _ = make_store(lambda r: httpx.Response(404, json=body))
+    with pytest.raises(StoreError):
+        store.delete_user(USER)
+
+
+def test_saving_a_place_again_with_its_id_gives_back_the_saved_one():
+    """F13 in chaos/FAULTS.md: the first answer was lost, and the second try made a copy."""
+    row = {"id": "33333333-3333-3333-3333-333333333333", "name": "Home", "lat": 40.78, "lng": -73.97, "created_at": "x"}
+
+    def handler(request):
+        if request.method == "POST":
+            assert json.loads(request.content)["id"] == row["id"]
+            return httpx.Response(409, json={"code": "23505"})
+        assert request.url.params["id"] == f"eq.{row['id']}" and request.url.params["user_id"] == f"eq.{USER}"
+        return httpx.Response(200, json=found)
+
+    store, _ = make_store(handler)
+    found = [row]
+    assert store.add_place(USER, "Home", 40.78, -73.97, row["id"]) == row
+    found = []  # someone else's place has that id
+    with pytest.raises(StoreError):
+        store.add_place(USER, "Home", 40.78, -73.97, row["id"])

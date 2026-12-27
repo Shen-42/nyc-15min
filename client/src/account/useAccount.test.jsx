@@ -1,0 +1,96 @@
+import { act, cleanup, renderHook } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+// Supabase's client, as far as useAccount uses it.
+const auth = vi.hoisted(() => ({}));
+vi.mock("./supabase", () => ({
+  authEnabled: true,
+  neededAtStart: () => true,
+  loadSupabase: async () => ({ auth }),
+  supabaseReady: Promise.resolve({ auth }),
+}));
+const { useAccount } = await import("./useAccount");
+
+const SESSION = { access_token: "t1", user: { id: "u1" } };
+let follow; // what Supabase calls when the session changes
+let answers; // status codes from the API, in turn; 200 once they run out
+
+beforeEach(() => {
+  answers = [];
+  vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: answers.shift() ?? 200 })));
+  Object.assign(auth, {
+    getSession: vi.fn(async () => ({ data: { session: SESSION } })),
+    onAuthStateChange: (callback) => {
+      follow = callback;
+      return { data: { subscription: { unsubscribe() {} } } };
+    },
+    refreshSession: vi.fn(),
+    // Supabase keeps the session if it can't be told, unless it's asked to forget it here only.
+    signOut: vi.fn(async () => {
+      follow("SIGNED_OUT", null);
+      return { error: null };
+    }),
+  });
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+async function signedIn() {
+  const hook = renderHook(() => useAccount());
+  await act(async () => {});
+  expect(hook.result.current.session).toBe(SESSION);
+  return hook.result;
+}
+
+it("signs this browser out while Supabase is down", async () => {
+  // F08 in chaos/FAULTS.md: nothing happened, and nothing was said.
+  const account = await signedIn();
+  auth.signOut.mockImplementation(async ({ scope } = {}) => {
+    if (scope !== "local") return { error: new Error("Failed to fetch") };
+    follow("SIGNED_OUT", null);
+    return { error: null };
+  });
+  await act(() => account.current.signOut());
+  expect(account.current.session).toBeNull();
+  expect(account.current.notice.text).toMatch(/other devices/);
+});
+
+it("signs out everywhere when Supabase is up", async () => {
+  const account = await signedIn();
+  await act(() => account.current.signOut());
+  expect(auth.signOut).toHaveBeenCalledTimes(1);
+  expect(account.current.session).toBeNull();
+  expect(account.current.notice).toBeNull();
+});
+
+const outage = { data: { session: null }, error: Object.assign(new Error("Failed to fetch"), { name: "AuthRetryableFetchError", status: 0 }) };
+const refused = { data: { session: null }, error: Object.assign(new Error("Refresh Token Not Found"), { name: "AuthApiError", status: 400 }) };
+
+it.each([
+  ["can't be reached", outage],
+  ["answers 500", { data: { session: null }, error: Object.assign(new Error("oops"), { name: "AuthApiError", status: 500 }) }],
+  ["answers 429", { data: { session: null }, error: Object.assign(new Error("slow down"), { name: "AuthApiError", status: 429 }) }],
+])("doesn't call a session expired when the sign-in service %s", async (_, answer) => {
+  // F15 in chaos/FAULTS.md
+  const account = await signedIn();
+  auth.refreshSession.mockResolvedValue(answer);
+  answers = [401];
+  const res = await act(() => account.current.authFetch("/api/saved-places"));
+  expect(res.status).toBe(503);
+  expect((await res.json()).detail).toMatch(/Couldn't check your sign-in/);
+  expect(auth.signOut).not.toHaveBeenCalled();
+  expect(account.current.session).toBe(SESSION);
+  expect(account.current.notice).toBeNull();
+});
+
+it("still signs out when the session really expired", async () => {
+  const account = await signedIn();
+  auth.refreshSession.mockResolvedValue(refused);
+  answers = [401];
+  await act(() => account.current.authFetch("/api/saved-places"));
+  expect(account.current.session).toBeNull();
+  expect(account.current.notice.text).toMatch(/session expired/);
+});

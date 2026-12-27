@@ -32,6 +32,7 @@ from graph import WalkGraph
 from grid import Grid
 from hours import parse_at, status_at
 from modes import NO_RAMP_PENALTY_MIN, SPEEDS, load_no_ramp_nodes, parse_mode
+from pausing_redis import PausingRedis
 from rate_limit import RateLimited, RateLimiter, make_counter
 from scoring import parse_weights, score_walk, settings_with_weights
 from shared_cache import fingerprint, make_shared_cache
@@ -106,11 +107,24 @@ def peak_memory_mb():
     return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1e6  # macOS: bytes
 
 
+def read_data(path, read):
+    """read(path), or None if there's nothing there or it's damaged. A damaged
+    file is treated like a missing one: the API starts without it, instead of
+    not starting at all."""
+    if not path.exists():
+        return None
+    try:
+        return read(path)
+    except Exception as err:
+        print(f"Couldn't read {path.name}, starting without it: {type(err).__name__}: {err}")
+        return None
+
+
 @asynccontextmanager
 async def lifespan(app):
     global walk_graph, boroughs, islands, empty_land, waterways, water_labels, land, water, parks, amenities, places_index, amenity_by_id, ramp_penalty, grid, shared_cache
-    if AMENITIES_FILE.exists():
-        amenities = load_amenities(AMENITIES_FILE)
+    if (found := read_data(AMENITIES_FILE, load_amenities)) is not None:
+        amenities = found
         places_index = PlaceIndex(amenities)
         for place in amenities:
             del place["nodes"]  # now in the index's arrays; no need to hold them twice
@@ -119,19 +133,20 @@ async def lifespan(app):
         print(f"Loaded {len(amenities):,} places ({with_hours:,} with opening hours)")
     else:
         print(f"No places file at {AMENITIES_FILE}. Run: python scripts/build_amenities.py")
-    if WATER_FILE.exists():
-        water = Outlines(load_water(WATER_FILE))
+    if (found := read_data(WATER_FILE, load_water)) is not None:
+        water = Outlines(found)
         print(f"Loaded {len(water)} lakes and ponds")
     else:
         print(f"No water file at {WATER_FILE}. Run: python scripts/build_water.py")
-    if WATERWAYS_FILE.exists():
-        named = load_waterways(WATERWAYS_FILE)
+    if (named := read_data(WATERWAYS_FILE, load_waterways)) is not None:
         areas = ("Polygon", "MultiPolygon")
         waterways = Outlines([(n, s) for n, s, _ in named if s.geom_type in areas])
         water_labels = NearestName([item for item in named if item[1].geom_type not in areas], land=big_land())
         print(f"Loaded {len(waterways)} named water areas and {len(water_labels)} river lines and bay labels")
-    if PARKS_FILE.exists():
-        parks = Outlines(load_parks(PARKS_FILE))
+    else:
+        print(f"No waterways file at {WATERWAYS_FILE}. Rivers won't be named. Run: python scripts/build_water.py")
+    if (found := read_data(PARKS_FILE, load_parks)) is not None:
+        parks = Outlines(found)
         print(f"Loaded {len(parks)} parks")
     else:
         print(f"No parks file at {PARKS_FILE}. Run: python scripts/build_amenities.py")
@@ -141,18 +156,18 @@ async def lifespan(app):
     land = shapely.make_valid(unary_union(list(by_name.values())))
     if len(water):
         land = land.difference(unary_union([shape for _, shape in water]))
-    if RAMPS_FILE.exists():
-        ramp_penalty = {n: NO_RAMP_PENALTY_MIN for n in load_no_ramp_nodes(RAMPS_FILE)}
+    if (found := read_data(RAMPS_FILE, load_no_ramp_nodes)) is not None:
+        ramp_penalty = {n: NO_RAMP_PENALTY_MIN for n in found}
         print(f"Loaded {len(ramp_penalty):,} corners with no curb ramp")
     else:
         print(f"No ramps file at {RAMPS_FILE}. Wheelchair mode will only be slower. Run: python scripts/build_ramps.py")
-    grid = Grid.from_dir(DATA_DIR)
+    grid = read_data(DATA_DIR, Grid.from_dir)
     if grid is not None:
         print(f"Loaded the grid: {len(grid):,} squares outside parks in {', '.join(grid.boroughs)}")
     else:
         print(f"No grid files in {DATA_DIR}. Run: python scripts/build_grid.py")
-    if GRAPH_FILE.exists():
-        walk_graph = WalkGraph.from_file(GRAPH_FILE)
+    if (found := read_data(GRAPH_FILE, WalkGraph.from_file)) is not None:
+        walk_graph = found
         print(f"Loaded walking graph: {len(walk_graph):,} nodes, {walk_graph.edge_count:,} edges")
         empty_land = Outlines(empty_islands(walk_graph.lat, walk_graph.lng))
         print(f"Found {len(empty_land)} islands with no streets")
@@ -297,14 +312,16 @@ def require_graph():
     if walk_graph is None:
         raise HTTPException(
             status_code=503,
-            detail="Walking graph not built yet. Run: python scripts/build_graph.py",
+            detail="Searching isn't available right now. Try again later.",
         )
     return walk_graph
 
 
 @app.get("/api/health")
-def health():
-    """Lets the front end check that the server is up."""
+async def health():
+    """Lets the front end check that the server is up. async, so it answers
+    even while other requests hold every thread: Render restarts the API when
+    this doesn't."""
     return {"status": "ok", "version": app.version, "data_release": DATA_RELEASE, "graph_loaded": walk_graph is not None}
 
 
@@ -395,7 +412,8 @@ def connect_redis():
         return None
     import redis
 
-    return redis.from_url(url, socket_timeout=0.5, socket_connect_timeout=0.5)
+    client = redis.from_url(url, socket_timeout=0.5, socket_connect_timeout=0.5)
+    return PausingRedis(client, (redis.ConnectionError, redis.TimeoutError))
 
 
 redis_client = connect_redis()

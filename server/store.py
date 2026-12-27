@@ -46,8 +46,14 @@ class MemoryStore:
     def count_places(self, user_id):
         return sum(1 for p in self.places.values() if p["user_id"] == user_id)
 
-    def add_place(self, user_id, name, lat, lng):
-        row = {"id": str(uuid.uuid4()), "user_id": user_id, "name": name, "lat": lat, "lng": lng, "created_at": now()}
+    def get_place(self, user_id, place_id):
+        row = self.places.get(place_id)
+        return public(row) if row and row["user_id"] == user_id else None
+
+    def add_place(self, user_id, name, lat, lng, place_id=None):
+        if place_id in self.places:
+            return self.get_place(user_id, place_id)
+        row = {"id": place_id or str(uuid.uuid4()), "user_id": user_id, "name": name, "lat": lat, "lng": lng, "created_at": now()}
         self.places[row["id"]] = row
         return public(row)
 
@@ -79,9 +85,25 @@ class MemoryStore:
         return {"profiles": len(self.profiles), "saved_places": len(self.places)}
 
 
+PLACE_COLUMNS = ("id", "name", "lat", "lng", "created_at")
+PROFILE_COLUMNS = ("weights", "mode", "version", "updated_at")
+
+
 def public(row):
     """A saved place as the API returns it (no user id)."""
-    return {k: row[k] for k in ("id", "name", "lat", "lng", "created_at")}
+    return {k: row[k] for k in PLACE_COLUMNS}
+
+
+def read_rows(res, columns):
+    """The rows in Supabase's answer, with these columns. StoreError if it's
+    anything else: a page from a proxy can come with a 200 too."""
+    try:
+        rows = res.json()
+        if not isinstance(rows, list):
+            raise ValueError("not a list of rows")
+        return [{k: row[k] for k in columns} for row in rows]
+    except (ValueError, TypeError, KeyError) as err:
+        raise StoreError(f"Unreadable answer from Supabase: {err!r}: {res.text[:200]}") from None
 
 
 class SupabaseStore:
@@ -94,15 +116,25 @@ class SupabaseStore:
             self.headers["Authorization"] = f"Bearer {secret_key}"
         self.client = client or httpx.Client(timeout=10)
 
-    def _request(self, method, path, **kwargs):
+    def _request(self, method, path, conflict_ok=False, missing_ok=False, **kwargs):
+        """Supabase's answer. StoreError if it failed. With conflict_ok a 409
+        is returned too, and with missing_ok a 404, for the caller to handle."""
+        expected = {409: conflict_ok, 404: missing_ok}
         headers = {**self.headers, **kwargs.pop("headers", {})}
         try:
             res = self.client.request(method, f"{self.url}{path}", headers=headers, **kwargs)
         except httpx.HTTPError as err:
             raise StoreError(f"Supabase unreachable: {err}") from None
-        if res.status_code >= 400 and res.status_code != 409:
+        if res.status_code >= 400 and not expected.get(res.status_code):
             raise StoreError(f"Supabase {method} {path}: {res.status_code} {res.text[:200]}")
         return res
+
+    def _saved(self, res, columns):
+        """The one row a save gives back."""
+        rows = read_rows(res, columns)
+        if not rows:
+            raise StoreError("Supabase answered a save without the saved row")
+        return rows[0]
 
     def _count(self, table, filters=None):
         res = self._request(
@@ -111,7 +143,10 @@ class SupabaseStore:
             params={"select": "*", **(filters or {})},
             headers={"Prefer": "count=exact", "Range": "0-0"},
         )
-        return int(res.headers.get("content-range", "*/0").split("/")[-1])
+        try:
+            return int(res.headers["content-range"].split("/")[-1])
+        except (KeyError, ValueError):
+            raise StoreError(f"No count in Supabase's answer: {res.text[:200]}") from None
 
     def list_places(self, user_id):
         res = self._request(
@@ -119,19 +154,38 @@ class SupabaseStore:
             "/rest/v1/saved_places",
             params={"user_id": f"eq.{user_id}", "select": "id,name,lat,lng,created_at", "order": "created_at.asc"},
         )
-        return res.json()
+        return read_rows(res, PLACE_COLUMNS)
 
     def count_places(self, user_id):
         return self._count("saved_places", {"user_id": f"eq.{user_id}"})
 
-    def add_place(self, user_id, name, lat, lng):
+    def get_place(self, user_id, place_id):
+        res = self._request(
+            "GET",
+            "/rest/v1/saved_places",
+            params={"id": f"eq.{place_id}", "user_id": f"eq.{user_id}", "select": "id,name,lat,lng,created_at"},
+        )
+        rows = read_rows(res, PLACE_COLUMNS)
+        return rows[0] if rows else None
+
+    def add_place(self, user_id, name, lat, lng, place_id=None):
+        row = {"user_id": user_id, "name": name, "lat": lat, "lng": lng}
+        if place_id:
+            row["id"] = place_id
         res = self._request(
             "POST",
             "/rest/v1/saved_places",
-            json={"user_id": user_id, "name": name, "lat": lat, "lng": lng},
+            conflict_ok=place_id is not None,
+            json=row,
             headers={"Prefer": "return=representation"},
         )
-        return public(res.json()[0])
+        if res.status_code == 409:
+            # Saved by an earlier try whose answer was lost.
+            saved = self.get_place(user_id, place_id)
+            if saved is None:
+                raise StoreError("Supabase POST /rest/v1/saved_places: 409 for a place this user doesn't have")
+            return saved
+        return self._saved(res, PLACE_COLUMNS)
 
     def delete_place(self, user_id, place_id):
         res = self._request(
@@ -140,7 +194,7 @@ class SupabaseStore:
             params={"id": f"eq.{place_id}", "user_id": f"eq.{user_id}"},
             headers={"Prefer": "return=representation"},
         )
-        return bool(res.json())
+        return bool(read_rows(res, ("id",)))
 
     def get_profile(self, user_id):
         res = self._request(
@@ -148,7 +202,7 @@ class SupabaseStore:
             "/rest/v1/profiles",
             params={"user_id": f"eq.{user_id}", "select": "weights,mode,version,updated_at"},
         )
-        rows = res.json()
+        rows = read_rows(res, PROFILE_COLUMNS)
         return rows[0] if rows else None
 
     def save_profile(self, user_id, weights, mode, version):
@@ -159,6 +213,7 @@ class SupabaseStore:
             res = self._request(
                 "POST",
                 "/rest/v1/profiles",
+                conflict_ok=True,
                 json={"user_id": user_id, **body},
                 headers={"Prefer": "return=representation"},
             )
@@ -173,16 +228,22 @@ class SupabaseStore:
                 json=body,
                 headers={"Prefer": "return=representation"},
             )
-            if not res.json():
+            if not read_rows(res, PROFILE_COLUMNS):
                 raise Conflict(self.get_profile(user_id))
-        row = res.json()[0]
-        return {k: row[k] for k in ("weights", "mode", "version", "updated_at")}
+        return self._saved(res, PROFILE_COLUMNS)
 
     def delete_user(self, user_id):
         # The tables cascade from auth.users (on delete cascade), so deleting
         # the sign-in removes the saved places and profile in the same
         # transaction: either all of it goes or none of it does.
-        self._request("DELETE", f"/auth/v1/admin/users/{user_id}")
+        res = self._request("DELETE", f"/auth/v1/admin/users/{user_id}", missing_ok=True)
+        try:
+            answer = res.json()
+        except ValueError:  # a page, so nothing says it was deleted
+            raise StoreError(f"Unreadable answer from Supabase: {res.text[:200]}") from None
+        # Already gone is done: it's what's left after a try whose answer was lost.
+        if res.status_code == 404 and not (isinstance(answer, dict) and answer.get("error_code") == "user_not_found"):
+            raise StoreError(f"Supabase couldn't delete a user: 404 {res.text[:200]}")
 
     def stats(self):
         return {"profiles": self._count("profiles"), "saved_places": self._count("saved_places")}

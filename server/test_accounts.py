@@ -4,6 +4,10 @@ Tokens are signed with a key made here, standing in for Supabase's, and data
 is kept in memory, so these run without a Supabase project.
 """
 
+import http.client
+import inspect
+import io
+import json
 import time
 import uuid
 
@@ -14,9 +18,11 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi.testclient import TestClient
 
 import accounts
+import auth as auth_module
 import main
-from auth import SupabaseAuth
+from auth import AuthUnavailable, SupabaseAuth
 from scoring import CATEGORY_SETTINGS
+from slots import Slots
 from store import MAX_PLACES, MemoryStore
 
 URL = "https://test.supabase.co"
@@ -27,7 +33,7 @@ WEIGHTS = {c: s["weight"] for c, s in CATEGORY_SETTINGS.items()}
 HOME = {"name": "Home", "lat": 40.7831, "lng": -73.9712}
 
 
-def token(user, key=KEY, expires_in=3600, issuer=f"{URL}/auth/v1"):
+def token(user, key=KEY, expires_in=3600, issuer=f"{URL}/auth/v1", kid=None):
     claims = {
         "sub": user,
         "email": f"{user[:6]}@example.com",
@@ -36,7 +42,7 @@ def token(user, key=KEY, expires_in=3600, issuer=f"{URL}/auth/v1"):
         "iss": issuer,
         "exp": int(time.time()) + expires_in,
     }
-    return jwt.encode(claims, key, algorithm="ES256")
+    return jwt.encode(claims, key, algorithm="ES256", headers={"kid": kid} if kid else None)
 
 
 # A bare TestClient looks like a bot (traffic.py).
@@ -139,6 +145,18 @@ def test_place_limit(client):
     assert res.status_code == 422 and str(MAX_PLACES) in res.json()["detail"]
 
 
+def test_saving_a_place_twice_with_the_same_id_keeps_one(client):
+    """F13 in chaos/FAULTS.md. Also when it was the last one that fit."""
+    for i in range(MAX_PLACES - 1):
+        client.store.add_place(ALICE, f"Spot {i}", 40.78, -73.97)
+    body = {**HOME, "id": str(uuid.uuid4())}
+    first, second = (client.post("/api/saved-places", json=body, headers=signed_in(ALICE)) for _ in range(2))
+    assert first.status_code == second.status_code == 201 and first.json() == second.json()
+    assert first.json()["id"] == body["id"]
+    assert len(client.store.list_places(ALICE)) == MAX_PLACES
+    assert client.post("/api/saved-places", json={**HOME, "id": "nope"}, headers=signed_in(ALICE)).status_code == 422
+
+
 def test_removing_a_made_up_id_is_a_404(client):
     assert client.delete("/api/saved-places/not-an-id", headers=signed_in(ALICE)).status_code == 404
 
@@ -233,3 +251,115 @@ def test_made_up_tokens_are_rate_limited_by_address(client, monkeypatch):
         assert client.get("/api/me", headers=garbage).status_code == 401
     assert client.get("/api/me", headers=garbage).status_code == 429
     main.rate_limiter.counter.clear()
+
+
+# ---- Supabase in trouble (chaos/FAULTS.md) ----
+
+
+def busy(client, monkeypatch, name):
+    """Every slot for one kind of call to Supabase is taken by a call that hangs."""
+    slots = Slots(most=1, wait_s=0.01)
+    monkeypatch.setattr(accounts, name, slots)
+    return slots.slot()
+
+
+def test_health_never_waits_for_a_free_thread():
+    """F01: requests stuck on Supabase took every thread, and Render restarts
+    an API whose health check doesn't answer."""
+    assert inspect.iscoroutinefunction(main.health)
+
+
+@pytest.mark.parametrize("name, path", [("auth_slots", "/api/me"), ("store_slots", "/api/saved-places")])
+def test_only_so_many_requests_wait_on_supabase(client, monkeypatch, name, path):
+    """F01: the rest are told to try again at once."""
+    with busy(client, monkeypatch, name):
+        res = client.get(path, headers=signed_in(ALICE))
+        assert res.status_code == 503 and "Try again in a minute" in res.json()["detail"]
+    assert client.get(path, headers=signed_in(ALICE)).status_code == 200  # the slot is free again
+
+
+def test_requests_dont_queue_for_keys_that_cant_be_downloaded(monkeypatch):
+    """F01: each one waited for the one before it, 30 seconds at a time."""
+    tries = []
+
+    def hang(*args, timeout, **kwargs):
+        tries.append(timeout)
+        raise TimeoutError("timed out")
+
+    monkeypatch.setattr("urllib.request.OpenerDirector.open", hang)
+    auth = SupabaseAuth(URL, "unused")
+    for _ in range(5):
+        with pytest.raises(AuthUnavailable):
+            auth.verify(token(ALICE))
+    assert tries == [10]
+
+
+def published(monkeypatch, *answers):
+    """SupabaseAuth with these answers from the address of its public keys, in turn."""
+    left = list(answers)
+
+    def open_url(*args, **kwargs):
+        answer = left.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return io.BytesIO(answer)
+
+    monkeypatch.setattr("urllib.request.OpenerDirector.open", open_url)
+    return SupabaseAuth(URL, "unused")
+
+
+KEY_SET = json.dumps({"keys": [{**json.loads(jwt.algorithms.ECAlgorithm.to_jwk(KEY.public_key())), "kid": "k1", "use": "sig"}]}).encode()
+
+
+@pytest.mark.parametrize(
+    "answer", [TimeoutError("timed out"), ConnectionResetError("reset"), http.client.IncompleteRead(b""), b"<html>", b"[]", b"{}", b'{"keys": []}']
+)
+def test_no_public_keys_is_an_outage_not_a_bad_token(client, monkeypatch, answer):
+    """F04: the 401 signed people out, though nothing was wrong with their token."""
+    auth = published(monkeypatch, answer, KEY_SET)
+    monkeypatch.setattr(accounts, "auth", auth)
+    good = {"Authorization": f"Bearer {token(ALICE, kid='k1')}"}
+    res = client.get("/api/me", headers=good)
+    assert res.status_code == 503 and "Couldn't check your sign-in" in res.json()["detail"]
+    assert client.get("/api/me", headers={"Authorization": "Bearer made-up"}).status_code == 401
+    auth.keys.retry_at = 0  # a few seconds later
+    assert client.get("/api/me", headers=good).status_code == 200
+
+
+def test_with_keys_a_token_signed_by_someone_else_is_still_refused(client, monkeypatch):
+    monkeypatch.setattr(accounts, "auth", published(monkeypatch, KEY_SET))
+    for made_up in (token(ALICE, key=STRANGER_KEY, kid="k1"), token(ALICE, kid="another")):
+        assert client.get("/api/me", headers={"Authorization": f"Bearer {made_up}"}).status_code == 401
+
+
+def old_style(monkeypatch, handler):
+    """Accounts on a project that still signs with HS256, where Supabase is asked about each token."""
+    monkeypatch.setattr(auth_module.httpx, "get", handler)
+    return {"Authorization": "Bearer " + jwt.encode({"sub": ALICE}, "a-shared-secret-of-enough-length!", algorithm="HS256")}
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [httpx.Response(500), httpx.Response(429), httpx.Response(200, text="<html>"), httpx.Response(200, json=[]), httpx.Response(200, json={"message": "x"}), httpx.ConnectError("down")],
+)
+def test_supabase_unable_to_check_an_old_token_is_an_outage(client, monkeypatch, answer):
+    """F05: it said the session had expired, or was a 500."""
+
+    def get(*args, **kwargs):
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    res = client.get("/api/me", headers=old_style(monkeypatch, get))
+    assert res.status_code == 503 and "Couldn't check your sign-in" in res.json()["detail"]
+
+
+@pytest.mark.parametrize("status", [401, 403])
+def test_an_old_token_supabase_refuses_is_still_refused(client, monkeypatch, status):
+    res = client.get("/api/me", headers=old_style(monkeypatch, lambda *a, **k: httpx.Response(status, json={})))
+    assert res.status_code == 401 and "expired" in res.json()["detail"]
+
+
+def test_an_old_token_supabase_accepts_works(client, monkeypatch):
+    res = client.get("/api/me", headers=old_style(monkeypatch, lambda *a, **k: httpx.Response(200, json={"id": ALICE, "email": "a@example.com"})))
+    assert res.status_code == 200 and res.json()["id"] == ALICE

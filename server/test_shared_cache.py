@@ -1,3 +1,7 @@
+import gzip
+
+import pytest
+
 from shared_cache import EXPIRE_DAYS, SharedCache, fingerprint
 
 
@@ -54,6 +58,23 @@ def test_redis_down_means_no_cache_not_an_error(capsys):
     assert cache.get("walk:15.0:42") is None
     cache.set("walk:15.0:42", AREA)  # doesn't raise
     assert capsys.readouterr().out.count("unavailable") == 1  # warned once, not twice
+
+
+@pytest.mark.parametrize(
+    "bad", [b"not gzip", gzip.compress(b'{"type":"Polygon"}' * 9)[:20], gzip.compress(b"{"), gzip.compress(b'"hello"'), gzip.compress(b'{"type":"Point"}')]
+)
+def test_a_damaged_area_is_drawn_again_and_replaced(bad, capsys):
+    """F03 in chaos/FAULTS.md: it was a 500 for that spot until the value expired."""
+    redis = FakeRedis()
+    cache = SharedCache(redis, "v1")
+    cache.set("walk:15.0:42", AREA)
+    [key] = redis.values
+    redis.values[key] = bad
+    assert cache.get("walk:15.0:42") is None
+    assert (cache.hits, cache.misses) == (0, 1)
+    assert "Damaged area" in capsys.readouterr().out
+    cache.set("walk:15.0:42", AREA)
+    assert cache.get("walk:15.0:42") == AREA
 
 
 def test_fingerprint_changes_when_any_input_file_changes(tmp_path):

@@ -32,6 +32,8 @@ export default function AdminPanel({ authFetch }) {
       } else {
         setRefresh({ kind: "error", text: await errorText(res) });
       }
+    } catch {
+      setRefresh({ kind: "error", text: "Couldn't reach the server. Try again in a minute." });
     } finally {
       setBusy(false);
     }

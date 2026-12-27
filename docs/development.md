@@ -34,6 +34,8 @@ server/                    FastAPI API
   main.py                  routes, caching, timing
   rate_limit.py            per-visitor rate limit, in Redis or memory
   graph.py                 walking graph as NumPy arrays, nearest node, Dijkstra (scipy)
+  pausing_redis.py         leaves Redis alone for a few seconds after it fails
+  slots.py                 how many requests may wait on Supabase at once
   shared_cache.py          walking areas saved in Redis, so they outlive the API sleeping
   walk_area.py             builds the shaded walking area
   amenities.py             which places a walk reaches
@@ -51,6 +53,7 @@ server/                    FastAPI API
   data/                    the map data, from a GitHub release (not in git)
   data-release.json        which release the map data comes from, with each file's fingerprint
   test_*.py                tests
+chaos/                     breaks the site's dependencies on purpose, in a Docker sandbox
 supabase/schema.sql        the account tables, to paste into Supabase's SQL editor
 render.yaml                Render setup for all three services
 .github/workflows/         tests, monthly data refresh, Supabase keep-alive
@@ -176,6 +179,8 @@ The server tests cover:
 - unexpected errors: a crashing route answers with a plain message and a request id, keeps its security headers, and leaks nothing; bad input comes back as one sentence
 
 The site tests (Vitest, with jsdom standing in for the browser) cover the 70-second timeout, retrying the shaded area once, readable messages for every kind of failure, the **Try again** button and its focus, the crash screens, decoding the grid files, and finding the borough a spot is in. `App.test.jsx` runs the whole page with a mock in place of the map. It checks that a shared link's settings are never saved to the browser or the account, that old links still open with the visitor's own settings, and that wheelchair mode is in a link only when its box is ticked. `App.loading.test.jsx` checks that searching works while the map downloads and when it can't be downloaded.
+
+`chaos/` tests what neither can: the whole site in Docker with its dependencies killed, slowed, or answering nonsense. It isn't part of the GitHub Actions tests. See [chaos/README.md](../chaos/README.md).
 
 ## Deploy (Render, free plan)
 

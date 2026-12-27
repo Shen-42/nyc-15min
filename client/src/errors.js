@@ -11,10 +11,33 @@ export async function errorText(res, fallback) {
   return `The request didn't work (error ${res.status}).`;
 }
 
-// The message for a request that never got an answer.
+// An answer that came with a 200 but isn't what was asked for, such as a page
+// from something between the site and the API.
+export class UnreadableAnswer extends Error {
+  name = "UnreadableAnswer";
+}
+
+// The body of an answer from /api/places. The panel would crash without a score.
+export async function readScore(res) {
+  const data = await res.json().catch((err) => {
+    if (err.name === "SyntaxError") throw new UnreadableAnswer();
+    throw err; // cut off, or out of time
+  });
+  if (!Array.isArray(data?.amenities) || !Array.isArray(data.score?.categories)) throw new UnreadableAnswer();
+  return data;
+}
+
+// The message for a request that never got an answer, or not a readable one.
 export function failureText(err) {
+  if (err?.name === "UnreadableAnswer") return "Something went wrong on our side (unreadable answer). Try again in a minute.";
   if (err?.name === "TimeoutError") return "The server took too long to answer. It may still be waking up.";
   return "Can't reach the server. Check your connection, then try again.";
+}
+
+// The same for the score map's files, which the site serves itself.
+export function mapDataText(err) {
+  if (err?.name === "TimeoutError") return "The map data took too long to load. Check your connection, then try again.";
+  return err instanceof TypeError ? failureText(err) : err.message;
 }
 
 // Whether trying the same request again could help. A 422 (water, a park,

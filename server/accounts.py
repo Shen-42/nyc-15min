@@ -29,9 +29,10 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from auth import AuthError, SupabaseAuth
+from auth import AuthError, AuthUnavailable, SupabaseAuth
 from modes import parse_mode
 from scoring import CATEGORY_SETTINGS, MAX_IMPORTANCE
+from slots import Busy, Slots
 from store import MAX_PLACES, Conflict, StoreError, SupabaseStore
 
 router = APIRouter()
@@ -43,6 +44,9 @@ admin_ids = set()
 usage = None
 rate_check = None  # main.check_rate_limit
 ip_of = None  # main.client_ip
+# Apart, so that slow tables don't keep anyone from being recognized.
+auth_slots = Slots()
+store_slots = Slots()
 github = {"token": None, "repo": "Shen-42/nyc-15min", "workflow": "refresh-data.yml"}
 
 # The same box the search routes accept (main.py): the five boroughs since
@@ -74,7 +78,8 @@ def setup(usage_counter, rate_limit, client_ip):
 
 
 def current_user(request: Request):
-    """The signed-in user, from the Authorization header. 401 if missing or invalid."""
+    """The signed-in user, from the Authorization header. 401 if missing or
+    invalid, 503 if Supabase can't be asked."""
     if auth is None or store is None:
         raise HTTPException(status_code=503, detail="Accounts aren't set up on this server.")
     # Counted by address before the token is checked, so made-up tokens are
@@ -85,7 +90,11 @@ def current_user(request: Request):
     if not header.lower().startswith("bearer "):
         raise HTTPException(status_code=401, detail="Sign in to continue.", headers={"WWW-Authenticate": "Bearer"})
     try:
-        user = auth.verify(header[7:].strip())
+        with auth_slots.slot():
+            user = auth.verify(header[7:].strip())
+    except (AuthUnavailable, Busy) as err:
+        print(f"Couldn't check a sign-in: {err}")
+        raise HTTPException(status_code=503, detail="Couldn't check your sign-in. Try again in a minute.") from None
     except AuthError as err:
         raise HTTPException(status_code=401, detail=err.message, headers={"WWW-Authenticate": "Bearer"}) from None
     user["role"] = "admin" if user["id"] in admin_ids else "user"
@@ -103,8 +112,9 @@ def require_admin(user=Depends(current_user)):
 def stored(call, *args):
     """Run a store call, turning Supabase outages into a readable 503."""
     try:
-        return call(*args)
-    except StoreError as err:
+        with store_slots.slot():
+            return call(*args)
+    except (StoreError, Busy) as err:
         print(err)
         raise HTTPException(status_code=503, detail="Saving isn't available right now. Try again in a minute.") from None
 
@@ -118,6 +128,9 @@ def me(user=Depends(current_user)):
 
 
 class PlaceIn(BaseModel):
+    # Made by the browser, and the same when it tries again, so that a save
+    # whose answer was lost isn't made twice.
+    id: uuid.UUID | None = None
     name: str
     lat: float
     lng: float
@@ -135,9 +148,12 @@ def add_place(place: PlaceIn, user=Depends(current_user)):
         raise HTTPException(status_code=422, detail="Give the place a name of 1 to 60 characters.")
     if not (LAT_RANGE[0] <= place.lat <= LAT_RANGE[1] and LNG_RANGE[0] <= place.lng <= LNG_RANGE[1]):
         raise HTTPException(status_code=422, detail="That's outside NYC.")
+    place_id = str(place.id) if place.id else None
     if stored(store.count_places, user["id"]) >= MAX_PLACES:
+        if place_id and (saved := stored(store.get_place, user["id"], place_id)):
+            return saved
         raise HTTPException(status_code=422, detail=f"You can save up to {MAX_PLACES} places. Remove one first.")
-    return stored(store.add_place, user["id"], name, round(place.lat, 6), round(place.lng, 6))
+    return stored(store.add_place, user["id"], name, round(place.lat, 6), round(place.lng, 6), place_id)
 
 
 @router.delete("/api/saved-places/{place_id}", status_code=204)

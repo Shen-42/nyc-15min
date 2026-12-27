@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { failureText } from "../errors";
+import { mapDataText } from "../errors";
 import { loadLand } from "./land";
 
 // The boroughs' land (land.js), downloaded once it's needed. land is null
@@ -16,7 +16,7 @@ export function useLand(needed) {
     setLandError(null);
     loadLand().then(
       (loaded) => current && setLand(loaded),
-      (err) => current && setLandError({ text: err instanceof TypeError ? failureText(err) : err.message })
+      (err) => current && setLandError({ text: mapDataText(err) })
     );
     return () => {
       current = false;

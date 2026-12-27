@@ -33,23 +33,50 @@ export function decodeGrid(file) {
   return { meta, cells, gaps: file.gaps, parks: file.parks, water: file.water };
 }
 
+// Give up on a file after this long. The largest is 250 KB, so this is only
+// reached on a connection that's stuck, or too slow for the map to be of use.
+export const FILE_TIMEOUT_MS = 30_000;
+
+const UNREADABLE = "The map data couldn't be read. Try again in a minute.";
+
+// decode(what's in the file), or an error with a readable message if it's not
+// what it should be: a page in its place, say, or half a file.
+export async function readFile(res, decode, message = UNREADABLE) {
+  const file = await res.json().catch((err) => {
+    throw err.name === "SyntaxError" ? new Error(message) : err; // else cut off, or out of time
+  });
+  try {
+    return decode(file);
+  } catch {
+    throw new Error(message);
+  }
+}
+
 const GRID_BASE = `${import.meta.env.BASE_URL}grid/`;
 
 // Which file holds each borough's grid. The names change with the contents,
 // so browsers may keep the files; the index itself is checked every time.
 export async function loadGridIndex(fetchFn = fetch) {
-  const res = await fetchFn(`${GRID_BASE}index.json`, { cache: "no-cache" });
+  const res = await fetchFn(`${GRID_BASE}index.json`, { cache: "no-cache", signal: AbortSignal.timeout(FILE_TIMEOUT_MS) });
   if (!res.ok) throw new Error(`The map data index couldn't be loaded (${res.status}).`);
   // Without the index, Vite's dev server answers with the page itself.
-  return res.json().catch(() => {
-    throw new Error("The map data isn't set up here. Run npm run dev again to copy it in.");
-  });
+  const message = import.meta.env.DEV ? "The map data isn't set up here. Run npm run dev again to copy it in." : UNREADABLE;
+  return readFile(res, checkIndex, message);
+}
+
+function checkIndex(index) {
+  if (!index) throw new Error("empty");
+  return index;
 }
 
 export async function loadBoroughGrid(path, fetchFn = fetch) {
-  const res = await fetchFn(`${GRID_BASE}${path}`);
+  const res = await fetchFn(`${GRID_BASE}${path}`, { signal: AbortSignal.timeout(FILE_TIMEOUT_MS) });
   if (!res.ok) throw new Error(`The map data couldn't be loaded (${res.status}).`);
-  return decodeGrid(await res.json());
+  return readFile(res, (file) => {
+    const grid = decodeGrid(file);
+    combineGrids({ file: grid }); // throws if a part is missing
+    return grid;
+  });
 }
 
 // Every loaded borough's squares and outlines together, for drawing.

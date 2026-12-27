@@ -1,3 +1,4 @@
+import pytest
 from fastapi.testclient import TestClient
 
 from main import app
@@ -340,3 +341,53 @@ def test_nearest_routes_are_rate_limited():
         res = client.get(route, params=times_square)
         assert res.status_code == 429 and "Retry-After" in res.headers
     rate_limiter.counter.clear()
+
+
+@pytest.mark.parametrize(
+    "setting", ["GRAPH_FILE", "AMENITIES_FILE", "PARKS_FILE", "WATER_FILE", "WATERWAYS_FILE", "RAMPS_FILE", "DATA_DIR"]
+)
+def test_a_damaged_data_file_is_left_out(setting, tmp_path, monkeypatch, capsys):
+    """F02 in chaos/FAULTS.md: any one of them stopped the whole API from starting."""
+    import main
+
+    if not main.GRAPH_FILE.exists():
+        pytest.skip("run scripts/get_data.py first")
+    damaged = tmp_path / "grid-damaged.json"
+    damaged.write_text('{"cut sho')
+    for name in ("walk_graph", "amenities", "places_index", "amenity_by_id", "parks", "water", "waterways", "ramp_penalty", "grid"):
+        monkeypatch.setattr(main, name, getattr(main, name))  # put back afterwards
+    monkeypatch.setattr(main, "walk_graph", None)
+    monkeypatch.setattr(main, setting, tmp_path if setting == "DATA_DIR" else damaged)
+    with TestClient(app, headers=BROWSER) as c:
+        assert c.get("/api/health").json()["graph_loaded"] is (setting != "GRAPH_FILE")
+        places = c.get("/api/places", params={"lat": 40.758, "lng": -73.9855})
+        assert places.status_code == (503 if setting == "GRAPH_FILE" else 200)
+    assert "Couldn't read" in (log := capsys.readouterr().out) and "grid-damaged.json" in log
+    main.cached_search.cache_clear()
+    main.cached_area.cache_clear()
+
+
+def test_every_missing_data_file_is_in_the_log(tmp_path, monkeypatch, capsys):
+    """F26 in chaos/FAULTS.md: waterways.json was the one that wasn't."""
+    import main
+
+    names = ["AMENITIES_FILE", "PARKS_FILE", "WATER_FILE", "WATERWAYS_FILE", "RAMPS_FILE", "GRAPH_FILE"]
+    for name in ("walk_graph", "amenities", "places_index", "amenity_by_id", "parks", "water", "waterways", "ramp_penalty", "grid"):
+        monkeypatch.setattr(main, name, getattr(main, name))  # put back afterwards
+    for name in names:
+        monkeypatch.setattr(main, name, tmp_path / getattr(main, name).name)
+    monkeypatch.setattr(main, "DATA_DIR", tmp_path)
+    with TestClient(app, headers=BROWSER):
+        log = capsys.readouterr().out
+    for name in names:
+        assert getattr(main, name).name in log
+
+
+def test_visitors_arent_told_to_build_the_graph(monkeypatch):
+    """F27 in chaos/FAULTS.md."""
+    import main
+
+    monkeypatch.setattr(main, "walk_graph", None)
+    res = client.get("/api/places", params={"lat": 40.758, "lng": -73.9855})
+    assert res.status_code == 503
+    assert res.json()["detail"] == "Searching isn't available right now. Try again later."

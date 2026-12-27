@@ -1,0 +1,178 @@
+import { act, cleanup, render, renderHook, screen } from "@testing-library/react";
+import { useState } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PRESETS } from "../data/profiles";
+import SavedPlaces from "./SavedPlaces";
+import { useAccountData } from "./useAccountData";
+
+const weightsOf = (id) => PRESETS.find((p) => p.id === id).weights;
+const HOME = { id: "p1", name: "Home", lat: 40.7, lng: -73.9, created_at: "2026-12-01" };
+
+let server; // what the account holds: { places, profile }
+let fail; // fail(path, method) returns a Response to answer with instead, or undefined
+
+const json = (body, status = 200) => new Response(JSON.stringify(body), { status });
+const authFetch = vi.fn(async (path, { method = "GET", body } = {}) => {
+  const failure = fail(path, method);
+  if (failure) return failure;
+  if (path === "/api/saved-places") return json({ places: server.places });
+  if (method === "GET") return json({ profile: server.profile });
+  return save(JSON.parse(body));
+});
+function save({ weights, mode, version }) {
+  if (version !== (server.profile?.version ?? 0)) return json({ profile: server.profile }, 409);
+  server.profile = { weights, mode, version: version + 1, updated_at: "x" };
+  return json({ profile: server.profile });
+}
+const account = { session: { user: { id: "u1" } }, authFetch };
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  server = { places: [HOME], profile: { weights: weightsOf("parent"), mode: "walk", version: 1 } };
+  fail = () => undefined;
+  authFetch.mockClear();
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+const wait = (ms) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+async function open() {
+  const hook = renderHook(() => {
+    const [weights, setWeights] = useState(weightsOf("student"));
+    const [mode, setMode] = useState("walk");
+    const [notice, setNotice] = useState(null);
+    return { weights, setWeights, notice, ...useAccountData({ account: { ...account, setNotice }, weights, mode, setWeights, setMode }) };
+  });
+  await wait(0);
+  return hook.result;
+}
+
+describe("while saved places can't be loaded (F09 in chaos/FAULTS.md)", () => {
+  it.each([
+    ["Supabase is down", () => json({ detail: "Saving isn't available right now." }, 503)],
+    ["the answer is garbage", () => new Response("<html>")],
+    ["the answer has no places", () => json({})],
+  ])("says so when %s, and loads them once it's back", async (_, answer) => {
+    fail = answer;
+    const data = await open();
+    expect(data.current.placesError).toBe(true);
+    fail = () => undefined;
+    await wait(30_000);
+    expect(data.current.placesError).toBe(false);
+    expect(data.current.places).toEqual([HOME]);
+    expect(data.current.weights).toEqual(weightsOf("parent"));
+    const asked = authFetch.mock.calls.length;
+    await wait(120_000);
+    expect(authFetch.mock.calls.length).toBe(asked); // and stops asking
+  });
+
+  it("keeps needs chosen in the meantime, and saves them", async () => {
+    fail = () => json({}, 503);
+    const data = await open();
+    act(() => data.current.setWeights(weightsOf("retiree")));
+    fail = () => undefined;
+    await wait(30_000);
+    await wait(1000); // the save, once the page has caught up
+    expect(data.current.weights).toEqual(weightsOf("retiree"));
+    expect(server.profile.weights).toEqual(weightsOf("retiree"));
+  });
+
+  it("doesn't say that nothing is saved", () => {
+    render(<SavedPlaces places={[]} failed onGo={() => {}} onRemove={() => {}} />);
+    expect(screen.queryByText(/Nothing saved yet/)).toBeNull();
+    expect(screen.getByText(/Couldn't load your saved places/)).toBeTruthy();
+  });
+});
+
+describe("while needs can't be saved (F19 in chaos/FAULTS.md)", () => {
+  it.each([
+    ["Supabase is down", () => json({ detail: "Saving isn't available right now." }, 503)],
+    ["the server can't be reached", () => Promise.reject(new TypeError("Failed to fetch"))],
+  ])("says so when %s, and saves them once it's back", async (_, answer) => {
+    const data = await open();
+    fail = (path, method) => (method === "PUT" ? answer() : undefined);
+    act(() => data.current.setWeights(weightsOf("retiree")));
+    await wait(1000);
+    expect(data.current.notice.text).toMatch(/Couldn't save your needs/);
+    await wait(20_000);
+    expect(data.current.notice.text).toMatch(/Couldn't save your needs/);
+    fail = () => undefined;
+    await wait(20_000);
+    await wait(1000);
+    expect(server.profile.weights).toEqual(weightsOf("retiree"));
+    expect(data.current.notice).toBeNull();
+  });
+
+  it("doesn't repeat a save the server refused", async () => {
+    const data = await open();
+    fail = (path, method) => (method === "PUT" ? json({ detail: "Pick at least one kind of place." }, 422) : undefined);
+    act(() => data.current.setWeights(weightsOf("retiree")));
+    await wait(1000);
+    const asked = authFetch.mock.calls.length;
+    await wait(60_000);
+    expect(authFetch.mock.calls.length).toBe(asked);
+    expect(data.current.notice).toBeNull();
+  });
+});
+
+describe("when needs were saved but the answer was lost (F20 in chaos/FAULTS.md)", () => {
+  const lose = (path, method) => {
+    if (method !== "PUT") return undefined;
+    save(JSON.parse(authFetch.mock.lastCall[1].body));
+    return json({ detail: "Saving isn't available right now." }, 503);
+  };
+
+  it("saves the next change, instead of undoing it", async () => {
+    const data = await open();
+    fail = lose;
+    act(() => data.current.setWeights(weightsOf("retiree")));
+    await wait(1000);
+    fail = () => undefined;
+    act(() => data.current.setWeights(weightsOf("student")));
+    await wait(1000);
+    await wait(1000);
+    expect(data.current.weights).toEqual(weightsOf("student"));
+    expect(server.profile.weights).toEqual(weightsOf("student"));
+    expect(data.current.notice).toBeNull();
+  });
+
+  it("saves a change back to what was there before", async () => {
+    const data = await open();
+    fail = lose;
+    act(() => data.current.setWeights(weightsOf("retiree")));
+    await wait(1000);
+    fail = () => undefined;
+    act(() => data.current.setWeights(weightsOf("parent")));
+    await wait(1000);
+    await wait(1000);
+    expect(server.profile.weights).toEqual(weightsOf("parent"));
+    expect(data.current.weights).toEqual(weightsOf("parent"));
+    expect(data.current.notice).toBeNull();
+  });
+
+  it("still shows a change from another tab", async () => {
+    const data = await open();
+    server.profile = { weights: weightsOf("student"), mode: "wheelchair", version: 2, updated_at: "x" };
+    act(() => data.current.setWeights(weightsOf("retiree")));
+    await wait(1000);
+    expect(data.current.weights).toEqual(weightsOf("student"));
+    expect(data.current.notice.text).toMatch(/another tab/);
+  });
+
+  it("takes trying the same change again as saved", async () => {
+    const data = await open();
+    fail = lose;
+    act(() => data.current.setWeights(weightsOf("retiree")));
+    await wait(1000);
+    fail = () => undefined;
+    await wait(20_000);
+    await wait(1000);
+    expect(data.current.weights).toEqual(weightsOf("retiree"));
+    expect(server.profile.version).toBe(2);
+    expect(data.current.notice).toBeNull();
+  });
+});

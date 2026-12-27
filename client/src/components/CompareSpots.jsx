@@ -4,7 +4,7 @@ import Dialog from "../account/Dialog";
 import { CATEGORIES } from "../data/categories";
 import { formatMinutes } from "../data/format";
 import { samePlace } from "../data/recent";
-import { errorText, failureText, worthRetrying } from "../errors";
+import { errorText, failureText, readScore, worthRetrying } from "../errors";
 import Message from "./Message";
 
 // The recent spots to compare the score on screen with, newest first, and the
@@ -56,7 +56,7 @@ function Comparison({ result, recent, settingsUsed }) {
     const show = (next) => current && setAnswer({ query: asked, ...next });
     apiFetch(`/api/places?${asked}`)
       .then(async (res) =>
-        show(res.ok ? { score: (await res.json()).score } : { text: await errorText(res), retry: worthRetrying(res.status) })
+        show(res.ok ? { score: (await readScore(res)).score } : { text: await errorText(res), retry: worthRetrying(res.status) })
       )
       .catch((err) => show({ text: failureText(err), retry: true }));
     return () => {

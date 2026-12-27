@@ -20,17 +20,23 @@ let resolveReady;
 export const supabaseReady = new Promise((resolve) => (resolveReady = resolve));
 let loading = null;
 
+// Supabase's client waits for an answer for as long as it takes. When this
+// runs out, it reports it like any request that failed.
+const REQUEST_TIMEOUT_MS = 15_000;
+const fetchInTime = (url, init) => fetch(url, { ...init, signal: init?.signal ?? AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+
 export function loadSupabase() {
   loading ??= import("@supabase/supabase-js")
     .then(({ createClient }) => {
-      const client = createClient(url, key);
+      const client = createClient(url, key, { global: { fetch: fetchInTime } });
       resolveReady(client);
       return client;
     })
-    .catch((err) => {
-      // The download failed: the next call tries again.
+    .catch((cause) => {
+      // Browsers remember a script that failed to download, so trying again
+      // seldom works without reloading the page. The dialog says to do that.
       loading = null;
-      throw err;
+      throw Object.assign(new Error("Sign-in couldn't be downloaded.", { cause }), { name: "SignInDownloadError" });
     });
   return loading;
 }

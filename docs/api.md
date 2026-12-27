@@ -14,7 +14,7 @@ All routes take `lat`, `lng`, and optionally `minutes` (default 15, at most 30).
 | `GET /api/graph/info` | Node and segment counts |
 | `GET /api/health` | Whether the server is up and the graph is loaded, and `data_release`, the tag of the map data release in use (`null` on locally built data) |
 | `GET /api/me` | The signed-in user's id, email, and role |
-| `GET`, `POST /api/saved-places`; `DELETE /api/saved-places/{id}` | The signed-in user's saved places (at most 50) |
+| `GET`, `POST /api/saved-places`; `DELETE /api/saved-places/{id}` | The signed-in user's saved places (at most 50). `POST` takes an optional `id`, a UUID; sending the same one again returns the place already saved |
 | `GET`, `PUT /api/profile` | The signed-in user's needs profile; `PUT` names the version it started from and gets 409 if it's out of date |
 | `DELETE /api/account` | Deletes the signed-in user's account and data |
 | `GET /api/admin/usage`, `POST /api/admin/refresh` | Admins only: search counts for the last 7 days, and starting the data refresh |

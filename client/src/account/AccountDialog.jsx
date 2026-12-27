@@ -6,6 +6,7 @@ import { errorText } from "./errors";
 // The signed-in person's account (card 13): sign out, the admin panel for
 // admins, and deleting the account. Deleting takes a second step, where
 // "Keep account" is the default and has the focus.
+// savedCount: null if the saved places couldn't be loaded.
 export default function AccountDialog({ open, onClose, account, savedCount, onDeleted }) {
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState(null);
@@ -68,7 +69,7 @@ export default function AccountDialog({ open, onClose, account, savedCount, onDe
           ) : (
             <>
               <p role="alert">
-                Delete your account and {savedCount === 1 ? "1 saved place" : `${savedCount} saved places`}? This can't
+                Delete your account and {savedCount === null ? "your saved places" : savedCount === 1 ? "1 saved place" : `${savedCount} saved places`}? This can't
                 be undone.
               </p>
               {error && <p className="message message--error">{error}</p>}

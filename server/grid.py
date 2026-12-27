@@ -33,9 +33,16 @@ class Grid:
 
     @classmethod
     def from_dir(cls, data_dir):
-        """The grid from data_dir/grid-*.json, or None if there are none."""
-        paths = sorted(Path(data_dir).glob("grid-*.json"))
-        return cls([json.loads(p.read_text()) for p in paths]) if paths else None
+        """The grid from data_dir/grid-*.json, or None if there are none.
+        Raises ValueError if any is damaged: a rank in the city can't leave
+        out a borough."""
+        files = []
+        for path in sorted(Path(data_dir).glob("grid-*.json")):
+            try:
+                files.append(json.loads(path.read_text()))
+            except ValueError as err:
+                raise ValueError(f"{path.name}: {err}") from None
+        return cls(files) if files else None
 
     def __len__(self):
         return len(self.scores)

@@ -5,6 +5,8 @@ import Icon from "./Icon";
 // Typing waits this long after the last key before asking for suggestions.
 const DEBOUNCE_MS = 250;
 const MIN_LETTERS = 3;
+// It normally answers within a second. After this long, say it isn't working.
+const GIVE_UP_MS = 8000;
 
 const STATUS_TEXT = {
   loading: "Searching…",
@@ -65,8 +67,10 @@ export default function AddressSearch({ onPick, point, recent = [], searching = 
       return;
     }
     const controller = new AbortController();
+    let giveUp = null;
     const timer = setTimeout(async () => {
       setStatus("loading");
+      giveUp = setTimeout(() => controller.abort(new DOMException("Address search took too long", "TimeoutError")), GIVE_UP_MS);
       try {
         const found = await findAddresses(query, { signal: controller.signal });
         setResults(found);
@@ -76,10 +80,13 @@ export default function AddressSearch({ onPick, point, recent = [], searching = 
         if (err.name === "AbortError") return; // a newer keystroke took over
         setResults([]);
         setStatus("error");
+      } finally {
+        clearTimeout(giveUp);
       }
     }, DEBOUNCE_MS);
     return () => {
       clearTimeout(timer);
+      clearTimeout(giveUp);
       controller.abort();
     };
   }, [text]);

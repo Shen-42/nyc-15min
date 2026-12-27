@@ -11,12 +11,13 @@
 // It's fetched as data and not imported as code: some browsers remember a
 // script that failed to download, and then trying again never works.
 import { BOROUGHS, isInsidePolygon } from "./city";
+import { FILE_TIMEOUT_MS, readFile } from "./grid";
 import url from "./boroughs.json?url";
 
 export async function loadLand() {
-  const res = await fetch(url);
+  const res = await fetch(url, { signal: AbortSignal.timeout(FILE_TIMEOUT_MS) });
   if (!res.ok) throw new Error(`The map data couldn't be loaded (${res.status}).`);
-  return landFrom(await res.json());
+  return readFile(res, landFrom);
 }
 
 // { boroughs: [{ name, rings }], polygons: every ring }
