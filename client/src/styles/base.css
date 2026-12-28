@@ -61,3 +61,22 @@ summary {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* What the page says without JavaScript (index.html). Hidden otherwise, so it
+   doesn't flash before the map. */
+.no-script {
+  display: none;
+  max-width: 42rem;
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-4);
+}
+
+.no-script > * + * {
+  margin-top: var(--space-4);
+}
+
+@media (scripting: none) {
+  .no-script {
+    display: block;
+  }
+}

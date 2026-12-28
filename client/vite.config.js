@@ -1,5 +1,6 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { sitePages } from "./scripts/pages.mjs";
 
 // Names the live map's two scripts, its code and its worker, in the built page,
 // so that MapPicture.jsx can fetch them ahead. Their names change with each
@@ -15,7 +16,7 @@ const mapScripts = {
 // During development, requests to /api go to the FastAPI server on port 8000.
 // This avoids CORS setup while both run on your machine.
 export default defineConfig({
-  plugins: [react(), mapScripts],
+  plugins: [react(), mapScripts, sitePages],
   server: {
     port: 5173,
     proxy: {

@@ -1,6 +1,7 @@
 import Dialog from "../account/Dialog";
 import { CATEGORY_BY_ID } from "../data/categories";
 import { BOROUGHS } from "../data/city";
+import { formatDay, formatShare } from "../data/format";
 import GapCategory from "./GapCategory";
 
 // "Compare boroughs", from the gap finder: for one category, the share of
@@ -15,8 +16,6 @@ export default function BoroughGaps({ open, onClose, counts, categoryId, onCateg
   }));
   const sum = (key) => rows.reduce((total, row) => total + row[key], 0);
   const city = { name: "New York City", gaps: sum("gaps"), blocks: sum("blocks") };
-  // The day is the same everywhere: without UTC, New York would show the day before.
-  const built = new Date(counts.built).toLocaleDateString("en-US", { dateStyle: "long", timeZone: "UTC" });
 
   return (
     <Dialog open={open} onClose={onClose} title="Compare boroughs">
@@ -35,7 +34,7 @@ export default function BoroughGaps({ open, onClose, counts, categoryId, onCateg
             {[...rows, city].map((row) => (
               <tr key={row.name}>
                 <th scope="row">{row.name}</th>
-                <td>{share(row.gaps, row.blocks)}</td>
+                <td>{formatShare(row.gaps, row.blocks)}</td>
                 <td>
                   {row.gaps.toLocaleString()} of {row.blocks.toLocaleString()}
                 </td>
@@ -44,21 +43,20 @@ export default function BoroughGaps({ open, onClose, counts, categoryId, onCateg
           </tbody>
         </table>
         <p className="hint">
-          A block here is a square 100 meters on a side. These are shares of land, not of residents. Parks, airports,
-          and other places where nobody lives are left out.
+          A block here is a square 100 meters on a side. These are shares of land, not of residents. Blocks
+          mostly in parks, cemeteries, golf courses, nature areas, airports, or prisons are left out, and so are a few
+          islands, such as Governors Island.
         </p>
         <p className="hint">
           Walking only. Opening hours are ignored. OpenStreetMap misses some places, so some of these blocks may have
-          one. Counted {built}.
+          one. Counted {formatDay(counts.built)}.
+        </p>
+        <p>
+          <a href="/borough-gaps.html" target="_blank" rel="noreferrer">
+            All six kinds of places on one page
+          </a>
         </p>
       </div>
     </Dialog>
   );
-}
-
-// "26.2%". "0%" is only for none at all.
-function share(gaps, blocks) {
-  const percent = (100 * gaps) / blocks;
-  if (gaps === 0) return "0%";
-  return percent < 0.1 ? "Under 0.1%" : `${percent.toFixed(1)}%`;
 }

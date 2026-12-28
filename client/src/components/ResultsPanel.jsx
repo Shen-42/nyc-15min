@@ -425,6 +425,12 @@ export default function ResultsPanel({
         <button type="button" className="text-link" onClick={() => setAboutOpen(true)}>
           About this map
         </button>
+        <a className="text-link" href="/how-it-works.html" target="_blank" rel="noreferrer">
+          How it works
+        </a>
+        <a className="text-link" href="/borough-gaps.html" target="_blank" rel="noreferrer">
+          Boroughs compared
+        </a>
       </p>
       </div>
       {/* Out here and not in LayerInfo: that's in the part of the sheet a finger
