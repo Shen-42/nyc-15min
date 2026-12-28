@@ -77,7 +77,7 @@ it("shows each borough's shares and counts as they are in the grid data", () => 
   expect(shares).toEqual(Object.fromEntries(all.map((b) => [b.name, b.none.map((n) => percent(n, b.blocks))])));
   expect(counts).toEqual(Object.fromEntries(all.map((b) => [b.name, b.none.map(comma)])));
   for (const b of all) expect(text(gaps.body)).toContain(`${b.name} ${comma(b.blocks)}`);
-  expect(text(page("how-it-works.html").body)).toContain(`people live in ${comma(city.blocks)} of those squares`);
+  expect(text(page("how-it-works.html").body)).toContain(`${comma(city.blocks)} squares are left`);
 });
 
 it("says which borough has the most and least out of reach, and when that was counted", () => {

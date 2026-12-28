@@ -50,8 +50,8 @@ function findings(gaps) {
     .map((category) => `<p>${finding(counts, category)}</p>`)
     .join("\n        ")}
         <p>
-          A block here is a square 100 meters on a side where people live. These are shares of land, not of residents.
-          OpenStreetMap misses some places, so some of these blocks may have one. Counted ${formatDay(gaps.built)}.
+          A block here is a square 100 meters on a side. Parks, airports, and other places where nobody lives are left
+          out. These are shares of land, not of residents. OpenStreetMap misses some places, so some of these blocks may have one. Counted ${formatDay(gaps.built)}.
         </p>`;
 }
 
@@ -131,7 +131,7 @@ function boroughGaps({ gaps, files }) {
       <p class="muted">Counted ${day} from OpenStreetMap data. The count is redone every month.</p>
       <p>${finding(counts, CATEGORIES[0])}</p>
       <p>
-        A block here is a square 100 meters on a side where people live. Parks, airports, and other places where nobody
+        A block here is a square 100 meters on a side. Parks, airports, and other places where nobody
         lives are left out. <strong>These are shares of land, not of residents.</strong> A block with a tower counts the
         same as a block with one house.
       </p>
@@ -151,6 +151,7 @@ function boroughGaps({ gaps, files }) {
         <li>OpenStreetMap misses some shops and clinics, so some of these blocks may have one.</li>
         <li>They count what is within a 15-minute walk at 3 mph on flat ground. They don't cover buses, bikes, or cars.</li>
         <li>Opening hours, prices, and quality are ignored.</li>
+        <li>Industrial land is counted, so on some of these blocks few people live, or none.</li>
         <li>Subway stations include the Staten Island Railway.</li>
       </ul>
       <p><a href="/how-it-works.html">How the walk and the score are worked out</a></p>
@@ -161,8 +162,8 @@ function boroughGaps({ gaps, files }) {
         block's position and its score for each kind of place:
         ${BOROUGHS.map(({ name, slug }) => `<a href="/grid/${files[slug]}">${name}</a>`).join(", ")}. The files are built from
         data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> and are available under
-        the <a href="https://opendatacommons.org/licenses/odbl/">Open Database License</a>. Older months are in the
-        project's <a href="https://github.com/Shen-42/nyc-15min/releases">GitHub releases</a>.
+        the <a href="https://opendatacommons.org/licenses/odbl/">Open Database License</a>. The last few versions are
+        in the project's <a href="https://github.com/Shen-42/nyc-15min/releases">GitHub releases</a>.
       </p>`,
   });
 }
@@ -221,7 +222,7 @@ function howItWorks({ gaps }) {
       <h2>The whole city</h2>
       <p>
         The same walk is run from every 100-meter square near a street or path. In the data of
-        ${formatDay(gaps.built)}, people live in ${number(city.blocks)} of those squares. The rest are parks, airports, and other places where nobody lives.
+        ${formatDay(gaps.built)}, ${number(city.blocks)} squares are left once parks, airports, and other places where nobody lives are taken out.
         <a href="/borough-gaps.html">See how the five boroughs compare</a>.
       </p>
 
