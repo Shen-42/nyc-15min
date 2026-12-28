@@ -42,3 +42,48 @@ it("doesn't call it broken when a newer keystroke replaces a request", async () 
   await wait(6000);
   expect(status()).toBe("Searching…");
 });
+
+const enter = () => fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter" });
+const labels = (onPick) => onPick.mock.calls.map(([result]) => result.label);
+
+// GeoSearch takes a second, and answers with two addresses named after the query.
+function answerAfterASecond() {
+  const feature = (label) => ({ geometry: { type: "Point", coordinates: [-74, 40.7] }, properties: { label } });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url) => {
+      const query = new URL(url).searchParams.get("text");
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      return { ok: true, json: async () => ({ features: [feature(`${query} first`), feature(`${query} second`)] }) };
+    })
+  );
+}
+
+it.each([
+  ["before the new search starts", 100],
+  ["while the new search is running", 600],
+])("doesn't pick the last query's suggestion on Enter %s", async (_, ms) => {
+  answerAfterASecond();
+  const onPick = vi.fn();
+  render(<AddressSearch onPick={onPick} />);
+  type("120 bro");
+  await wait(2000);
+  type("120 broadway");
+  await wait(ms);
+  enter();
+  expect(labels(onPick)).toEqual([]);
+  await wait(2000);
+  enter();
+  expect(labels(onPick)).toEqual(["120 broadway first"]);
+});
+
+it("doesn't move to the first suggestion on Enter after another was picked", async () => {
+  answerAfterASecond();
+  const onPick = vi.fn();
+  render(<AddressSearch onPick={onPick} />);
+  type("120 bro");
+  await wait(2000);
+  fireEvent.mouseDown(screen.getByRole("option", { name: "120 bro second" }));
+  enter();
+  expect(labels(onPick)).toEqual(["120 bro second"]);
+});

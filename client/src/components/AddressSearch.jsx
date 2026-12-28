@@ -27,6 +27,7 @@ const STATUS_TEXT = {
 export default function AddressSearch({ onPick, point, recent = [], searching = false, onSearching = () => {} }) {
   const [text, setText] = useState("");
   const [results, setResults] = useState([]);
+  const [resultsFor, setResultsFor] = useState(""); // the query that results answer
   const [status, setStatus] = useState(null); // a key of STATUS_TEXT, or null
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
@@ -74,6 +75,7 @@ export default function AddressSearch({ onPick, point, recent = [], searching = 
       try {
         const found = await findAddresses(query, { signal: controller.signal });
         setResults(found);
+        setResultsFor(query);
         setActive(-1);
         setStatus(found.length ? null : "none");
       } catch (err) {
@@ -120,7 +122,8 @@ export default function AddressSearch({ onPick, point, recent = [], searching = 
       setActive((i) => (i <= 0 ? options.length - 1 : i - 1));
     } else if (event.key === "Enter" && options.length && (open || !showingRecent)) {
       event.preventDefault();
-      pick(options[Math.max(active, 0)]); // Enter alone takes the first suggestion
+      // Enter alone takes the first suggestion, unless the list is still the last query's.
+      if (active >= 0 || showingRecent || resultsFor === text.trim()) pick(options[Math.max(active, 0)]);
     } else if (event.key === "Escape") {
       if (open) setOpen(false);
       else setText("");
