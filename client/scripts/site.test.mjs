@@ -107,6 +107,29 @@ it("gives the weights and the places counted that the server scores with", () =>
   expect(rows.map((row) => [...row.cells].slice(1).map(text))).toEqual(settings);
 });
 
+it("describes each page to search engines with only what the page shows", () => {
+  const described = (file) => JSON.parse(page(file).querySelector('script[type="application/ld+json"]').textContent);
+  const types = { "index.html": "WebSite", "how-it-works.html": "WebPage", "borough-gaps.html": "Dataset" };
+  for (const [file, type] of Object.entries(types)) {
+    const { "@type": actual, name, url } = described(file);
+    expect(actual, file).toBe(type);
+    expect(url, file).toBe(addressOf(file));
+    expect(text(page(file).body), file).toContain(name);
+  }
+
+  const dataset = described("borough-gaps.html");
+  expect(dataset.description.length).toBeGreaterThan(50); // Google's minimum
+  expect(text(page("borough-gaps.html").body)).toContain(dataset.description);
+  expect(dataset.dateModified).toBe(countSquares().boroughs[0].built);
+  const shown = [...page("borough-gaps.html").querySelectorAll("a")].map((link) => link.getAttribute("href"));
+  expect(shown).toContain(dataset.license);
+  expect(dataset.distribution).toHaveLength(6);
+  for (const { contentUrl } of dataset.distribution) {
+    expect(shown).toContain(contentUrl.replace(SITE, "/"));
+    expect(() => JSON.parse(read(contentUrl.replace(SITE, "")))).not.toThrow();
+  }
+});
+
 it("links only to pages and files there are", () => {
   for (const file of pages())
     for (const link of page(file).querySelectorAll('a[href^="/"]')) {

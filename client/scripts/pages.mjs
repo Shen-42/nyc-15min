@@ -71,7 +71,8 @@ function table(caption, { rows, city }, cell) {
       </div>`;
 }
 
-function page({ file, title, description, body }) {
+// data is the page's schema.org description. It repeats only what the page shows.
+function page({ file, title, description, data, body }) {
   return `<!doctype html>
 <html lang="en">
   <head>
@@ -88,6 +89,7 @@ function page({ file, title, description, body }) {
     <meta property="og:image" content="${SITE}share-image.jpg" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", ...data, url: SITE + file })}</script>
     <style>
       body {
         margin: 0;
@@ -120,6 +122,13 @@ function page({ file, title, description, body }) {
 `;
 }
 
+const DATASET = {
+  name: "Places within a 15-minute walk in New York City, by 100-meter square",
+  description:
+    "For every 100-meter square of New York City near a street or path, except on islands where nobody lives: a score for each of six kinds of places within a 15-minute walk (groceries, subway stations, pharmacies, doctors, parks, and schools), and which kinds are out of reach.",
+};
+const ODBL = "https://opendatacommons.org/licenses/odbl/";
+
 function boroughGaps({ gaps, files }) {
   const counts = countRows(gaps);
   const day = formatDay(gaps.built);
@@ -127,6 +136,19 @@ function boroughGaps({ gaps, files }) {
     file: "borough-gaps.html",
     title: "NYC Walkability by Borough: Groceries, Subway, and Parks",
     description: `How much of each New York City borough has no grocery store, subway station, pharmacy, doctor, park, or school within a 15-minute walk. Counted ${day}.`,
+    data: {
+      "@type": "Dataset",
+      ...DATASET,
+      dateModified: gaps.built,
+      spatialCoverage: "New York City",
+      license: ODBL,
+      isAccessibleForFree: true,
+      distribution: ["index.json", ...BOROUGHS.map(({ slug }) => files[slug])].map((path) => ({
+        "@type": "DataDownload",
+        encodingFormat: "application/json",
+        contentUrl: `${SITE}grid/${path}`,
+      })),
+    },
     body: `<h1>What each borough is missing within a 15-minute walk</h1>
       <p class="muted">Counted ${day} from OpenStreetMap data. The count is redone every month.</p>
       <p>${finding(counts, CATEGORIES[0])}</p>
@@ -157,13 +179,16 @@ function boroughGaps({ gaps, files }) {
       <p><a href="/how-it-works.html">How the walk and the score are worked out</a></p>
 
       <h2>Get the data</h2>
+      <p><strong>${DATASET.name}</strong></p>
+      <p>${DATASET.description} Made ${day}.</p>
       <p>
-        <a href="/grid/index.json">These counts are a JSON file</a>. There is also a file for each borough with every
-        block's position and its score for each kind of place:
-        ${BOROUGHS.map(({ name, slug }) => `<a href="/grid/${files[slug]}">${name}</a>`).join(", ")}. The files are built from
-        data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> and are available under
-        the <a href="https://opendatacommons.org/licenses/odbl/">Open Database License</a>. The last few versions are
-        in the project's <a href="https://github.com/Shen-42/nyc-15min/releases">GitHub releases</a>.
+        <a href="/grid/index.json">The counts on this page</a> are one JSON file. The squares are in a file for each
+        borough: ${BOROUGHS.map(({ name, slug }) => `<a href="/grid/${files[slug]}">${name}</a>`).join(", ")}.
+      </p>
+      <p>
+        The files are free to use under the <a href="${ODBL}">Open Database License</a>. They are built from data ©
+        <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. The last few versions are in
+        the project's <a href="https://github.com/Shen-42/nyc-15min/releases">GitHub releases</a>.
       </p>`,
   });
 }
@@ -175,6 +200,7 @@ function howItWorks({ gaps }) {
     title: "How the NYC 15-Minute City Score Works",
     description:
       "How this free map works out what you can walk to in 15 minutes from almost any New York City address, how it scores the spot out of 100, where the data comes from, and what it can't tell you.",
+    data: { "@type": "WebPage", name: "How the map and the score work" },
     body: `<h1>How the map and the score work</h1>
       <p>
         The ${NAME} is a free map of what you can walk to in New York. Click a spot in the five boroughs, or search an

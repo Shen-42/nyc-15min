@@ -20,6 +20,16 @@
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="Map of Manhattan and its surroundings, colored by how much is within a 15-minute walk" />
     <meta name="twitter:card" content="summary_large_image" />
+    <!-- The site's name for search results. Data, not a script, so the
+         Content-Security-Policy doesn't apply to it. -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "name": "NYC 15-Minute City Explorer",
+        "url": "https://www.nyc15min.com/"
+      }
+    </script>
     <!-- A clock face with the first quarter hour filled in (client/public/).
          The SVG is for current browsers, the .ico for older ones and
          bookmarks, and the PNG for "Add to Home Screen" on iPhones. -->
