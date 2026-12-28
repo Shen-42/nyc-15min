@@ -423,7 +423,7 @@ export default function ResultsPanel({
       {/* At the end, after the settings: read once, so not in the header. */}
       <p className="panel__footer">
         <button type="button" className="text-link" onClick={() => setAboutOpen(true)}>
-          About this map
+          About
         </button>
         <a className="text-link" href="/how-it-works.html" target="_blank" rel="noreferrer">
           How it works
