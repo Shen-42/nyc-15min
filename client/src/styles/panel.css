@@ -909,9 +909,11 @@
   }
 }
 
-/* Far enough apart that the unseen tap areas around the links don't overlap. */
+/* One link to a line: side by side, the last one moved when the font loaded.
+   Far enough apart that the unseen tap areas around them don't overlap. */
 .panel__footer {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: flex-start;
   gap: var(--space-6);
 }
