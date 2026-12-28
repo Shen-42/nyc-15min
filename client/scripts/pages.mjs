@@ -50,8 +50,8 @@ function findings(gaps) {
     .map((category) => `<p>${finding(counts, category)}</p>`)
     .join("\n        ")}
         <p>
-          A block here is a square 100 meters on a side. Parks, airports, and other places where nobody lives are left
-          out. These are shares of land, not of residents. OpenStreetMap misses some places, so some of these blocks may have one. Counted ${formatDay(gaps.built)}.
+          A block here is a square 100 meters on a side. Blocks mostly in parks, cemeteries, golf courses, nature
+          areas, airports, or prisons are left out, and so are a few islands, such as Governors Island. These are shares of land, not of residents. OpenStreetMap misses some places, so some of these blocks may have one. Counted ${formatDay(gaps.built)}.
         </p>`;
 }
 
@@ -125,7 +125,7 @@ function page({ file, title, description, data, body }) {
 const DATASET = {
   name: "Places within a 15-minute walk in New York City, by 100-meter square",
   description:
-    "For every 100-meter square of New York City near a street or path, except on islands where nobody lives: a score for each of six kinds of places within a 15-minute walk (groceries, subway stations, pharmacies, doctors, parks, and schools), and which kinds are out of reach.",
+    "For every 100-meter square of New York City near a street or path, except on a few islands, such as Governors Island: a score for each of six kinds of places within a 15-minute walk (groceries, subway stations, pharmacies, doctors, parks, and schools), and which kinds are out of reach.",
 };
 const ODBL = "https://opendatacommons.org/licenses/odbl/";
 
@@ -153,8 +153,8 @@ function boroughGaps({ gaps, files }) {
       <p class="muted">Counted ${day} from OpenStreetMap data. The count is redone every month.</p>
       <p>${finding(counts, CATEGORIES[0])}</p>
       <p>
-        A block here is a square 100 meters on a side. Parks, airports, and other places where nobody
-        lives are left out. <strong>These are shares of land, not of residents.</strong> A block with a tower counts the
+        A block here is a square 100 meters on a side. Blocks mostly in parks, cemeteries, golf courses,
+        nature areas, airports, or prisons are left out, and so are a few islands, such as Governors Island. <strong>These are shares of land, not of residents.</strong> A block with a tower counts the
         same as a block with one house.
       </p>
       ${table("Share of blocks with none within a 15-minute walk", counts, (row, id) => formatShare(row[id], row.blocks))}
@@ -247,9 +247,10 @@ function howItWorks({ gaps }) {
 
       <h2>The whole city</h2>
       <p>
-        The same walk is run from every 100-meter square near a street or path, except on islands where nobody lives.
-        In the data of ${formatDay(gaps.built)}, ${number(city.blocks)} squares are left once parks, airports, and other
-        places where nobody lives are taken out.
+        The same walk is run from every 100-meter square near a street or path, except on a few islands, such as
+        Governors Island.
+        In the data of ${formatDay(gaps.built)}, ${number(city.blocks)} squares are left once those mostly in parks,
+        cemeteries, golf courses, nature areas, airports, or prisons are taken out.
         <a href="/borough-gaps.html">See how the five boroughs compare</a>.
       </p>
 

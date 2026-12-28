@@ -43,8 +43,9 @@ export default function BoroughGaps({ open, onClose, counts, categoryId, onCateg
           </tbody>
         </table>
         <p className="hint">
-          A block here is a square 100 meters on a side. These are shares of land, not of residents. Parks, airports,
-          and other places where nobody lives are left out.
+          A block here is a square 100 meters on a side. These are shares of land, not of residents. Blocks
+          mostly in parks, cemeteries, golf courses, nature areas, airports, or prisons are left out, and so are a few
+          islands, such as Governors Island.
         </p>
         <p className="hint">
           Walking only. Opening hours are ignored. OpenStreetMap misses some places, so some of these blocks may have
