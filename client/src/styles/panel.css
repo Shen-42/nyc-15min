@@ -908,3 +908,10 @@
     padding-inline: 4px;
   }
 }
+
+/* Far enough apart that the unseen tap areas around the links don't overlap. */
+.panel__footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+}

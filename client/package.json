@@ -9,6 +9,7 @@
     "prebuild": "node scripts/fetch-grid.mjs",
     "build": "vite build",
     "preview": "vite preview",
+    "pretest": "node scripts/fetch-grid.mjs",
     "test": "vitest run"
   },
   "dependencies": {

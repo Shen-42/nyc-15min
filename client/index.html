@@ -33,7 +33,27 @@
     <link rel="preconnect" href="https://tiles.stadiamaps.com" crossorigin />
   </head>
   <body>
-    <div id="root"></div>
+    <!-- For visitors and crawlers that don't run JavaScript. React takes it
+         out when it draws the page. FINDINGS is filled in from the grid data
+         by scripts/pages.mjs. -->
+    <div id="root">
+      <main class="no-script">
+        <h1>NYC 15-Minute City Explorer</h1>
+        <p>
+          This free map shows everywhere you can walk in 15 minutes from any spot in New York City. It lists the
+          groceries, subway stations, pharmacies, doctors, parks, and schools inside that walk, and scores the spot out
+          of 100. You can click the map or search an address. The map itself needs JavaScript.
+        </p>
+        <h2>What it found</h2>
+        <!-- FINDINGS -->
+        <h2>Read more</h2>
+        <ul>
+          <li><a href="/borough-gaps.html">How the five boroughs compare</a></li>
+          <li><a href="/how-it-works.html">How the score works, its sources, and its limits</a></li>
+          <li><a href="/privacy.html">Privacy and terms</a></li>
+        </ul>
+      </main>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
