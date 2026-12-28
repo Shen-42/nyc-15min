@@ -174,7 +174,7 @@ function howItWorks({ gaps }) {
     file: "how-it-works.html",
     title: "How the NYC 15-Minute City Score Works",
     description:
-      "How this free map works out what you can walk to in 15 minutes from any New York City address, how it scores the spot out of 100, where the data comes from, and what it can't tell you.",
+      "How this free map works out what you can walk to in 15 minutes from almost any New York City address, how it scores the spot out of 100, where the data comes from, and what it can't tell you.",
     body: `<h1>How the map and the score work</h1>
       <p>
         The ${NAME} is a free map of what you can walk to in New York. Click a spot in the five boroughs, or search an
@@ -221,8 +221,9 @@ function howItWorks({ gaps }) {
 
       <h2>The whole city</h2>
       <p>
-        The same walk is run from every 100-meter square near a street or path. In the data of
-        ${formatDay(gaps.built)}, ${number(city.blocks)} squares are left once parks, airports, and other places where nobody lives are taken out.
+        The same walk is run from every 100-meter square near a street or path, except on islands where nobody lives.
+        In the data of ${formatDay(gaps.built)}, ${number(city.blocks)} squares are left once parks, airports, and other
+        places where nobody lives are taken out.
         <a href="/borough-gaps.html">See how the five boroughs compare</a>.
       </p>
 
