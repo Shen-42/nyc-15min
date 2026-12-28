@@ -27,6 +27,8 @@ client/                    React site
                            the boroughs' land and the city's outline, loading the grid files
   scripts/fetch-grid.mjs   copies the grid files into public/grid/ before dev and build
   scripts/gap-counts.mjs   each borough's gap counts, for "Compare boroughs"
+  scripts/make-share-image.mjs  the preview picture shown for a link to the site
+  public/                  icons, the privacy page, and robots.txt and sitemap.xml for search engines
   src/hooks.js             media query hook (phone or desktop layout)
   src/account/             sign-in, account, and admin dialogs, saving places and profiles
   src/styles/              tokens, base, layout, controls, panel, and map CSS
@@ -178,7 +180,7 @@ The server tests cover:
 - accounts: missing, forged, expired, and wrong-project tokens; people only seeing and deleting their own places; the two-tab profile conflict; deleting an account; each admin route refused to users; and the exact requests sent to Supabase, with a fake server in place of it
 - unexpected errors: a crashing route answers with a plain message and a request id, keeps its security headers, and leaks nothing; bad input comes back as one sentence
 
-The site tests (Vitest, with jsdom standing in for the browser) cover the 70-second timeout, retrying the shaded area once, readable messages for every kind of failure, the **Try again** button and its focus, the crash screens, decoding the grid files, and finding the borough a spot is in. `App.test.jsx` runs the whole page with a mock in place of the map. It checks that a shared link's settings are never saved to the browser or the account, that old links still open with the visitor's own settings, and that wheelchair mode is in a link only when its box is ticked. `App.loading.test.jsx` checks that searching works while the map downloads and when it can't be downloaded.
+The site tests (Vitest, with jsdom standing in for the browser) cover the 70-second timeout, retrying the shaded area once, readable messages for every kind of failure, the **Try again** button and its focus, the crash screens, decoding the grid files, and finding the borough a spot is in. `App.test.jsx` runs the whole page with a mock in place of the map. It checks that a shared link's settings are never saved to the browser or the account, that old links still open with the visitor's own settings, and that wheelchair mode is in a link only when its box is ticked. `App.loading.test.jsx` checks that searching works while the map downloads and when it can't be downloaded. `scripts/site.test.mjs` builds the site and checks what a crawler gets: each page's title, description, and canonical address, and that the sitemap lists exactly the pages there are.
 
 `chaos/` tests what neither can: the whole site in Docker with its dependencies killed, slowed, or answering nonsense. It isn't part of the GitHub Actions tests. See [chaos/README.md](../chaos/README.md).
 

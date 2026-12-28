@@ -3,8 +3,23 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>NYC 15-Minute City Explorer</title>
+    <title>NYC 15-Minute City Explorer: Walkability Map and Score</title>
     <meta name="description" content="See which NYC spots have groceries, transit, a pharmacy, a doctor, a park, and a school within a 15-minute walk. Score any address out of 100." />
+    <!-- The one address search engines should list, whatever ?lat=... a shared
+         link adds and also for the copy at nyc-15min.onrender.com. -->
+    <link rel="canonical" href="https://www.nyc15min.com/" />
+    <!-- The preview that chat apps and social sites show for a link. The
+         picture is made by scripts/make-share-image.mjs. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="NYC 15-Minute City Explorer" />
+    <meta property="og:title" content="NYC 15-Minute City Explorer: Walkability Map and Score" />
+    <meta property="og:description" content="See which NYC spots have groceries, transit, a pharmacy, a doctor, a park, and a school within a 15-minute walk. Score any address out of 100." />
+    <meta property="og:url" content="https://www.nyc15min.com/" />
+    <meta property="og:image" content="https://www.nyc15min.com/share-image.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Map of Manhattan and its surroundings, colored by how much is within a 15-minute walk" />
+    <meta name="twitter:card" content="summary_large_image" />
     <!-- A clock face with the first quarter hour filled in (client/public/).
          The SVG is for current browsers, the .ico for older ones and
          bookmarks, and the PNG for "Add to Home Screen" on iPhones. -->
