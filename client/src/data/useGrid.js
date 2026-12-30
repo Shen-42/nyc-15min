@@ -26,8 +26,12 @@ export function useGrid(view, mapView, borough) {
     setGridError(null);
     const fail = (err) => setGridError({ text: mapDataText(err) });
     if (!gridIndex) {
-      loadGridIndex().then(setGridIndex, fail);
-      return;
+      // Each move of the map asks again, and only the latest may report a failure.
+      let latest = true;
+      loadGridIndex().then(setGridIndex, (err) => latest && fail(err));
+      return () => {
+        latest = false;
+      };
     }
     if (!Object.keys(gridIndex.files ?? {}).length) {
       setGridError({ text: "This map isn't available yet." });
