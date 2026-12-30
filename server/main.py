@@ -28,6 +28,7 @@ from shapely.ops import unary_union
 
 import accounts
 from amenities import PlaceIndex, load_amenities, reachable_amenities
+from body_limit import BodyLimit
 from graph import WalkGraph
 from grid import Grid
 from hours import parse_at, status_at
@@ -195,6 +196,10 @@ app = FastAPI(
     redoc_url=None if ON_RENDER else "/redoc",
     openapi_url=None if ON_RENDER else "/openapi.json",
 )
+
+# Refuse large bodies before anything reads them (body_limit.py). Added first, so
+# it sits inside the others: its 413s are counted and get the security headers.
+app.add_middleware(BodyLimit)
 
 # Compress responses over 1 KB. A search result shrinks to about a quarter.
 app.add_middleware(GZipMiddleware, minimum_size=1000)
