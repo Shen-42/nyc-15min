@@ -397,3 +397,57 @@ describe("when the page is reloaded before a change is saved", () => {
     expect(server.profile).toMatchObject({ weights: weightsOf("parent"), version: 1 });
   });
 });
+
+describe("when a change here is older than another device's", () => {
+  const theirs = (id, version) => ({ weights: weightsOf(id), mode: "walk", version, updated_at: "x" });
+  const puts = () => authFetch.mock.calls.filter(([, init]) => init?.method === "PUT").length;
+
+  it("doesn't save a change that waited for a refused one", async () => {
+    const data = await open();
+    fail = slowly;
+    act(() => data.current.setWeights(weightsOf("retiree")));
+    await wait(1000);
+    act(() => data.current.setWeights(weightsOf("default")));
+    server.profile = theirs("student", 2);
+    await wait(6000);
+    expect(data.current.weights).toEqual(weightsOf("student"));
+    expect(server.profile).toMatchObject({ weights: weightsOf("student"), version: 2 });
+    expect(puts()).toBe(1);
+    expect(data.current.notice.text).toMatch(/another tab/);
+  });
+
+  it("doesn't take needs saved twice since for a save made here", async () => {
+    const data = await open();
+    fail = (path, method) => (method === "PUT" ? json({}, 503) : undefined);
+    act(() => data.current.setWeights(weightsOf("student")));
+    await wait(1000);
+    act(() => data.current.setWeights(weightsOf("retiree")));
+    await wait(1000);
+    fail = () => undefined;
+    server.profile = theirs("student", 4);
+    await wait(20_000);
+    expect(data.current.weights).toEqual(weightsOf("student"));
+    expect(server.profile.version).toBe(4);
+    expect(data.current.notice.text).toMatch(/another tab/);
+  });
+});
+
+it("keeps a change whose save is refused after signing out and in again", async () => {
+  const data = await open();
+  let refuse, load;
+  fail = (path, method) => {
+    if (method === "PUT") return new Promise((resolve) => (refuse = () => resolve(json({}, 429))));
+    if (path === "/api/profile") return new Promise((resolve) => (load = () => resolve(json({ profile: server.profile }))));
+  };
+  act(() => data.current.setWeights(weightsOf("retiree")));
+  await wait(1000);
+  act(() => data.current.setUserId(undefined));
+  act(() => data.current.setUserId("u1"));
+  await act(async () => refuse());
+  fail = () => undefined;
+  await act(async () => load());
+  await wait(3000);
+  expect(data.current.weights).toEqual(weightsOf("retiree"));
+  expect(server.profile.weights).toEqual(weightsOf("retiree"));
+  expect(data.current.notice).toBeNull();
+});
