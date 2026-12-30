@@ -3,6 +3,7 @@
 
 .app {
   position: relative;
+  height: 100vh;
   height: 100dvh;
   overflow: hidden;
   /* Not scrolled by moving focus either, which "hidden" allows: focusing a
@@ -43,6 +44,7 @@
   right: 0;
   bottom: 0;
   z-index: 1100; /* above the map and its controls */
+  height: calc(100vh - var(--space-2));
   height: calc(100dvh - var(--space-2));
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -122,6 +124,7 @@
 
   .panel {
     position: static;
+    height: 100vh;
     height: 100dvh;
     padding: var(--panel-edge);
     padding-bottom: calc(var(--panel-edge) + var(--safe-bottom));
@@ -142,6 +145,7 @@
 
 /* The whole-page crash screen (card 14): centered, full height. */
 .crash--page {
+  min-height: 100vh;
   min-height: 100dvh;
   max-width: 32rem;
   margin: 0 auto;
