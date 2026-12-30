@@ -28,7 +28,7 @@ export function readLink(search) {
   const lng = Number.parseFloat(params.get("lng"));
   const view = ["heat", "gaps"].includes(params.get("view")) ? params.get("view") : "walk";
   return {
-    point: Number.isFinite(lat) && Number.isFinite(lng) ? [lat, lng] : null,
+    point: Math.abs(lat) <= 90 && Number.isFinite(lng) ? [lat, lng] : null,
     view,
     gap: isCategory(params.get("gap")) ? params.get("gap") : null,
     map: readMap(params.get("map")),
