@@ -1019,6 +1019,64 @@ describe("Swiping the sheet on a phone", () => {
     await swipe(60, ".sheet-handle");
     expect(position()).toBe("peek");
   });
+
+  const dragging = () => document.querySelector(".panel--dragging") !== null;
+  const finger = (type, pointerId, clientY) =>
+    fireEvent[type](document.querySelector(".panel__top"), { pointerId, clientY, isPrimary: pointerId === 1 });
+
+  it.each(["pointerUp", "pointerCancel"])("follows the first finger when a second one ends with %s", async (end) => {
+    phone(200);
+    await open("/?" + SPOT);
+    finger("pointerDown", 1, 400);
+    finger("pointerMove", 1, 340);
+    const offset = () => document.querySelector(".panel").style.getPropertyValue("--sheet-offset");
+    const dragged = offset();
+    finger("pointerDown", 2, 420);
+    finger("pointerMove", 2, 500);
+    finger(end, 2, 500);
+    expect(offset()).toBe(dragged);
+    finger("pointerUp", 1, 340);
+    expect(dragging()).toBe(false);
+    expect(position()).toBe("open");
+  });
+
+  it("goes back when the first finger is cancelled with a second one down", async () => {
+    phone(200);
+    await open("/?" + SPOT);
+    finger("pointerDown", 1, 400);
+    finger("pointerMove", 1, 340);
+    finger("pointerDown", 2, 420);
+    finger("pointerCancel", 1, 340);
+    finger("pointerUp", 2, 420);
+    expect(dragging()).toBe(false);
+    expect(position()).toBe("peek");
+  });
+
+  it("lets go when the phone is turned to the wide layout during a swipe", async () => {
+    phone(200);
+    let narrow = true;
+    const listeners = new Set();
+    vi.stubGlobal("matchMedia", (query) => ({
+      get matches() {
+        return narrow && query === "(max-width: 767px)";
+      },
+      addEventListener: (_, listener) => listeners.add(listener),
+      removeEventListener: (_, listener) => listeners.delete(listener),
+    }));
+    const turn = (to) =>
+      act(async () => {
+        narrow = to;
+        listeners.forEach((listener) => listener());
+      });
+    await open("/?" + SPOT);
+    finger("pointerDown", 1, 400);
+    finger("pointerMove", 1, 340);
+    expect(dragging()).toBe(true);
+    await turn(false);
+    finger("pointerUp", 1, 340);
+    await turn(true);
+    expect(dragging()).toBe(false);
+  });
 });
 
 describe("The sheet on a phone", () => {
