@@ -107,6 +107,17 @@ export default function App() {
   const center = (mapView ?? opened.map)?.center;
   const borough = useMemo(() => (land && center ? boroughNear(center, land) : null), [land, center]);
   const { grid, boroughGrid, gapCounts, gridError } = useGrid(view, mapView, borough);
+  // Both can fail at once, as when offline. Then one press tries both again.
+  const mapDataError =
+    landError?.retry && gridError
+      ? {
+          ...landError,
+          retry: () => {
+            landError.retry();
+            gridError.retry();
+          },
+        }
+      : (landError ?? gridError);
   // Where the map should fit to when a borough is picked.
   const [fitTo, setFitTo] = useState(null);
   // Accounts (card 13): who is signed in, their saved places, and which
@@ -730,7 +741,7 @@ export default function App() {
         borough={borough}
         boroughGrid={boroughGrid}
         gapCounts={gapCounts}
-        gridError={landError ?? gridError}
+        gridError={mapDataError}
         gapCategory={gapCategory}
         onGapCategory={setGapCategory}
         onShowGaps={mapFailed ? undefined : showGaps}

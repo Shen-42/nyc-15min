@@ -125,6 +125,27 @@ it("offers to try again when the boroughs' outlines can't be downloaded, and kee
   expect(screen.getByRole("heading", { name: "Score map: Brooklyn" })).toBeTruthy();
 });
 
+it("tries everything that failed again with one press", async () => {
+  const online = fetch.getMockImplementation();
+  fetch.mockImplementation(async (url) => {
+    if (/boroughs|index\.json/.test(url)) throw new TypeError("Failed to fetch");
+    return online(url);
+  });
+  window.history.replaceState(null, "", "/?view=heat");
+  await open();
+  await mapArrives();
+  await showsAt([40.6782, -73.9442]);
+  await settle();
+  const asked = (file) => fetch.mock.calls.filter(([url]) => String(url).includes(file)).length;
+  const before = asked("index.json");
+
+  fetch.mockImplementation(online);
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await settle();
+  expect(asked("index.json")).toBe(before + 1);
+  expect(screen.queryByText(/Can't reach the server/)).toBeNull();
+});
+
 it("names the closest borough when the middle of the map is on water", async () => {
   window.history.replaceState(null, "", "/?view=heat");
   await open();
