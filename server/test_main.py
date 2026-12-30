@@ -406,3 +406,34 @@ def test_searches_longer_than_the_sites_arent_kept_in_memory():
         assert (main.cached_search.cache_info().currsize, main.cached_area.cache_info().currsize) == (0, 0)
         assert c.get("/api/area", params=spot).status_code == 200
         assert (main.cached_search.cache_info().currsize, main.cached_area.cache_info().currsize) == (1, 1)
+
+
+def test_only_a_few_searches_and_areas_are_worked_out_at_once(monkeypatch):
+    import threading
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+    from types import SimpleNamespace
+
+    import main
+
+    # Each needs several MB for a moment, and the API has 512 MB in all.
+    running, most, lock = 0, 0, threading.Lock()
+
+    def work(*args):
+        nonlocal running, most
+        with lock:
+            running += 1
+            most = max(most, running)
+        time.sleep(0.02)
+        with lock:
+            running -= 1
+        return {}
+
+    monkeypatch.setattr(main, "walk_graph", SimpleNamespace(reachable_within=work))
+    monkeypatch.setattr(main, "walking_area", work)
+    monkeypatch.setattr(main, "shared_cache", None)
+    monkeypatch.setattr(main, "cached_search", main.run_search)
+    with ThreadPoolExecutor(20) as visitors:
+        areas = [visitors.submit(main.draw_area, start, 15) for start in range(20)]
+        assert [a.result(timeout=10) for a in areas] == [{}] * 20
+    assert most == 2
