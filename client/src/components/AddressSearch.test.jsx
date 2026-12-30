@@ -43,6 +43,14 @@ it("doesn't call it broken when a newer keystroke replaces a request", async () 
   expect(status()).toBe("Searching…");
 });
 
+it("keeps the browser from clearing the box when Escape closes the list", () => {
+  render(<AddressSearch onPick={() => {}} />);
+  type("120 bro");
+  const allowed = fireEvent.keyDown(screen.getByRole("combobox"), { key: "Escape" });
+  expect(allowed).toBe(false);
+  expect(screen.getByRole("combobox").value).toBe("120 bro");
+});
+
 const enter = () => fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter" });
 const labels = (onPick) => onPick.mock.calls.map(([result]) => result.label);
 
