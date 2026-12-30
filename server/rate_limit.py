@@ -38,8 +38,9 @@ def visitor_address(address):
 
 
 class RateLimited(Exception):
-    def __init__(self, retry_after):
+    def __init__(self, retry_after, count):
         self.retry_after = retry_after
+        self.count = count  # requests in this window so far, this one included
 
 
 class MemoryCounter:
@@ -91,7 +92,7 @@ class RateLimiter:
             return
         if count > self.limit:
             seconds_left = (window + 1) * WINDOW_SECONDS - now
-            raise RateLimited(max(1, math.ceil(seconds_left)))
+            raise RateLimited(max(1, math.ceil(seconds_left)), count)
 
 
 def make_counter(client):
