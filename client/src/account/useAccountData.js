@@ -29,10 +29,14 @@ export function useAccountData({ account, weights, mode, setWeights, setMode }) 
   const synced = useRef(null);
   // Saves this tab sent that got no clear answer. One of them may have worked.
   const unanswered = useRef(new Set());
+  // The save on its way, or null. The next one waits for it, to start from its version.
+  const sending = useRef(null);
   // Read inside async code, where the values could be stale.
   const needs = useRef(null);
   needs.current = needsKey(weights, mode);
   const userId = account.session?.user?.id;
+  const signedIn = useRef(null);
+  signedIn.current = userId;
   const { authFetch, setNotice } = account;
 
   function apply(profile) {
@@ -50,6 +54,7 @@ export function useAccountData({ account, weights, mode, setWeights, setMode }) 
     version.current = 0;
     synced.current = null;
     unanswered.current.clear();
+    sending.current = null;
     if (!userId) return;
     let current = true;
     let timer = null;
@@ -94,8 +99,8 @@ export function useAccountData({ account, weights, mode, setWeights, setMode }) 
   }, [userId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    // Changed back while a save was unanswered: that one may have worked, so this is saved too.
-    if (!ready || (needsKey(weights, mode) === synced.current && !unanswered.current.size)) return;
+    // Changed back while a save was on its way or unanswered: that one may have worked, so this is saved too.
+    if (!ready || (needsKey(weights, mode) === synced.current && !unanswered.current.size && !sending.current)) return;
     let retry = null;
     let current = true;
     const saved = (profile) => {
@@ -106,21 +111,23 @@ export function useAccountData({ account, weights, mode, setWeights, setMode }) 
     };
     // Repeating this is safe: the server refuses a version it already has.
     const failed = () => {
+      if (signedIn.current !== userId) return;
       unanswered.current.add(needsKey(weights, mode));
       if (!current) return; // a newer change is about to be saved
       setNotice(NOT_SAVED);
       retry = setTimeout(() => setSaveAttempt((n) => n + 1), RETRY_MS);
     };
-    const timer = setTimeout(async () => {
+    async function send() {
       try {
         const res = await authFetch("/api/profile", {
           method: "PUT",
           body: JSON.stringify({ weights, mode, version: version.current }),
         });
+        const { profile } = res.ok || res.status === 409 ? await res.json() : {};
+        if (signedIn.current !== userId) return; // someone else's by now
         if (res.ok) {
-          saved((await res.json()).profile);
+          saved(profile);
         } else if (res.status === 409) {
-          const { profile } = await res.json();
           if (profile && unanswered.current.has(needsKey(profile.weights, profile.mode))) {
             // Not another tab's: an earlier save from here did work.
             saved(profile);
@@ -133,6 +140,14 @@ export function useAccountData({ account, weights, mode, setWeights, setMode }) 
       } catch {
         failed();
       }
+    }
+    const timer = setTimeout(async () => {
+      await sending.current;
+      if (!current) return; // changed again while it waited
+      const sent = send();
+      sending.current = sent;
+      await sent;
+      if (sending.current === sent) sending.current = null;
     }, PROFILE_SAVE_DELAY_MS);
     return () => {
       current = false;
