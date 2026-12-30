@@ -120,7 +120,7 @@
 
 /* The browser's own clear button, where there is one, would sit beside ours. */
 .search__input::-webkit-search-cancel-button {
-  appearance: none;
+  display: none;
 }
 
 .search__input:not(:placeholder-shown) {
