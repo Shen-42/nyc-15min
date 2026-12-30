@@ -246,12 +246,12 @@ export default function AddressSearch({ onPick, point, recent = [], searching = 
         {open &&
           (showingRecent
             ? recent.length
-              ? `${recent.length} recent spots. Use the arrow keys to choose.`
+              ? `${recent.length === 1 ? "1 recent spot" : `${recent.length} recent spots`}. Use the arrow keys to choose.`
               : ""
             : status
               ? STATUS_TEXT[status]
               : results.length
-                ? `${results.length} addresses. Use the arrow keys to choose.`
+                ? `${results.length === 1 ? "1 address" : `${results.length} addresses`}. Use the arrow keys to choose.`
                 : "")}
       </p>
     </div>
