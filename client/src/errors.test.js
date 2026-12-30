@@ -19,6 +19,10 @@ describe("failureText", () => {
     expect(failureText(new DOMException("", "TimeoutError"))).toMatch(/took too long/);
     expect(failureText(new TypeError("Failed to fetch"))).toMatch(/Can't reach the server/);
   });
+
+  it("doesn't put it all on the visitor's connection, since a busy server can look the same", () => {
+    expect(failureText(new TypeError("Failed to fetch"))).toMatch(/may be busy/);
+  });
 });
 
 describe("a request out of time, which some browsers call an AbortError", () => {
