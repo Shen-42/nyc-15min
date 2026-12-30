@@ -46,3 +46,18 @@ it.each([
   await act(async () => result.current.retry());
   expect(fetch.mock.calls.length).toBeGreaterThan(asked);
 });
+
+it("forgets an index that never arrived once a later one has", async () => {
+  hung = "index.json";
+  const { result, rerender } = renderHook(({ mapView }) => useGrid("heat", mapView, "Queens"), { initialProps: { mapView: NYC } });
+  await act(() => vi.advanceTimersByTimeAsync(1000));
+  hung = "nothing";
+  const grid = { meta: { borough: "Queens", categories: [], origin: [40, -74], step: [1, 1] }, cells: [], gaps: {}, parks: [], water: [] };
+  const answer = fetch.getMockImplementation();
+  fetch.mockImplementation((url, options) => (String(url).includes("queens.json") ? new Response(JSON.stringify(grid)) : answer(url, options)));
+  rerender({ mapView: { ...NYC } }); // the map moved
+  await act(() => vi.advanceTimersByTimeAsync(1000));
+  expect(result.current.boroughGrid).not.toBeNull();
+  await act(() => vi.advanceTimersByTimeAsync(31_000));
+  expect(result.current.gridError).toBeNull();
+});
