@@ -255,6 +255,13 @@ describe("Focus", () => {
   });
 });
 
+describe("Landmarks", () => {
+  it("have the map and its buttons in the page's one main part", async () => {
+    await open();
+    expect(screen.getByRole("main").contains(screen.getByRole("button", { name: "Score map" }))).toBe(true);
+  });
+});
+
 describe("Share after midnight", () => {
   it("names the day the score on screen is for", async () => {
     const copied = [];
