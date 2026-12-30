@@ -34,7 +34,7 @@ from grid import Grid
 from hours import parse_at, status_at
 from modes import NO_RAMP_PENALTY_MIN, SPEEDS, load_no_ramp_nodes, parse_mode
 from pausing_redis import PausingRedis
-from rate_limit import RateLimited, RateLimiter, make_counter
+from rate_limit import RateLimited, RateLimiter, make_counter, visitor_address
 from scoring import parse_weights, score_walk, settings_with_weights
 from shared_cache import fingerprint, make_shared_cache
 from traffic import TrafficMonitor, Watchlist, alert_sender, email_sender, is_good_crawler, looks_like_bot, ntfy_sender
@@ -443,7 +443,8 @@ PROXY_SECRET = os.environ.get("CF_PROXY_SECRET")
 
 
 def client_ip(request):
-    """The visitor's real address, for the rate limit.
+    """The visitor's real address, for the rate limit; for IPv6, its /64
+    network (rate_limit.py).
 
     Through api.nyc15min.com, Cloudflare puts it in CF-Connecting-IP. That
     header is only believed when X-Proxy-Secret matches: anyone can send it
@@ -460,11 +461,11 @@ def client_ip(request):
     cf_ip = request.headers.get("cf-connecting-ip", "").strip()
     sent = request.headers.get("x-proxy-secret", "")
     if PROXY_SECRET and cf_ip and hmac.compare_digest(sent.encode(), PROXY_SECRET.encode()):
-        return cf_ip
+        return visitor_address(cf_ip)
     hops = [h.strip() for h in request.headers.get("x-forwarded-for", "").split(",") if h.strip()]
     if len(hops) >= 3:
-        return hops[-3]
-    return request.client.host if request.client else "unknown"
+        return visitor_address(hops[-3])
+    return visitor_address(request.client.host) if request.client else "unknown"
 
 
 def check_rate_limit(request, key):

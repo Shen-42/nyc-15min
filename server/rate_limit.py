@@ -15,10 +15,26 @@ If Redis can't be reached, searches are allowed rather than refused: a
 broken counter shouldn't take the whole site down.
 """
 
+import ipaddress
 import math
 import time
 
 WINDOW_SECONDS = 60
+
+
+def visitor_address(address):
+    """The address to count a visitor by. For IPv6 that's the /64 network: one
+    home or server gets at least that many addresses, and could otherwise use
+    a new one for every request."""
+    try:
+        ip = ipaddress.ip_address(address)
+    except ValueError:
+        return address
+    if ip.version == 4:
+        return address
+    if ip.ipv4_mapped:
+        return str(ip.ipv4_mapped)
+    return str(ipaddress.ip_network((int(ip), 64), strict=False))
 
 
 class RateLimited(Exception):
