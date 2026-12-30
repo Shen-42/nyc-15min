@@ -398,13 +398,18 @@ export default function CityMap({
     m.addControl(new NavigationControl({ showCompass: false }), "top-left");
     // When the first tiles are drawn or have failed. One that never answers
     // holds "load" back for good, so there's a limit, from style.load on.
-    m.once("load", () => onDrawn());
+    let loaded = false;
+    m.once("load", () => {
+      loaded = true;
+      onDrawn();
+    });
     let drawnTimer;
     let styled = false;
     const timer = setTimeout(() => setFailed(true), STYLE_TIMEOUT_MS);
     m.on("error", ({ error }) => {
       console.error(error); // MapLibre stops logging once there is a listener
-      if (!styled) setFailed(true);
+      // Nothing is drawn without the worker, and it can fail after the style is here.
+      if (!styled || (!loaded && error.message.startsWith("Worker failed to load"))) setFailed(true);
     });
     // Not "load", which also waits for the first tiles: without them, clicks
     // and everything drawn over the map still work.
