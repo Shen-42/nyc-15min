@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { apiFetch } from "../api";
 import { authEnabled, loadSupabase, neededAtStart, supabaseReady } from "./supabase";
 
@@ -54,10 +54,20 @@ export function useAccount() {
     };
   }, []);
 
+  const userId = session?.user?.id;
+  const shownUser = useRef(null); // whose page this is, for async code
+  shownUser.current = userId;
+
   // Sends the request with the current token. If the server says the token
   // expired (the tab was left open a long time, say), refresh it once and
   // try again; if that's refused too, sign out and say why.
+  // All tabs share one sign-in, and this one hears a moment late that someone
+  // else signed in on another. Until then, nothing is sent as them.
   const authFetch = useCallback(async (path, options = {}) => {
+    const asker = shownUser.current;
+    const checkUser = ({ user }) => {
+      if (user.id !== asker) throw new Error("Someone else signed in on another tab.");
+    };
     const send = (token) =>
       apiFetch(path, {
         ...options,
@@ -70,12 +80,16 @@ export function useAccount() {
     const supabase = await loadSupabase();
     const { data } = await supabase.auth.getSession();
     if (!data.session) throw new Error("Sign in to continue.");
+    checkUser(data.session);
     let res = await send(data.session.access_token);
     if (res.status === 401) {
       const refreshed = await supabase.auth.refreshSession();
       // The session may be fine, so stay signed in. Callers show this like any answer from the API.
       if (refreshed.error && isOutage(refreshed.error)) return Response.json({ detail: COULDNT_CHECK }, { status: 503 });
-      if (refreshed.data.session) res = await send(refreshed.data.session.access_token);
+      if (refreshed.data.session) {
+        checkUser(refreshed.data.session);
+        res = await send(refreshed.data.session.access_token);
+      }
       if (res.status === 401) {
         await endSession(supabase);
         setNotice({ kind: "warn", text: "Your session expired. Sign in again to continue." });
@@ -84,7 +98,6 @@ export function useAccount() {
     return res;
   }, []);
 
-  const userId = session?.user?.id;
   useEffect(() => {
     if (!userId) {
       setUser(null);
