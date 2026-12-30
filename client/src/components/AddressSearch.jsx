@@ -228,7 +228,7 @@ export default function AddressSearch({ onPick, point, recent = [], searching = 
               // focus, and losing focus closes the list.
               onMouseDown={(event) => {
                 event.preventDefault();
-                pick(result);
+                if (event.button === 0) pick(result);
               }}
               // Only a mouse that moves: the list can open or scroll under a still one.
               onMouseMove={(event) => (event.movementX || event.movementY) && setActive(i)}
