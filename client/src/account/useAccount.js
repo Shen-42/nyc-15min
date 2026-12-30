@@ -57,7 +57,9 @@ export function useAccount() {
     if (linkError) setNotice({ kind: "warn", text: linkError });
     // If it can't be downloaded, the visitor shows as signed out, and the
     // sign-in dialog says to reload.
-    if (neededAtStart()) loadSupabase().catch(() => {});
+    const loadIfNeeded = () => neededAtStart() && loadSupabase().catch(() => {});
+    loadIfNeeded();
+    window.addEventListener("storage", loadIfNeeded); // someone signed in on another tab
     let subscription = null;
     let current = true;
     supabaseReady.then((supabase) => {
@@ -74,6 +76,7 @@ export function useAccount() {
     });
     return () => {
       current = false;
+      window.removeEventListener("storage", loadIfNeeded);
       subscription?.unsubscribe();
     };
   }, []);
