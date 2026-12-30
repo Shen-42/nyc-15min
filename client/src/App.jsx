@@ -504,13 +504,18 @@ export default function App() {
   // "Use the nearest street": after a click in a park or the water, search
   // from the nearest street point the server would accept.
   async function goToNearestStreet(point) {
+    const before = latestRequest.current;
+    // Another spot was picked, or this one left, while it was looking.
+    const outdated = () => latestRequest.current !== before;
     setMessage({ kind: "warn", text: "Finding the nearest street…" });
     try {
       const res = await apiFetch(`/api/nearest-street?lat=${point[0]}&lng=${point[1]}`);
-      if (!res.ok) return setMessage({ kind: "warn", text: await errorText(res) });
-      const street = await res.json();
-      goToPlace({ lat: street.lat, lng: street.lng });
+      const answer = res.ok ? await res.json() : await errorText(res);
+      if (outdated()) return;
+      if (!res.ok) return setMessage({ kind: "warn", text: answer });
+      goToPlace({ lat: answer.lat, lng: answer.lng });
     } catch (err) {
+      if (outdated()) return;
       setMessage({ kind: "error", text: failureText(err), retry: () => goToNearestStreet(point) });
     }
   }
