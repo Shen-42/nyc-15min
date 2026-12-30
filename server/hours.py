@@ -11,6 +11,8 @@ from zoneinfo import ZoneInfo
 from opening_hours import OpeningHours
 
 NYC = ZoneInfo("America/New_York")
+# For sunrise and sunset, which differ by about a minute across the city.
+MIDDLE_OF_NYC = (40.7, -73.95)
 
 # Categories whose places open and close. The subway runs all night, and a
 # school matters for being nearby, not for being open at 9 pm.
@@ -34,7 +36,7 @@ def parsed(hours):
     """The parsed hours, or None if OpenStreetMap has a value the library can't read.
     Cached because many places share the same hours ("24/7", "Mo-Su 07:00-23:00")."""
     try:
-        return OpeningHours(hours, timezone=NYC)
+        return OpeningHours(hours, timezone=NYC, country="US", coords=MIDDLE_OF_NYC)
     except Exception:  # the library raises its own error for bad syntax
         return None
 
