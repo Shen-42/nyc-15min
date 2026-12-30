@@ -230,7 +230,8 @@ export function gridImage({ cells, meta, view, valueFor, colorFor, sigma, land, 
         if (k === 0) clipCtx.moveTo(x, y);
         else clipCtx.lineTo(x, y);
       });
-      clipCtx.closePath();
+      // No closePath: clip and fill close each ring themselves, and in Chrome
+      // each call takes longer the more is already on the path.
     }
   };
   trace(land);
