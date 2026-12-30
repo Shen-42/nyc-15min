@@ -705,6 +705,17 @@ describe("the page's address", () => {
     expect(window.location.search).toBe(`?${SPOT}&view=gaps&gap=park&map=40.85000_-73.88000_13.00`);
     expect(map.props).toMatchObject({ view: "gaps", gapCategory: "park", selectedPoint: [40.7282, -73.7949] });
   });
+
+  it("goes back to the spot that was left by a click outside the city", async () => {
+    await open("/?" + SPOT);
+    await wait(1000);
+    await mapClick([40.704, -74.055]);
+    expect(window.location.search).toBe("");
+    await back();
+    expect(window.location.search).toBe("?" + SPOT);
+    expect(map.props.selectedPoint).toEqual([40.7282, -73.7949]);
+    expect(oldScore()).toBeTruthy();
+  });
 });
 
 describe("A category row", () => {
