@@ -81,7 +81,14 @@ export default function SaveSpot({ point, account, onNeedSignIn, onSaved }) {
         <button type="submit" className="button button--primary" disabled={busy}>
           Save
         </button>
-        <button type="button" className="button" onClick={() => setNaming(false)}>
+        <button
+          type="button"
+          className="button"
+          onClick={() => {
+            setNaming(false);
+            setError(null);
+          }}
+        >
           Cancel
         </button>
       </div>
