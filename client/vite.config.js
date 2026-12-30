@@ -23,6 +23,9 @@ export default defineConfig({
       "/api": "http://localhost:8000",
     },
   },
+  // iPhones that stop at iOS 15, and browsers of about that age. Vite converts
+  // syntax and CSS for them, but not regular expressions.
+  build: { target: ["chrome103", "safari15.4", "firefox100"] },
   // Tests (npm test) run in Node with jsdom standing in for the browser.
   test: {
     environment: "jsdom",
