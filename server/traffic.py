@@ -55,7 +55,7 @@ class Watchlist:
         self.recent_seconds = recent_seconds
         self.block_seconds = block_seconds
         self.clock = clock
-        self.limited = {}  # address -> when it last hit the normal limit
+        self.limited = {}  # address -> when it last went far past the normal limit
         self.blocked = {}  # address -> when its block ends
 
     def mark_limited(self, ip):

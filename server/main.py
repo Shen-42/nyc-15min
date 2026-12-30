@@ -398,9 +398,12 @@ def env_int(name, default):
 # the API gets a 429 instead of using up the server and Render's free
 # bandwidth. See rate_limit.py for where the counts are kept.
 SEARCHES_PER_MINUTE = env_int("RATE_LIMIT_PER_MINUTE", 30)
-# Requests that look like a bot (traffic.py), and addresses that hit the
-# normal limit in the last RECENTLY_LIMITED_MINUTES, get the strict limit
-# instead. Going over it blocks the address from /api for BLOCK_MINUTES.
+# Requests that look like a bot (traffic.py) get the strict limit instead, and
+# going over it blocks the address from /api for BLOCK_MINUTES. So do addresses
+# that sent HAMMERING times the normal limit in one minute, in the last
+# RECENTLY_LIMITED_MINUTES: a script that ignores the 429s. Going just over the
+# limit isn't enough, since an office or a campus can share one address.
+HAMMERING = 5
 BOT_SEARCHES_PER_MINUTE = env_int("BOT_RATE_LIMIT_PER_MINUTE", 5)
 RECENTLY_LIMITED_MINUTES = env_int("RECENTLY_LIMITED_MINUTES", 10)
 BLOCK_MINUTES = env_int("BLOCK_MINUTES", 15)
@@ -473,8 +476,9 @@ def client_ip(request):
 
 
 def check_rate_limit(request, key):
-    """Count one request under `key`. Bots and addresses that hit the normal
-    limit lately get the strict limit; going over that blocks the address."""
+    """Count one request under `key`. Bots, and addresses that lately kept going
+    far past the normal limit, get the strict limit; going over that blocks the
+    address."""
     ip = client_ip(request)
     agent = request.headers.get("user-agent")
     crawler = is_good_crawler(agent)
@@ -492,7 +496,7 @@ def check_rate_limit(request, key):
             watchlist.block(ip)
             traffic.blocked(ip, agent, BLOCK_MINUTES)
             retry_after = BLOCK_MINUTES * 60
-        elif not crawler:
+        elif not crawler and limited.count > HAMMERING * SEARCHES_PER_MINUTE:
             watchlist.mark_limited(ip)
         raise HTTPException(
             status_code=429,
