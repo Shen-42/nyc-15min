@@ -66,6 +66,25 @@ it("signs out everywhere when Supabase is up", async () => {
   expect(account.current.notice).toBeNull();
 });
 
+it("asks for a new password only in the tab the reset link opened", async () => {
+  // Supabase tells every open tab.
+  const other = await signedIn();
+  act(() => follow("PASSWORD_RECOVERY", SESSION));
+  expect(other.current.recovering).toBe(false);
+  cleanup();
+
+  window.history.replaceState(null, "", "/#access_token=t1&type=recovery");
+  const opened = await signedIn();
+  window.history.replaceState(null, "", "/"); // Supabase clears it
+  act(() => follow("PASSWORD_RECOVERY", SESSION));
+  expect(opened.current.recovering).toBe(true);
+
+  // Later, another link in another tab.
+  act(() => opened.current.endRecovery());
+  act(() => follow("PASSWORD_RECOVERY", SESSION));
+  expect(opened.current.recovering).toBe(false);
+});
+
 const outage = { data: { session: null }, error: Object.assign(new Error("Failed to fetch"), { name: "AuthRetryableFetchError", status: 0 }) };
 const refused = { data: { session: null }, error: Object.assign(new Error("Refresh Token Not Found"), { name: "AuthApiError", status: 400 }) };
 
