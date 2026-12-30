@@ -44,12 +44,18 @@ export function useGrid(view, mapView, borough) {
     }
   }, [view, mapView, borough, gridIndex, grids, gridAttempt]);
 
+  // Reads the index again too: the files may have new names since.
+  function retry() {
+    setGridIndex(null);
+    setGridAttempt((n) => n + 1);
+  }
+
   const grid = useMemo(() => combineGrids(grids), [grids]);
   const boroughGrid = grids[BOROUGHS.find((b) => b.name === borough)?.slug] ?? null;
   return {
     grid,
     boroughGrid,
     gapCounts: gridIndex?.gaps ?? null,
-    gridError: gridError && { ...gridError, retry: () => setGridAttempt((n) => n + 1) },
+    gridError: gridError && { ...gridError, retry },
   };
 }
