@@ -77,6 +77,19 @@ it.each([
   expect(labels(onPick)).toEqual(["120 broadway first"]);
 });
 
+it("picks the first suggestion on Enter when the list opens under a still mouse", async () => {
+  answerAfterASecond();
+  const onPick = vi.fn();
+  render(<AddressSearch onPick={onPick} />);
+  type("120 bro");
+  await wait(2000);
+  // Browsers send these when something appears under the mouse, WebKit both.
+  fireEvent.mouseEnter(screen.getByRole("option", { name: "120 bro second" }));
+  fireEvent.mouseMove(screen.getByRole("option", { name: "120 bro second" }));
+  enter();
+  expect(labels(onPick)).toEqual(["120 bro first"]);
+});
+
 it("doesn't move to the first suggestion on Enter after another was picked", async () => {
   answerAfterASecond();
   const onPick = vi.fn();
