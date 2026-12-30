@@ -4,6 +4,21 @@ import { authEnabled, loadSupabase, neededAtStart, supabaseReady } from "./supab
 
 const COULDNT_CHECK = "Couldn't check your sign-in. Try again in a minute.";
 
+// An email link that didn't work comes back with an error in the address.
+// Takes it out, and returns what to say. Never the link's own text, which
+// anyone can write.
+function readLinkError() {
+  const url = new URL(window.location.href);
+  const parts = [url.searchParams, new URLSearchParams(url.hash.slice(1))];
+  const names = ["error", "error_code", "error_description"];
+  if (!parts.some((part) => names.some((name) => part.has(name)))) return null;
+  const expired = parts.some((part) => part.get("error_code") === "otp_expired");
+  for (const name of names) url.searchParams.delete(name);
+  url.hash = "";
+  window.history.replaceState(window.history.state, "", url);
+  return `${expired ? "That email link has expired or was already used." : "That email link didn't work."} If you're signed out, try signing in. You can ask for a new link there.`;
+}
+
 // Whether Supabase failed to answer, rather than refusing the session.
 function isOutage({ name, status }) {
   return name === "AuthRetryableFetchError" || name === "AuthUnknownError" || status === 429 || status >= 500;
@@ -35,6 +50,8 @@ export function useAccount() {
   // from then on.
   useEffect(() => {
     if (!authEnabled) return;
+    const linkError = readLinkError();
+    if (linkError) setNotice({ kind: "warn", text: linkError });
     // If it can't be downloaded, the visitor shows as signed out, and the
     // sign-in dialog says to reload.
     if (neededAtStart()) loadSupabase().catch(() => {});
