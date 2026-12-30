@@ -603,6 +603,7 @@ function useSheet(position, onChange, searching) {
           const [next] = ahead.sort((a, b) => Math.abs(a[1] - end) - Math.abs(b[1] - end))[0] ?? [up ? "open" : position];
           dragEndedAt.current = performance.now();
           setDragOffset(null);
+          if (Math.abs(event.clientY - d.y) < SWIPE_START_PX) return; // back where it started
           if (searching) document.activeElement?.blur(); // which ends the search
           onChange(next);
         },
