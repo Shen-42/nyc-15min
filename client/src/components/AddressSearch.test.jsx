@@ -87,3 +87,14 @@ it("doesn't move to the first suggestion on Enter after another was picked", asy
   enter();
   expect(labels(onPick)).toEqual(["120 bro second"]);
 });
+
+it("counts one suggestion as one", async () => {
+  const feature = { geometry: { type: "Point", coordinates: [-74, 40.7] }, properties: { label: "120 Broadway" } };
+  vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ features: [feature] }) })));
+  render(<AddressSearch onPick={() => {}} recent={[{ label: "1 Fordham Plaza", lat: 40.86, lng: -73.89 }]} />);
+  fireEvent.focus(screen.getByRole("combobox"));
+  expect(status()).toBe("1 recent spot. Use the arrow keys to choose.");
+  type("120 bro");
+  await wait(1000);
+  expect(status()).toBe("1 address. Use the arrow keys to choose.");
+});
