@@ -108,6 +108,22 @@ describe("while needs can't be saved (F19 in chaos/FAULTS.md)", () => {
     expect(data.current.notice).toBeNull();
   });
 
+  it("waits as long as the server asks after too many requests", async () => {
+    const data = await open();
+    const tooMany = { status: 429, headers: { "Retry-After": "50" } };
+    fail = (path, method) => (method === "PUT" ? new Response('{"detail":"Too many searches."}', tooMany) : undefined);
+    act(() => data.current.setWeights(weightsOf("retiree")));
+    await wait(1000);
+    expect(data.current.notice?.text).toMatch(/Couldn't save your needs/);
+    fail = () => undefined;
+    await wait(48_000);
+    expect(server.profile.weights).toEqual(weightsOf("parent"));
+    await wait(3000);
+    await wait(1000);
+    expect(server.profile.weights).toEqual(weightsOf("retiree"));
+    expect(data.current.notice).toBeNull();
+  });
+
   it("doesn't repeat a save the server refused", async () => {
     const data = await open();
     fail = (path, method) => (method === "PUT" ? json({ detail: "Pick at least one kind of place." }, 422) : undefined);
