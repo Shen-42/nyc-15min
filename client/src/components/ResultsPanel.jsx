@@ -516,7 +516,12 @@ function useSheet(position, onChange, searching) {
   const [dragOffset, setDragOffset] = useState(null);
 
   useLayoutEffect(() => {
-    if (!mobile) return;
+    if (!mobile) {
+      // The phone was turned: a swipe under way ends here.
+      drag.current = null;
+      setDragOffset(null);
+      return;
+    }
     const measure = () => {
       if (panelRef.current) setOffsets(sheetOffsets(panelRef.current));
     };
@@ -564,13 +569,14 @@ function useSheet(position, onChange, searching) {
   const dragHandlers = mobile
     ? {
         onPointerDown(event) {
+          if (drag.current && !event.isPrimary) return; // a second finger
           if (event.target.closest(".search__list")) return; // it scrolls
           if (full && position === "open" && !handleRef.current.contains(event.target)) return;
           drag.current = { y: event.clientY, start: restOffset, moving: false, id: event.pointerId };
         },
         onPointerMove(event) {
           const d = drag.current;
-          if (!d) return;
+          if (d?.id !== event.pointerId) return;
           const dy = event.clientY - d.y;
           if (!d.moving) {
             if (Math.abs(dy) < SWIPE_START_PX) return;
@@ -585,8 +591,9 @@ function useSheet(position, onChange, searching) {
         },
         onPointerUp(event) {
           const d = drag.current;
+          if (d?.id !== event.pointerId) return;
           drag.current = null;
-          if (!d?.moving) return;
+          if (!d.moving) return;
           const end = clamp(d.start + event.clientY - d.y);
           // The positions past the start in the direction of the swipe; of
           // those, the one nearest to where the finger let go. With none left
@@ -599,7 +606,8 @@ function useSheet(position, onChange, searching) {
           if (searching) document.activeElement?.blur(); // which ends the search
           onChange(next);
         },
-        onPointerCancel() {
+        onPointerCancel(event) {
+          if (drag.current?.id !== event.pointerId) return;
           drag.current = null;
           setDragOffset(null);
         },
