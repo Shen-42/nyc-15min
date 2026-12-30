@@ -197,6 +197,13 @@
   background-color: var(--color-fill-press);
 }
 
+/* Inside the button: the group cuts off what's outside it. */
+.map-wrap .maplibregl-ctrl-group button:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: -3px;
+  box-shadow: none;
+}
+
 /* Where the map is narrow, "Go to" is a pin over two short words, so it fits
    beside the views. The real menu lies over it, unseen. With large text it
    takes a second row. */
