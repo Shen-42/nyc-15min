@@ -520,7 +520,11 @@ export default function App() {
     setSheet((s) => (s === "hidden" ? "peek" : s)); // and its score should show
     if (isInCityLimits(point)) {
       if (addressTimer.current) writeAddress(); // the entry being left gets its last view
-      window.history.pushState(linkState.current, "", pageAddress(window.location, { point, view: "walk", map }));
+      // An email link's sign-in may still wait here for Supabase to read it. It
+      // moves to the new entry, so that only one holds it.
+      const { pathname, search, hash } = window.location;
+      if (hash) window.history.replaceState(window.history.state, "", pathname + search);
+      window.history.pushState(linkState.current, "", pageAddress(window.location, { point, view: "walk", map }) + hash);
       setPosition(map);
     }
     searchFrom(point, label);
