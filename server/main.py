@@ -10,6 +10,7 @@ import logging
 import os
 import resource
 import sys
+import threading
 import time
 import traceback
 import uuid
@@ -578,10 +579,19 @@ def area_from(start, budget, mode="walk"):
     return (cached_area if budget <= CACHED_MINUTES else draw_area)(start, budget, mode)
 
 
+# How many searches and areas are worked out at once; the rest wait. Each needs
+# up to 10 MB for a moment, and with all 40 of the server's threads at it, about
+# 20 visitors at once used up the 512 MB. More at once wouldn't be faster on
+# Render's part of one CPU. MALLOC_ARENA_MAX (render.yaml) is the other half:
+# without it, each thread keeps the memory it once used.
+at_work = threading.BoundedSemaphore(2)
+
+
 def run_search(start, budget, mode="walk"):
-    if mode == "wheelchair":
-        return walk_graph.reachable_within(start, budget, SPEEDS["wheelchair"], ramp_penalty)
-    return walk_graph.reachable_within(start, budget)
+    with at_work:
+        if mode == "wheelchair":
+            return walk_graph.reachable_within(start, budget, SPEEDS["wheelchair"], ramp_penalty)
+        return walk_graph.reachable_within(start, budget)
 
 
 def draw_area(start, budget, mode="walk"):
@@ -591,7 +601,9 @@ def draw_area(start, budget, mode="walk"):
         saved = shared_cache.get(key)
         if saved is not None:
             return saved
-    geometry = walking_area(walk_graph, start, search_from(start, budget, mode), budget, SPEEDS[mode], land)
+    times = search_from(start, budget, mode)
+    with at_work:
+        geometry = walking_area(walk_graph, start, times, budget, SPEEDS[mode], land)
     if shared_cache is not None:
         shared_cache.set(key, geometry)
     return geometry
