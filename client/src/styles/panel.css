@@ -566,6 +566,19 @@
   white-space: nowrap;
 }
 
+.saved-list__gone {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.saved-list__gone,
+.saved-list__row .button[aria-disabled="true"] {
+  background: none;
+  color: var(--color-muted);
+  cursor: default;
+}
+
 /* The end of the panel. */
 .panel__footer {
   color: var(--color-muted);

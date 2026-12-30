@@ -418,7 +418,16 @@ export default function ResultsPanel({
         {/* The key starts it fresh when a shared visit ends. */}
         <TimeOfDay key={shared ? "shared" : "own"} hour={hour} weekday={weekday} onChange={onTimeChange} />
         <NeedsProfile weights={weights} onChange={onWeightsChange} mode={mode} onModeChange={onModeChange} />
-        {account.session && <SavedPlaces places={savedPlaces} failed={savedPlacesError} onGo={onGoToPlace} onRemove={onRemovePlace} />}
+        {account.session && (
+          // The key starts it fresh for someone else.
+          <SavedPlaces
+            key={account.session.user.id}
+            places={savedPlaces}
+            failed={savedPlacesError}
+            onGo={onGoToPlace}
+            onRemove={onRemovePlace}
+          />
+        )}
       </div>
       {/* At the end, after the settings: read once, so not in the header. */}
       <p className="panel__footer">
