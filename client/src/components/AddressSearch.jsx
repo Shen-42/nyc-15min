@@ -221,7 +221,8 @@ export default function AddressSearch({ onPick, point, recent = [], searching = 
                 event.preventDefault();
                 pick(result);
               }}
-              onMouseEnter={() => setActive(i)}
+              // Only a mouse that moves: the list can open or scroll under a still one.
+              onMouseMove={(event) => (event.movementX || event.movementY) && setActive(i)}
             >
               {result.label}
             </li>
