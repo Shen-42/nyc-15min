@@ -125,6 +125,19 @@ describe("while needs can't be saved (F19 in chaos/FAULTS.md)", () => {
     expect(data.current.notice).toBeNull();
   });
 
+  it("shows another device's needs, though the same as a save the server refused", async () => {
+    const data = await open();
+    fail = (path, method) => (method === "PUT" ? json({}, 429) : undefined);
+    act(() => data.current.setWeights(weightsOf("student")));
+    await wait(1000);
+    fail = () => undefined;
+    server.profile = { weights: weightsOf("student"), mode: "walk", version: 2, updated_at: "x" };
+    act(() => data.current.setWeights(weightsOf("retiree")));
+    await wait(1000);
+    expect(data.current.weights).toEqual(weightsOf("student"));
+    expect(data.current.notice.text).toMatch(/another tab/);
+  });
+
   it("doesn't repeat a save the server refused", async () => {
     const data = await open();
     fail = (path, method) => (method === "PUT" ? json({ detail: "Pick at least one kind of place." }, 422) : undefined);
@@ -319,6 +332,25 @@ describe("when the page is reloaded before a change is saved", () => {
     await wait(1000);
     expect(data.current.weights).toEqual(weightsOf("student"));
     expect(server.profile.version).toBe(2);
+    expect(data.current.notice.text).toMatch(/another tab/);
+  });
+
+  // Student wasn't saved here. The person then saved it on their phone.
+  it.each([
+    ["the server refused", 429, 2],
+    ["failed here, long ago", 503, 4],
+  ])("shows newer needs from another device, though the same as a save that %s", async (_, status, version) => {
+    const before = await open();
+    fail = (path, method) => (method === "PUT" ? json({}, status) : undefined);
+    change(before, "student");
+    await wait(1000);
+    change(before, "retiree");
+    fail = () => undefined;
+    server.profile = { weights: weightsOf("student"), mode: "walk", version, updated_at: "x" };
+    const data = await reload();
+    await wait(1000);
+    expect(data.current.weights).toEqual(weightsOf("student"));
+    expect(server.profile.version).toBe(version);
     expect(data.current.notice.text).toMatch(/another tab/);
   });
 
