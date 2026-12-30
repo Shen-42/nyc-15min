@@ -46,6 +46,8 @@ jobs:
           cache: npm
           cache-dependency-path: client/package-lock.json
       - run: npm ci
+      # Fails if a locked package, a development one included, has a known hole.
+      - run: npm audit --audit-level=moderate
       - run: npm test
       - run: npm run build
 
