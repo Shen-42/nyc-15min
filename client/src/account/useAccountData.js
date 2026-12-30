@@ -27,7 +27,7 @@ export function useAccountData({ account, weights, mode, setWeights, setMode }) 
   const [saveAttempt, setSaveAttempt] = useState(0);
   const version = useRef(0);
   const synced = useRef(null);
-  // Saves this tab sent that got no clear answer. One of them may have worked.
+  // Saves this tab sent that got no clear answer, or none yet. One of them may have worked.
   const unanswered = useRef(new Set());
   // The save on its way, or null. The next one waits for it, to start from its version.
   const sending = useRef(null);
@@ -99,8 +99,8 @@ export function useAccountData({ account, weights, mode, setWeights, setMode }) 
   }, [userId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    // Changed back while a save was on its way or unanswered: that one may have worked, so this is saved too.
-    if (!ready || (needsKey(weights, mode) === synced.current && !unanswered.current.size && !sending.current)) return;
+    // Changed back while a save was unanswered: that one may have worked, so this is saved too.
+    if (!ready || (needsKey(weights, mode) === synced.current && !unanswered.current.size)) return;
     let retry = null;
     let current = true;
     const saved = (profile) => {
@@ -111,13 +111,12 @@ export function useAccountData({ account, weights, mode, setWeights, setMode }) 
     };
     // Repeating this is safe: the server refuses a version it already has.
     const failed = () => {
-      if (signedIn.current !== userId) return;
-      unanswered.current.add(needsKey(weights, mode));
       if (!current) return; // a newer change is about to be saved
       setNotice(NOT_SAVED);
       retry = setTimeout(() => setSaveAttempt((n) => n + 1), RETRY_MS);
     };
     async function send() {
+      unanswered.current.add(needsKey(weights, mode));
       try {
         const res = await authFetch("/api/profile", {
           method: "PUT",
@@ -128,8 +127,9 @@ export function useAccountData({ account, weights, mode, setWeights, setMode }) 
         if (res.ok) {
           saved(profile);
         } else if (res.status === 409) {
-          if (profile && unanswered.current.has(needsKey(profile.weights, profile.mode))) {
-            // Not another tab's: an earlier save from here did work.
+          const theirs = profile && needsKey(profile.weights, profile.mode);
+          if (theirs && (theirs === needs.current || unanswered.current.has(theirs))) {
+            // An earlier save from here did work, or another tab saved the same: no conflict.
             saved(profile);
             if (needs.current !== synced.current) setSaveAttempt((n) => n + 1);
             return;
