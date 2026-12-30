@@ -214,3 +214,36 @@ describe("while a save takes 2 seconds", () => {
     expect(data.current.notice).toBeNull();
   });
 });
+
+describe("when another tab or device saved the same needs first", () => {
+  const theirs = (id, version) => ({ weights: weightsOf(id), mode: "walk", version, updated_at: "x" });
+
+  it("says nothing, as when a new account is confirmed with the sign-up tab still open", async () => {
+    server.profile = null;
+    const data = await open();
+    server.profile = theirs("student", 1);
+    await wait(1000);
+    expect(authFetch.mock.lastCall[1]?.method).toBe("PUT");
+    expect(data.current.notice).toBeNull();
+    act(() => data.current.setWeights(weightsOf("retiree")));
+    await wait(1000);
+    expect(server.profile).toMatchObject({ weights: weightsOf("retiree"), version: 2 });
+    expect(data.current.notice).toBeNull();
+  });
+
+  it.each(["student", "retiree"])("keeps a change made before the answer, when they saved %s", async (saved) => {
+    const data = await open();
+    let answer;
+    fail = (path, method) => (method === "PUT" ? new Promise((resolve) => (answer = resolve)) : undefined);
+    act(() => data.current.setWeights(weightsOf("student")));
+    await wait(1000);
+    act(() => data.current.setWeights(weightsOf("retiree")));
+    fail = () => undefined;
+    server.profile = theirs(saved, 2);
+    answer(json({ profile: server.profile }, 409));
+    await wait(3000);
+    expect(data.current.weights).toEqual(weightsOf("retiree"));
+    expect(server.profile.weights).toEqual(weightsOf("retiree"));
+    expect(data.current.notice).toBeNull();
+  });
+});
