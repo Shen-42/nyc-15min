@@ -25,6 +25,11 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: 3.14.8
+      # Threads share 2 pools of memory instead of keeping one each. With the
+      # limit on searches at once (main.py, at_work), this keeps the API under
+      # 512 MB when many people search together.
+      - key: MALLOC_ARENA_MAX
+        value: "2"
       # The site's addresses, comma-separated: https://www.nyc15min.com,https://nyc15min.com,https://nyc-15min.onrender.com
       - key: ALLOWED_ORIGINS
         sync: false

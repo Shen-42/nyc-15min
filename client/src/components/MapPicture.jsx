@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import desktop from "../assets/map-desktop.avif";
 import desktopWebp from "../assets/map-desktop.webp";
 import desktop2x from "../assets/map-desktop-2x.avif";
@@ -9,6 +10,7 @@ import { CITY_CENTER, CITY_ZOOM } from "../data/city";
 const WORLD = 512 * 2 ** CITY_ZOOM;
 // A press that moves this far, in pixels, is a drag. MapLibre's own limit.
 const CLICK_TOLERANCE = 3;
+const LATE_MS = 30_000;
 const PHONE = "(max-width: 480px) and (max-height: 960px)";
 
 // The [lat, lng] x pixels right of and y pixels below the picture's middle, in
@@ -29,6 +31,21 @@ function fetchMapScripts() {
       .then((res) => res.arrayBuffer())
       .catch(() => {}); // the map downloads it itself when it starts
   }
+}
+
+// Says that the live map is on its way, or after a while that it may not come.
+// It isn't given up on, since on a slow connection it can still arrive.
+export function MapLoading() {
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setLate(true), LATE_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <p className="map-picture__status">
+      {late ? "The map is taking a long time to load. If it doesn't appear, reload the page." : "Loading the map…"}
+    </p>
+  );
 }
 
 // A still picture of the live map's first view, in its place until it has
@@ -69,7 +86,7 @@ export default function MapPicture({ onPick, loading, leaving }) {
         © <a href="https://openmaptiles.org/">OpenMapTiles</a> ©{" "}
         <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>
       </p>
-      {loading && <p className="map-picture__status">Loading the map…</p>}
+      {loading && <MapLoading />}
     </div>
   );
 }

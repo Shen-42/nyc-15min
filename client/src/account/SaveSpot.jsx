@@ -1,20 +1,49 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { errorText } from "./errors";
 
 // "Save spot", a button under the score it saves (card 13).
 // Signed out, it asks to sign in first.
-export default function SaveSpot({ point, account, onNeedSignIn, onSaved }) {
+export default function SaveSpot({ point, account, savedPlaces, onNeedSignIn, onSaved }) {
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState("");
   const [error, setError] = useState(null);
   const [saved, setSaved] = useState(null);
   const [busy, setBusy] = useState(false);
   const attempt = useRef({}); // the last save tried: { of, id }
+  const after = useRef(null); // what takes the form's place
+  const wasNaming = useRef(false);
+
+  // The focus is lost when the form goes, unless the visitor has moved on.
+  useEffect(() => {
+    if (wasNaming.current && !naming && document.activeElement === document.body) after.current?.focus();
+    wasNaming.current = naming;
+  }, [naming]);
+
+  const open = () => (account.session ? setNaming(true) : onNeedSignIn());
 
   if (saved && saved.point === point) {
+    if (savedPlaces.some((p) => p.id === saved.id)) {
+      return (
+        <p ref={after} className="save-spot__done" role="status" tabIndex={-1}>
+          Saved as “{saved.name}”.
+        </p>
+      );
+    }
+    // Removed since. As tall as the line it replaces, so the list below
+    // doesn't move under a second press on Remove.
     return (
-      <p className="save-spot__done" role="status">
-        Saved as “{saved.name}”.
+      <p className="save-spot__done">
+        <button
+          type="button"
+          className="text-link"
+          onClick={() => {
+            setSaved(null);
+            setName(saved.name);
+            open();
+          }}
+        >
+          Save as “{saved.name}”
+        </button>
       </p>
     );
   }
@@ -22,9 +51,10 @@ export default function SaveSpot({ point, account, onNeedSignIn, onSaved }) {
   if (!naming) {
     return (
       <button
+        ref={after}
         type="button"
         className="button"
-        onClick={() => (account.session ? setNaming(true) : onNeedSignIn())}
+        onClick={open}
       >
         Save spot
       </button>
@@ -35,6 +65,7 @@ export default function SaveSpot({ point, account, onNeedSignIn, onSaved }) {
     event.preventDefault();
     const clean = name.trim();
     if (!clean) return setError("Give the place a name.");
+    if (!account.session) return onNeedSignIn(); // signed out in another tab
     // Trying again sends the same id, so the server can tell it's the same
     // save if it was only the answer that got lost.
     const of = JSON.stringify([clean, point]);
@@ -48,7 +79,7 @@ export default function SaveSpot({ point, account, onNeedSignIn, onSaved }) {
       if (!res.ok) return setError(await errorText(res));
       const place = await res.json();
       attempt.current = {};
-      setSaved({ name: place.name, point });
+      setSaved({ id: place.id, name: place.name, point });
       setNaming(false);
       setName("");
       setError(null);
@@ -81,7 +112,14 @@ export default function SaveSpot({ point, account, onNeedSignIn, onSaved }) {
         <button type="submit" className="button button--primary" disabled={busy}>
           Save
         </button>
-        <button type="button" className="button" onClick={() => setNaming(false)}>
+        <button
+          type="button"
+          className="button"
+          onClick={() => {
+            setNaming(false);
+            setError(null);
+          }}
+        >
           Cancel
         </button>
       </div>

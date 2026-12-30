@@ -76,6 +76,27 @@ it("keeps search working when the map can't be downloaded", async () => {
   expect(screen.getByRole("combobox", { name: /address/i })).toBeTruthy();
 });
 
+it.each([
+  ["a link to a spot", "/?lat=40.67820&lng=-73.94420"],
+  ["the home page", "/"],
+])("says so when the map's code never arrives on %s", async (_, address) => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    window.history.replaceState(null, "", address);
+    await open();
+    fireEvent.pointerMove(document.body);
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(screen.getAllByText("Loading the map…")).toHaveLength(1);
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    expect(screen.getByText(/The map is taking a long time to load/)).toBeTruthy();
+    map.arrive();
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(screen.getByText("The map")).toBeTruthy(); // late is still fine
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("offers the gap finder for a category with nothing in reach, unless there's no map", async () => {
   window.history.replaceState(null, "", "/?lat=40.67820&lng=-73.94420");
   await open();
@@ -102,6 +123,27 @@ it("offers to try again when the boroughs' outlines can't be downloaded, and kee
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
   await settle();
   expect(screen.getByRole("heading", { name: "Score map: Brooklyn" })).toBeTruthy();
+});
+
+it("tries everything that failed again with one press", async () => {
+  const online = fetch.getMockImplementation();
+  fetch.mockImplementation(async (url) => {
+    if (/boroughs|index\.json/.test(url)) throw new TypeError("Failed to fetch");
+    return online(url);
+  });
+  window.history.replaceState(null, "", "/?view=heat");
+  await open();
+  await mapArrives();
+  await showsAt([40.6782, -73.9442]);
+  await settle();
+  const asked = (file) => fetch.mock.calls.filter(([url]) => String(url).includes(file)).length;
+  const before = asked("index.json");
+
+  fetch.mockImplementation(online);
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await settle();
+  expect(asked("index.json")).toBe(before + 1);
+  expect(screen.queryByText(/Can't reach the server/)).toBeNull();
 });
 
 it("names the closest borough when the middle of the map is on water", async () => {

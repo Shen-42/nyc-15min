@@ -56,3 +56,16 @@ def test_a_time_skipped_when_the_clocks_go_forward_is_an_hour_later():
 def test_the_last_hours_of_9999_are_refused_or_read_but_never_crash():
     with pytest.raises(ValueError):
         parse_at("9999-12-31T23:59")
+
+
+def test_sunset_is_new_yorks():
+    park = shop("sunrise-sunset", "park")
+    assert status_at(park, parse_at("2026-12-30T16:00")) == "open"
+    assert status_at(park, parse_at("2026-12-30T18:00")) == "closed"  # sunset is about 4:40 pm
+    assert status_at(park, parse_at("2026-06-30T20:00")) == "open"  # and about 8:30 pm in June
+
+
+def test_public_holidays_are_the_united_states():
+    hours = shop("Mo-Su 07:00-22:00; PH closed")
+    assert status_at(hours, parse_at("2027-01-01T12:00")) == "closed"
+    assert status_at(hours, parse_at("2027-01-02T12:00")) == "open"

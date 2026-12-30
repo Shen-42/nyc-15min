@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Dialog from "./Dialog";
 import Field from "./Field";
 import { authMessage } from "./errors";
@@ -15,7 +15,7 @@ const TITLES = {
 };
 
 // Sign in, create an account, and reset a password (card 13).
-export default function AuthDialog({ open, onClose, recovering, onRecovered }) {
+export default function AuthDialog({ open, onClose, signedIn, recovering, onRecovered }) {
   const [mode, setMode] = useState("signIn");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -23,12 +23,18 @@ export default function AuthDialog({ open, onClose, recovering, onRecovered }) {
   const [sentTo, setSentTo] = useState(null); // { email, what: "confirm" | "reset" }
   const [busy, setBusy] = useState(false);
   const [unconfirmed, setUnconfirmed] = useState(false);
+  const first = useRef(null); // each step's first field, or its text
 
   // A password-reset link opens the site signed in for recovery: ask for
   // the new password straight away.
   useEffect(() => {
     if (recovering) setMode("newPassword");
   }, [recovering]);
+
+  // The link was opened in another tab, which signs this one in too.
+  useEffect(() => {
+    if (signedIn && mode === "checkEmail") onClose();
+  }, [signedIn, mode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Each time the dialog opens, start from "Sign in" with no old errors.
   useEffect(() => {
@@ -38,6 +44,12 @@ export default function AuthDialog({ open, onClose, recovering, onRecovered }) {
       setUnconfirmed(false);
     }
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Dialog has just opened with the focus on Close, or a step has taken the
+  // pressed button away.
+  useEffect(() => {
+    if (open) first.current?.focus();
+  }, [open, mode]);
 
   function go(next) {
     setMode(next);
@@ -115,7 +127,7 @@ export default function AuthDialog({ open, onClose, recovering, onRecovered }) {
     <Dialog open={open} onClose={onClose} title={TITLES[mode]}>
       {mode === "checkEmail" ? (
         <div className="dialog__body">
-          <p>
+          <p ref={first} tabIndex={-1}>
             {sentTo?.what === "reset"
               ? `If an account uses ${sentTo.email}, a link to reset the password is on its way.`
               : `We sent a confirmation link to ${sentTo?.email}. Open it to finish signing up.`}
@@ -150,7 +162,7 @@ export default function AuthDialog({ open, onClose, recovering, onRecovered }) {
               value={email}
               onChange={(e) => setEmail(e.target.value.trim())}
               error={errors.email}
-              autoFocus
+              ref={first}
             />
           )}
           {mode !== "forgot" && (
@@ -163,7 +175,7 @@ export default function AuthDialog({ open, onClose, recovering, onRecovered }) {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               error={errors.password}
-              autoFocus={mode === "newPassword"}
+              ref={mode === "newPassword" ? first : undefined}
             />
           )}
 

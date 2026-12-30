@@ -155,6 +155,7 @@ export default function ResultsPanel({
           key={selectedPoint.join(",")}
           point={selectedPoint}
           account={account}
+          savedPlaces={savedPlaces}
           onNeedSignIn={onSignIn}
           onSaved={onPlaceSaved}
         />
@@ -272,16 +273,29 @@ export default function ResultsPanel({
           focusTop(); // the button is about to go
         }}
       />
-      {/* Every message goes here, in one style (card 14). */}
+      {/* Every message goes here, in one style (card 14). None takes the focus from someone typing an address. */}
       <div className="messages" onClick={(event) => event.target.closest("button") && focusTop()}>
         {serverDown && (
-          <Message kind="error" text="Can't connect. The server may be starting up." onRetry={onRetryHealth} />
+          <Message
+            kind="error"
+            text="Can't connect. The server may be starting up."
+            onRetry={onRetryHealth}
+            takeFocus={!searching}
+          />
         )}
         {waking && !serverDown && <Message kind="warn" text="Starting up. This can take up to a minute…" />}
         {account.notice && <Message kind={account.notice.kind} text={account.notice.text} />}
-        {view !== "walk" && gridError && <Message kind="error" text={gridError.text} onRetry={gridError.retry} />}
+        {view !== "walk" && gridError && (
+          <Message kind="error" text={gridError.text} onRetry={gridError.retry} takeFocus={!searching} />
+        )}
         {message && (
-          <Message kind={message.kind} text={message.text} onRetry={message.retry} action={message.action} />
+          <Message
+            kind={message.kind}
+            text={message.text}
+            onRetry={message.retry}
+            action={message.action}
+            takeFocus={!searching}
+          />
         )}
       </div>
 
@@ -418,7 +432,16 @@ export default function ResultsPanel({
         {/* The key starts it fresh when a shared visit ends. */}
         <TimeOfDay key={shared ? "shared" : "own"} hour={hour} weekday={weekday} onChange={onTimeChange} />
         <NeedsProfile weights={weights} onChange={onWeightsChange} mode={mode} onModeChange={onModeChange} />
-        {account.session && <SavedPlaces places={savedPlaces} failed={savedPlacesError} onGo={onGoToPlace} onRemove={onRemovePlace} />}
+        {account.session && (
+          // The key starts it fresh for someone else.
+          <SavedPlaces
+            key={account.session.user.id}
+            places={savedPlaces}
+            failed={savedPlacesError}
+            onGo={onGoToPlace}
+            onRemove={onRemovePlace}
+          />
+        )}
       </div>
       {/* At the end, after the settings: read once, so not in the header. */}
       <p className="panel__footer">
@@ -516,7 +539,12 @@ function useSheet(position, onChange, searching) {
   const [dragOffset, setDragOffset] = useState(null);
 
   useLayoutEffect(() => {
-    if (!mobile) return;
+    if (!mobile) {
+      // The phone was turned: a swipe under way ends here.
+      drag.current = null;
+      setDragOffset(null);
+      return;
+    }
     const measure = () => {
       if (panelRef.current) setOffsets(sheetOffsets(panelRef.current));
     };
@@ -564,13 +592,14 @@ function useSheet(position, onChange, searching) {
   const dragHandlers = mobile
     ? {
         onPointerDown(event) {
+          if (drag.current && !event.isPrimary) return; // a second finger
           if (event.target.closest(".search__list")) return; // it scrolls
           if (full && position === "open" && !handleRef.current.contains(event.target)) return;
           drag.current = { y: event.clientY, start: restOffset, moving: false, id: event.pointerId };
         },
         onPointerMove(event) {
           const d = drag.current;
-          if (!d) return;
+          if (d?.id !== event.pointerId) return;
           const dy = event.clientY - d.y;
           if (!d.moving) {
             if (Math.abs(dy) < SWIPE_START_PX) return;
@@ -585,8 +614,9 @@ function useSheet(position, onChange, searching) {
         },
         onPointerUp(event) {
           const d = drag.current;
+          if (d?.id !== event.pointerId) return;
           drag.current = null;
-          if (!d?.moving) return;
+          if (!d.moving) return;
           const end = clamp(d.start + event.clientY - d.y);
           // The positions past the start in the direction of the swipe; of
           // those, the one nearest to where the finger let go. With none left
@@ -596,10 +626,12 @@ function useSheet(position, onChange, searching) {
           const [next] = ahead.sort((a, b) => Math.abs(a[1] - end) - Math.abs(b[1] - end))[0] ?? [up ? "open" : position];
           dragEndedAt.current = performance.now();
           setDragOffset(null);
+          if (Math.abs(event.clientY - d.y) < SWIPE_START_PX) return; // back where it started
           if (searching) document.activeElement?.blur(); // which ends the search
           onChange(next);
         },
-        onPointerCancel() {
+        onPointerCancel(event) {
+          if (drag.current?.id !== event.pointerId) return;
           drag.current = null;
           setDragOffset(null);
         },

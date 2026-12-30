@@ -47,10 +47,11 @@ export default function ShareButton({ getLink, wheelchair }) {
     if (usesShareSheet()) {
       try {
         await navigator.share({ title: "NYC 15-Minute City Explorer", url });
-      } catch {
-        // Closed the share sheet: nothing to do.
+        return;
+      } catch (err) {
+        // Closed the share sheet, or it's already open: nothing to do.
+        if (err.name === "AbortError" || err.name === "InvalidStateError") return;
       }
-      return;
     }
     try {
       await navigator.clipboard.writeText(url);

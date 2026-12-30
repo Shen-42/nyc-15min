@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { findAddresses } from "../data/geosearch";
 import Icon from "./Icon";
 
@@ -78,8 +79,10 @@ export default function AddressSearch({ onPick, point, recent = [], searching = 
         setResultsFor(query);
         setActive(-1);
         setStatus(found.length ? null : "none");
-      } catch (err) {
-        if (err.name === "AbortError") return; // a newer keystroke took over
+      } catch {
+        // A newer keystroke took over. The error can't tell: in WebKit, and in
+        // Firefox once the answer has started, running out of time is an AbortError too.
+        if (controller.signal.reason?.name === "AbortError") return;
         setResults([]);
         setStatus("error");
       } finally {
@@ -101,7 +104,7 @@ export default function AddressSearch({ onPick, point, recent = [], searching = 
   }, [point]);
 
   function pick(result) {
-    picked.current = true;
+    picked.current = result.label !== text; // the same text starts no search to skip
     pickedPoint.current = String([result.lat, result.lng]);
     setText(result.label);
     setOpen(false);
@@ -111,20 +114,29 @@ export default function AddressSearch({ onPick, point, recent = [], searching = 
     onPick(result);
   }
 
+  function moveTo(i) {
+    // Drawn at once: the list may have been closed.
+    flushSync(() => {
+      setOpen(true);
+      setActive(i);
+    });
+    document.getElementById(`${listId}-${i}`)?.scrollIntoView({ block: "nearest" });
+  }
+
   function onKeyDown(event) {
+    if (event.keyCode === 229) return; // for an input method (IME), such as Enter to finish a word
     if (event.key === "ArrowDown" && options.length) {
       event.preventDefault();
-      setOpen(true);
-      setActive((i) => (i + 1) % options.length);
+      moveTo((active + 1) % options.length);
     } else if (event.key === "ArrowUp" && options.length) {
       event.preventDefault();
-      setOpen(true);
-      setActive((i) => (i <= 0 ? options.length - 1 : i - 1));
+      moveTo(active <= 0 ? options.length - 1 : active - 1);
     } else if (event.key === "Enter" && options.length && (open || !showingRecent)) {
       event.preventDefault();
       // Enter alone takes the first suggestion, unless the list is still the last query's.
       if (active >= 0 || showingRecent || resultsFor === text.trim()) pick(options[Math.max(active, 0)]);
     } else if (event.key === "Escape") {
+      event.preventDefault(); // some browsers clear the box themselves
       if (open) setOpen(false);
       else setText("");
     }
@@ -164,6 +176,7 @@ export default function AddressSearch({ onPick, point, recent = [], searching = 
           setText(event.target.value);
           setOpen(true);
           setActive(-1);
+          onSearching(true); // again, if an address was just picked
         }}
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
@@ -219,9 +232,10 @@ export default function AddressSearch({ onPick, point, recent = [], searching = 
               // focus, and losing focus closes the list.
               onMouseDown={(event) => {
                 event.preventDefault();
-                pick(result);
+                if (event.button === 0) pick(result);
               }}
-              onMouseEnter={() => setActive(i)}
+              // Only a mouse that moves: the list can open or scroll under a still one.
+              onMouseMove={(event) => (event.movementX || event.movementY) && setActive(i)}
             >
               {result.label}
             </li>
@@ -233,12 +247,12 @@ export default function AddressSearch({ onPick, point, recent = [], searching = 
         {open &&
           (showingRecent
             ? recent.length
-              ? `${recent.length} recent spots. Use the arrow keys to choose.`
+              ? `${recent.length === 1 ? "1 recent spot" : `${recent.length} recent spots`}. Use the arrow keys to choose.`
               : ""
             : status
               ? STATUS_TEXT[status]
               : results.length
-                ? `${results.length} addresses. Use the arrow keys to choose.`
+                ? `${results.length === 1 ? "1 address" : `${results.length} addresses`}. Use the arrow keys to choose.`
                 : "")}
       </p>
     </div>

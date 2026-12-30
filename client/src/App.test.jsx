@@ -253,6 +253,136 @@ describe("Focus", () => {
     await press("Try again");
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Try again" }));
   });
+
+  describe("while an address is typed", () => {
+    const tryAgain = () => screen.queryByRole("button", { name: "Try again" });
+    const box = () => screen.getByRole("combobox", { name: /^Search/ });
+    const pick = async () => {
+      fireEvent.mouseDown(screen.getByRole("option", { name: /120 Broadway/ }));
+      await wait(0);
+    };
+    // The first request for path fails when the function it returns is called.
+    const failLater = (path) => {
+      let fail;
+      answer((url) => (url.includes(path) ? new Promise((_, reject) => (fail = reject)) : undefined));
+      return async () => {
+        fail(new TypeError("Failed to fetch"));
+        await wait(0);
+        expect(tryAgain()).not.toBeNull();
+      };
+    };
+    beforeEach(() =>
+      localStorage.setItem("nyc15min.recentSpots", JSON.stringify([{ lat: 40.7081, lng: -74.0109, label: "120 Broadway" }]))
+    );
+
+    it("stays in the box when the server can't be reached", async () => {
+      const fail = failLater("/api/health");
+      await open("/");
+      await act(async () => box().focus());
+      fireEvent.change(box(), { target: { value: "35" } });
+      await fail();
+      expect(document.activeElement).toBe(box());
+    });
+
+    it("stays in the box when the search before it fails", async () => {
+      const fail = failLater("/api/places");
+      await open("/");
+      await act(async () => box().focus());
+      await pick();
+      fireEvent.change(box(), { target: { value: "35" } });
+      await fail();
+      expect(document.activeElement).toBe(box());
+    });
+
+    it("still moves to Try again when the picked address fails", async () => {
+      const fail = failLater("/api/places");
+      await open("/");
+      await act(async () => box().focus());
+      await pick();
+      await fail();
+      expect(document.activeElement).toBe(tryAgain());
+    });
+  });
+});
+
+describe("Landmarks", () => {
+  it("have the map and its buttons in the page's one main part", async () => {
+    await open();
+    expect(screen.getByRole("main").contains(screen.getByRole("button", { name: "Score map" }))).toBe(true);
+  });
+});
+
+describe("Share after midnight", () => {
+  it("names the day the score on screen is for", async () => {
+    const copied = [];
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: async (t) => copied.push(t) }, configurable: true });
+    vi.setSystemTime(new Date("2026-12-24T04:58:00Z")); // 11:58 pm on Wednesday in New York
+    await open("/?" + SPOT);
+    await press("Now");
+    vi.setSystemTime(new Date("2026-12-24T05:03:00Z")); // Thursday
+    await press("Share");
+    expect(copied[0]).toContain("at=wed-23");
+  });
+});
+
+describe("Use my location", () => {
+  // Asks for a location that hasn't arrived yet.
+  const ask = async () => {
+    const getCurrentPosition = vi.fn();
+    Object.defineProperty(navigator, "geolocation", { value: { getCurrentPosition }, configurable: true });
+    await open("/");
+    await moveMouse();
+    await press(/Use my location/);
+    const [found, failed] = getCurrentPosition.mock.calls[0];
+    return { found, failed };
+  };
+  afterEach(() => delete navigator.geolocation);
+
+  it("doesn't leave a spot picked while it was looking", async () => {
+    const { found } = await ask();
+    await mapClick([40.7282, -73.7949]);
+    await act(async () => found({ coords: { latitude: 40.7484, longitude: -73.9857 } }));
+    await wait(1000);
+    expect(map.props.selectedPoint).toEqual([40.7282, -73.7949]);
+  });
+
+  it("doesn't report a failure over a newer spot's score", async () => {
+    const { failed } = await ask();
+    await mapClick([40.7282, -73.7949]);
+    await act(async () => failed({ code: 3, PERMISSION_DENIED: 1 }));
+    expect(screen.queryByText(/Couldn't find your location/)).toBeNull();
+  });
+});
+
+describe("Use the nearest street", () => {
+  // Opens with a click in a park whose nearest street isn't known yet.
+  const ask = async () => {
+    let settle;
+    await open("/");
+    await moveMouse();
+    answer((url) => (url.includes("/api/nearest-street") ? new Promise((done) => (settle = done)) : undefined));
+    answer((url) => (url.includes("/api/places?lat=40.772&") ? inPark() : undefined));
+    await mapClick([40.772, -73.975]);
+    await press("Use the nearest street");
+    return settle;
+  };
+
+  it("doesn't leave a spot picked while it was looking", async () => {
+    const settle = await ask();
+    await mapClick([40.7282, -73.7949]);
+    settle(json({ lat: 40.7, lng: -73.9 }));
+    await wait(1000);
+    expect(map.props.selectedPoint).toEqual([40.7282, -73.7949]);
+    expect(oldScore()).toBeTruthy();
+  });
+
+  it("doesn't report a failure over a newer spot's score", async () => {
+    const settle = await ask();
+    await mapClick([40.7282, -73.7949]);
+    settle(failure(404, { detail: "No street nearby." }));
+    await wait(1000);
+    expect(screen.queryByText("No street nearby.")).toBeNull();
+  });
 });
 
 describe("wheelchair mode", () => {
@@ -705,6 +835,38 @@ describe("the page's address", () => {
     expect(window.location.search).toBe(`?${SPOT}&view=gaps&gap=park&map=40.85000_-73.88000_13.00`);
     expect(map.props).toMatchObject({ view: "gaps", gapCategory: "park", selectedPoint: [40.7282, -73.7949] });
   });
+
+  it("goes back to the spot that was left by a click outside the city", async () => {
+    await open("/?" + SPOT);
+    await wait(1000);
+    await mapClick([40.704, -74.055]);
+    expect(window.location.search).toBe("");
+    await back();
+    expect(window.location.search).toBe("?" + SPOT);
+    expect(map.props.selectedPoint).toEqual([40.7282, -73.7949]);
+    expect(oldScore()).toBeTruthy();
+  });
+
+  it("takes an email link's sign-in along to a spot picked before it's read, and leaves no copy", async () => {
+    await open("/#access_token=xyz&type=recovery");
+    await moveMouse();
+    await act(async () => map.props.onMapClick([40.7, -73.9]));
+    await wait(1000);
+    expect(window.location.search).toContain("lat=40.70000");
+    expect(window.location.hash).toBe("#access_token=xyz&type=recovery");
+    await back();
+    expect(window.location.hash).toBe("");
+  });
+
+  it("takes a refused spot's note off the map when going back", async () => {
+    await open("/");
+    await moveMouse();
+    answer((url) => (url.includes("/api/places") ? inPark() : undefined));
+    await mapClick([40.772, -73.975]);
+    expect(map.props.note).toMatchObject({ text: "That's in Central Park." });
+    await back();
+    expect(map.props.note).toBeNull();
+  });
 });
 
 describe("A category row", () => {
@@ -907,6 +1069,18 @@ describe("Swiping the sheet on a phone", () => {
     expect(position()).toBe("hidden");
   });
 
+  it("stays where it was when the finger comes back to where it started", async () => {
+    phone(200);
+    await open("/?" + SPOT);
+    const top = document.querySelector(".panel__top");
+    fireEvent.pointerDown(top, { clientY: 400, pointerId: 1 });
+    fireEvent.pointerMove(top, { clientY: 340, pointerId: 1 });
+    fireEvent.pointerMove(top, { clientY: 400, pointerId: 1 });
+    fireEvent.pointerUp(top, { clientY: 400, pointerId: 1 });
+    expect(position()).toBe("peek");
+    expect(document.querySelector(".panel--dragging")).toBeNull();
+  });
+
   it("opens from peek when large text already fills the sheet", async () => {
     phone(700);
     await open("/?" + SPOT);
@@ -924,6 +1098,64 @@ describe("Swiping the sheet on a phone", () => {
     expect(position()).toBe("open");
     await swipe(60, ".sheet-handle");
     expect(position()).toBe("peek");
+  });
+
+  const dragging = () => document.querySelector(".panel--dragging") !== null;
+  const finger = (type, pointerId, clientY) =>
+    fireEvent[type](document.querySelector(".panel__top"), { pointerId, clientY, isPrimary: pointerId === 1 });
+
+  it.each(["pointerUp", "pointerCancel"])("follows the first finger when a second one ends with %s", async (end) => {
+    phone(200);
+    await open("/?" + SPOT);
+    finger("pointerDown", 1, 400);
+    finger("pointerMove", 1, 340);
+    const offset = () => document.querySelector(".panel").style.getPropertyValue("--sheet-offset");
+    const dragged = offset();
+    finger("pointerDown", 2, 420);
+    finger("pointerMove", 2, 500);
+    finger(end, 2, 500);
+    expect(offset()).toBe(dragged);
+    finger("pointerUp", 1, 340);
+    expect(dragging()).toBe(false);
+    expect(position()).toBe("open");
+  });
+
+  it("goes back when the first finger is cancelled with a second one down", async () => {
+    phone(200);
+    await open("/?" + SPOT);
+    finger("pointerDown", 1, 400);
+    finger("pointerMove", 1, 340);
+    finger("pointerDown", 2, 420);
+    finger("pointerCancel", 1, 340);
+    finger("pointerUp", 2, 420);
+    expect(dragging()).toBe(false);
+    expect(position()).toBe("peek");
+  });
+
+  it("lets go when the phone is turned to the wide layout during a swipe", async () => {
+    phone(200);
+    let narrow = true;
+    const listeners = new Set();
+    vi.stubGlobal("matchMedia", (query) => ({
+      get matches() {
+        return narrow && query === "(max-width: 767px)";
+      },
+      addEventListener: (_, listener) => listeners.add(listener),
+      removeEventListener: (_, listener) => listeners.delete(listener),
+    }));
+    const turn = (to) =>
+      act(async () => {
+        narrow = to;
+        listeners.forEach((listener) => listener());
+      });
+    await open("/?" + SPOT);
+    finger("pointerDown", 1, 400);
+    finger("pointerMove", 1, 340);
+    expect(dragging()).toBe(true);
+    await turn(false);
+    finger("pointerUp", 1, 340);
+    await turn(true);
+    expect(dragging()).toBe(false);
   });
 });
 

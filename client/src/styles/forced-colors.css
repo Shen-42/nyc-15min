@@ -1,0 +1,27 @@
+/* High-contrast modes (Windows) replace background colors and drop shadows, so
+   what those say is said with borders here. Loaded last, over the others. */
+
+@media (forced-colors: active) {
+  .button,
+  .icon-button,
+  .pick,
+  .selected-row {
+    border: 1px solid ButtonText;
+  }
+
+  /* Room for the picked one's border, so nothing moves when it changes. */
+  .pick__option,
+  .search__option,
+  .row {
+    border: 3px solid Canvas;
+  }
+
+  :is(.pick__option, .row)[aria-pressed="true"],
+  .search__option[aria-selected="true"] {
+    border-color: Highlight;
+  }
+
+  .sheet-handle__bar {
+    background: ButtonText;
+  }
+}

@@ -323,6 +323,7 @@
 
 .dialog {
   width: min(28rem, calc(100vw - 2 * var(--space-4)));
+  max-height: calc(100vh - 2 * var(--space-4));
   max-height: calc(100dvh - 2 * var(--space-4));
   padding: 0;
   overflow-y: auto;
@@ -358,6 +359,7 @@
   flex-direction: column;
   gap: var(--space-4);
   padding: var(--space-2) var(--space-6) var(--space-6);
+  overflow-wrap: anywhere; /* a long email */
 }
 
 .dialog__body > .button {

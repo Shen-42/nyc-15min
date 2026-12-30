@@ -33,7 +33,7 @@ export default function PlaceMarkers({ places, chosen }) {
         // The nearest ones sit on top of the small dots.
         onTop={!minor || key === chosen}
         tooltipStays={key === chosen}
-        tooltip={`${place.name ?? category.label}, ${formatMinutes(place.minutes)}${unknown ? ", hours unknown" : ""}`}
+        tooltip={`${place.name ?? `A ${category.one}`}, ${formatMinutes(place.minutes)}${unknown ? ", hours unknown" : ""}`}
       />
     );
   });

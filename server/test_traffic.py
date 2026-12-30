@@ -83,11 +83,22 @@ def test_a_bot_gets_5_a_minute_then_is_blocked_for_15_minutes(api, headers):
     assert "198.51.100.9" in message and f"User-Agent: {headers['User-Agent'] or '(none)'}" in message
 
 
-def test_a_burst_from_one_ip_is_slowed_then_blocked(api):
+def test_an_office_behind_one_address_waits_but_isnt_blocked(api):
+    # 45 people searching once in the same minute, two minutes running.
+    for _ in range(2):
+        answers = [search(api, "192.0.2.60", BROWSER) for _ in range(45)]
+        assert [a.status_code for a in answers] == [200] * 30 + [429] * 15
+        assert answers[-1].headers["Retry-After"] == "60"
+        api.clock.now += 60
+    assert api.sent == []
+
+
+def test_a_script_that_keeps_going_past_the_limit_is_slowed_then_blocked(api):
     ip = "192.0.2.50"
     for _ in range(30):
         assert search(api, ip, BROWSER).status_code == 200
-    assert search(api, ip, BROWSER).status_code == 429  # normal limit
+    for _ in range(121):
+        assert search(api, ip, BROWSER).status_code == 429  # normal limit
     api.clock.now += 60
     # For the next 10 minutes this address gets the strict limit.
     for _ in range(5):
@@ -120,6 +131,7 @@ def test_googlebot_keeps_the_normal_limit_and_is_never_blocked(api):
     [
         ("Mozilla/5.0 (iPhone) Safari/605.1", "en-US", False),
         ("Mozilla/5.0 (compatible; bingbot/2.0)", None, False),
+        ("Mozilla/5.0 (Linux; Android 13; CUBOT KINGKONG 9 Build/TP1A) Chrome/140.0", "en-US", False),  # a phone
         ("Wget/1.21", "en", True),
         ("Mozilla/5.0 (compatible; AhrefsBot/7.0)", "en", True),
         (None, "en", True),

@@ -14,6 +14,11 @@ describe("authMessage while the sign-in service is in trouble (F22 in chaos/FAUL
     expect(authMessage(error)).toBe("The sign-in service isn't working right now. Try again in a minute.");
   });
 
+  it("tells a request out of time from no connection", () => {
+    expect(authMessage(new AuthRetryableFetchError("signal timed out", 0))).toMatch(/took too long/);
+    expect(authMessage(new AuthRetryableFetchError("Fetch is aborted", 0))).toMatch(/took too long/); // Safari
+  });
+
   it("tells too many tries from too many emails", () => {
     expect(authMessage(new AuthApiError("Request rate limit reached", 429, "over_request_rate_limit"))).toBe("Too many tries. Wait a few minutes, then try again.");
     expect(authMessage(new AuthApiError("Request rate limit reached", 429))).toMatch(/Too many tries/);

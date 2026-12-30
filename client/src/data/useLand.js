@@ -3,7 +3,8 @@ import { mapDataText } from "../errors";
 import { loadLand } from "./land";
 
 // The boroughs' land (land.js), downloaded once it's needed. land is null
-// until then. landError is { text, retry } if the download failed.
+// until then. landError is { text, retry } if the download failed, with no
+// retry if only a reload can help.
 export function useLand(needed) {
   const [land, setLand] = useState(null);
   const [landError, setLandError] = useState(null);
@@ -16,12 +17,12 @@ export function useLand(needed) {
     setLandError(null);
     loadLand().then(
       (loaded) => current && setLand(loaded),
-      (err) => current && setLandError({ text: mapDataText(err) })
+      (err) => current && setLandError({ text: mapDataText(err), retry: err.reload ? undefined : () => setAttempt((n) => n + 1) })
     );
     return () => {
       current = false;
     };
   }, [missing, attempt]);
 
-  return { land, landError: landError && { ...landError, retry: () => setAttempt((n) => n + 1) } };
+  return { land, landError };
 }

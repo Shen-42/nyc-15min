@@ -3,12 +3,16 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 // Supabase's client, as far as useAccount uses it.
 const auth = vi.hoisted(() => ({}));
-vi.mock("./supabase", () => ({
-  authEnabled: true,
-  neededAtStart: () => true,
-  loadSupabase: async () => ({ auth }),
-  supabaseReady: Promise.resolve({ auth }),
-}));
+const page = vi.hoisted(() => ({ needed: true }));
+vi.mock("./supabase", () => {
+  const { promise, resolve } = Promise.withResolvers();
+  return {
+    authEnabled: true,
+    neededAtStart: () => page.needed,
+    loadSupabase: async () => (resolve({ auth }), { auth }),
+    supabaseReady: promise,
+  };
+});
 const { useAccount } = await import("./useAccount");
 
 const SESSION = { access_token: "t1", user: { id: "u1" } };
@@ -36,6 +40,16 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+});
+
+it("follows a sign-in on another tab, also before Supabase was needed here", async () => {
+  page.needed = false;
+  const { result } = renderHook(() => useAccount());
+  await act(async () => {});
+  expect(result.current.session).toBeNull();
+  page.needed = true; // the other tab stored its session
+  await act(async () => window.dispatchEvent(new StorageEvent("storage", { key: "sb-abcdefgh-auth-token", newValue: "{}" })));
+  expect(result.current.session).toBe(SESSION);
 });
 
 async function signedIn() {
@@ -66,6 +80,25 @@ it("signs out everywhere when Supabase is up", async () => {
   expect(account.current.notice).toBeNull();
 });
 
+it("asks for a new password only in the tab the reset link opened", async () => {
+  // Supabase tells every open tab.
+  const other = await signedIn();
+  act(() => follow("PASSWORD_RECOVERY", SESSION));
+  expect(other.current.recovering).toBe(false);
+  cleanup();
+
+  window.history.replaceState(null, "", "/#access_token=t1&type=recovery");
+  const opened = await signedIn();
+  window.history.replaceState(null, "", "/"); // Supabase clears it
+  act(() => follow("PASSWORD_RECOVERY", SESSION));
+  expect(opened.current.recovering).toBe(true);
+
+  // Later, another link in another tab.
+  act(() => opened.current.endRecovery());
+  act(() => follow("PASSWORD_RECOVERY", SESSION));
+  expect(opened.current.recovering).toBe(false);
+});
+
 const outage = { data: { session: null }, error: Object.assign(new Error("Failed to fetch"), { name: "AuthRetryableFetchError", status: 0 }) };
 const refused = { data: { session: null }, error: Object.assign(new Error("Refresh Token Not Found"), { name: "AuthApiError", status: 400 }) };
 
@@ -93,4 +126,33 @@ it("still signs out when the session really expired", async () => {
   await act(() => account.current.authFetch("/api/saved-places"));
   expect(account.current.session).toBeNull();
   expect(account.current.notice.text).toMatch(/session expired/);
+});
+
+it.each([
+  ["before a request", (other) => auth.getSession.mockResolvedValue({ data: { session: other } })],
+  ["while its token is refreshed", (other) => {
+    answers = [401];
+    auth.refreshSession.mockResolvedValue({ data: { session: other }, error: null });
+  }],
+])("sends nothing as someone who signed in on another tab %s", async (_, switchUser) => {
+  const account = await signedIn();
+  fetch.mockClear();
+  switchUser({ access_token: "t2", user: { id: "u2" } });
+  await act(async () => {
+    await expect(account.current.authFetch("/api/profile", { method: "PUT", body: "{}" })).rejects.toThrow();
+  });
+  expect(fetch.mock.calls.filter(([, init]) => init.headers.Authorization === "Bearer t2")).toEqual([]);
+  expect(auth.signOut).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["expired", "/#error=access_denied&error_code=otp_expired&error_description=Call+555-0100", /expired or was already used/, "/"],
+  ["failed another way", "/?lat=40.7&error=server_error#error=server_error&error_description=Call+555-0100", /didn't work/, "/?lat=40.7"],
+])("says so when an email link %s, in the site's own words", async (_, address, words, left) => {
+  window.history.replaceState(null, "", address);
+  const { result } = renderHook(() => useAccount());
+  await act(async () => {});
+  expect(result.current.notice?.text).toMatch(words);
+  expect(result.current.notice.text).not.toContain("555");
+  expect(window.location.pathname + window.location.search + window.location.hash).toBe(left);
 });

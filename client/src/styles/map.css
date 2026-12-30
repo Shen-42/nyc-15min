@@ -197,6 +197,13 @@
   background-color: var(--color-fill-press);
 }
 
+/* Inside the button: the group cuts off what's outside it. */
+.map-wrap .maplibregl-ctrl-group button:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: -3px;
+  box-shadow: none;
+}
+
 /* Where the map is narrow, "Go to" is a pin over two short words, so it fits
    beside the views. The real menu lies over it, unseen. With large text it
    takes a second row. */
@@ -235,6 +242,12 @@
 
 /* Phones: the views fill the row. No zoom buttons: phones pinch to zoom. */
 @media (max-width: 767px) {
+  /* Clear of an iPhone's notch when it's on its side. */
+  .map-toolbar {
+    left: calc(var(--map-edge) + env(safe-area-inset-left, 0px));
+    right: calc(var(--map-edge) + env(safe-area-inset-right, 0px));
+  }
+
   .map-toolbar .pick {
     flex: 1 1 17rem;
   }
@@ -245,6 +258,7 @@
 
   .map-wrap .maplibregl-ctrl-attrib,
   .map-wrap .map-picture__credit {
+    margin-right: env(safe-area-inset-right, 0px);
     font-size: 10px;
   }
 

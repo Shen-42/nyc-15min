@@ -120,7 +120,7 @@
 
 /* The browser's own clear button, where there is one, would sit beside ours. */
 .search__input::-webkit-search-cancel-button {
-  appearance: none;
+  display: none;
 }
 
 .search__input:not(:placeholder-shown) {
@@ -566,6 +566,19 @@
   white-space: nowrap;
 }
 
+.saved-list__gone {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.saved-list__gone,
+.saved-list__row .button[aria-disabled="true"] {
+  background: none;
+  color: var(--color-muted);
+  cursor: default;
+}
+
 /* The end of the panel. */
 .panel__footer {
   color: var(--color-muted);
@@ -826,6 +839,11 @@
   .category-row,
   .selected-row {
     column-gap: var(--space-1);
+  }
+
+  /* The gap is already narrow. */
+  .category-row > .icon {
+    margin-left: 0;
   }
 
   .nearest {

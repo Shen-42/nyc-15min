@@ -43,6 +43,14 @@ it("has the preview picture that the home page names", () => {
   expect(readdirSync(dist)).toContain(image.replace(SITE, ""));
 });
 
+// Safari got lookbehind in 16.4. Before that, one in the main script keeps all of it from running.
+it("has nothing in its main script that iOS 15 can't read", () => {
+  const main = page("index.html").querySelector('script[type="module"]').src.split("/").pop();
+  const style = readdirSync(join(dist, "assets")).find((file) => /^index-.*\.css$/.test(file));
+  expect(read(`assets/${main}`)).not.toMatch(/\(\?<[=!]/);
+  expect(read(`assets/${style}`)).not.toMatch(/@media[^{]*[<>]=?/); // (width >= 768px)
+});
+
 // Counted here from every square in the grid files, not from the totals that
 // the pages are made from. A square is 9 numbers: column, row, six scores, and
 // flags. Flag k is set when kind k is out of reach, and flag 6 in a park.

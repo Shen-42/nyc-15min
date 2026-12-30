@@ -7,7 +7,7 @@ import AccountDialog from "./account/AccountDialog";
 import AuthDialog from "./account/AuthDialog";
 import { useAccount } from "./account/useAccount";
 import { useAccountData } from "./account/useAccountData";
-import MapPicture from "./components/MapPicture";
+import MapPicture, { MapLoading } from "./components/MapPicture";
 import MapView from "./components/MapView";
 import ResultsPanel from "./components/ResultsPanel";
 import { BOROUGHS, isInCityLimits } from "./data/city";
@@ -107,6 +107,17 @@ export default function App() {
   const center = (mapView ?? opened.map)?.center;
   const borough = useMemo(() => (land && center ? boroughNear(center, land) : null), [land, center]);
   const { grid, boroughGrid, gapCounts, gridError } = useGrid(view, mapView, borough);
+  // Both can fail at once, as when offline. Then one press tries both again.
+  const mapDataError =
+    landError?.retry && gridError
+      ? {
+          ...landError,
+          retry: () => {
+            landError.retry();
+            gridError.retry();
+          },
+        }
+      : (landError ?? gridError);
   // Where the map should fit to when a borough is picked.
   const [fitTo, setFitTo] = useState(null);
   // Accounts (card 13): who is signed in, their saved places, and which
@@ -504,13 +515,18 @@ export default function App() {
   // "Use the nearest street": after a click in a park or the water, search
   // from the nearest street point the server would accept.
   async function goToNearestStreet(point) {
+    const before = latestRequest.current;
+    // Another spot was picked, or this one left, while it was looking.
+    const outdated = () => latestRequest.current !== before;
     setMessage({ kind: "warn", text: "Finding the nearest street…" });
     try {
       const res = await apiFetch(`/api/nearest-street?lat=${point[0]}&lng=${point[1]}`);
-      if (!res.ok) return setMessage({ kind: "warn", text: await errorText(res) });
-      const street = await res.json();
-      goToPlace({ lat: street.lat, lng: street.lng });
+      const answer = res.ok ? await res.json() : await errorText(res);
+      if (outdated()) return;
+      if (!res.ok) return setMessage({ kind: "warn", text: answer });
+      goToPlace({ lat: answer.lat, lng: answer.lng });
     } catch (err) {
+      if (outdated()) return;
       setMessage({ kind: "error", text: failureText(err), retry: () => goToNearestStreet(point) });
     }
   }
@@ -518,9 +534,16 @@ export default function App() {
   function handleMapClick(point, { label = null, map = position } = {}) {
     setView("walk"); // a click asks about one spot, so go back to your walk
     setSheet((s) => (s === "hidden" ? "peek" : s)); // and its score should show
-    if (isInCityLimits(point)) {
+    const inCity = isInCityLimits(point);
+    // A click outside the city clears the spot, which needs its own entry to go back to.
+    if (inCity || selectedPoint) {
       if (addressTimer.current) writeAddress(); // the entry being left gets its last view
-      window.history.pushState(linkState.current, "", pageAddress(window.location, { point, view: "walk", map }));
+      // An email link's sign-in may still wait here for Supabase to read it. It
+      // moves to the new entry, so that only one holds it.
+      const { pathname, search, hash } = window.location;
+      if (hash) window.history.replaceState(window.history.state, "", pathname + search);
+      const next = pageAddress(window.location, { point: inCity ? point : null, view: "walk", map });
+      window.history.pushState(linkState.current, "", next + hash);
       setPosition(map);
     }
     searchFrom(point, label);
@@ -573,6 +596,7 @@ export default function App() {
     setResult(null);
     setStatus("idle");
     setMessage(null);
+    setMapNote(null);
   }
 
   // The page's address says what's on screen (data/link.js), so a reload or a
@@ -624,9 +648,11 @@ export default function App() {
 
   // A link that opens with what's on this screen, settings included.
   function getLink(includeWheelchair) {
+    // The day the score on screen is for, which after midnight isn't today.
+    const scored = result?.used.hour === hour ? result.used.weekday : null;
     return shareLink(
       window.location.origin + window.location.pathname,
-      { ...settings, weekday: weekday ?? nycNow().weekday, ...place, map: position ?? mapView },
+      { ...settings, weekday: weekday ?? scored ?? nycNow().weekday, ...place, map: position ?? mapView },
       { includeWheelchair }
     );
   }
@@ -634,9 +660,13 @@ export default function App() {
   // "Use my location": only for people inside the city.
   function locateMe() {
     setLocating(true);
+    const before = latestRequest.current;
+    // Another spot was picked, or this one left, while it was looking.
+    const outdated = () => latestRequest.current !== before;
     navigator.geolocation.getCurrentPosition(
       (position) => {
         setLocating(false);
+        if (outdated()) return;
         // Rounded to 4 decimals (about 10 m), so a shared link or the
         // server's log doesn't hold someone's exact location.
         const point = [position.coords.latitude, position.coords.longitude].map((x) => Math.round(x * 1e4) / 1e4);
@@ -645,6 +675,7 @@ export default function App() {
       },
       (err) => {
         setLocating(false);
+        if (outdated()) return;
         setMessage({
           kind: "warn",
           text:
@@ -714,7 +745,7 @@ export default function App() {
         borough={borough}
         boroughGrid={boroughGrid}
         gapCounts={gapCounts}
-        gridError={landError ?? gridError}
+        gridError={mapDataError}
         gapCategory={gapCategory}
         onGapCategory={setGapCategory}
         onShowGaps={mapFailed ? undefined : showGaps}
@@ -741,6 +772,7 @@ export default function App() {
               setAuthOpen(false);
               account.endRecovery();
             }}
+            signedIn={Boolean(account.session)}
             recovering={account.recovering}
             onRecovered={() => account.setNotice({ kind: "ok", text: "Password updated. You're signed in." })}
           />
@@ -753,12 +785,13 @@ export default function App() {
           />
         </>
       )}
-      <div className="map-wrap" data-focus={selection?.category}>
+      <main className="map-wrap" data-focus={selection?.category}>
         {!mapFailed && <MapView view={view} onChange={changeView} onPickBorough={pickBorough} />}
         <ErrorBoundary name="map" onError={() => setMapFailed(true)}>
         {/* The map's code is downloaded once the map has started. Until it arrives, a
-            blank map of the same size and color, behind the picture if there is one. */}
-        <Suspense fallback={<div className="map" />}>
+            blank map of the same size and color, behind the picture if there is one,
+            which says itself that the map is loading. */}
+        <Suspense fallback={<div className="map">{!pictured && <MapLoading />}</div>}>
           {mapStarted && (
             <CityMap
               selectedPoint={selectedPoint}
@@ -792,7 +825,7 @@ export default function App() {
           <MapPicture onPick={handlePictureClick} loading={mapStarted} leaving={pictured === "leaving"} />
         )}
         </ErrorBoundary>
-      </div>
+      </main>
     </div>
   );
 }

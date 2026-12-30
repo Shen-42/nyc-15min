@@ -10,7 +10,8 @@ const AREA_TYPES = ["Polygon", "MultiPolygon"];
 // failure is tried once more before giving up.
 //   Resolves to the response body, or null when the server turned the spot
 //   away (water, a park): the places request shows that message.
-//   Rejects if both tries fail.
+//   Rejects if both tries fail, or at once if the area alone is refused, such
+//   as with too many requests.
 export async function fetchArea(query, { wait = AREA_RETRY_DELAY_MS } = {}) {
   let lastError = new Error("The shaded area couldn't be loaded.");
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -23,8 +24,9 @@ export async function fetchArea(query, { wait = AREA_RETRY_DELAY_MS } = {}) {
         if (!AREA_TYPES.includes(data?.area?.type) || !Array.isArray(data.area.coordinates)) throw new Error("There's no area in the answer.");
         return data;
       }
-      if (!worthRetrying(res.status)) return null;
+      if (res.status === 422) return null;
       lastError = new Error(`error ${res.status}`);
+      if (!worthRetrying(res.status)) break;
     } catch (err) {
       lastError = err;
     }

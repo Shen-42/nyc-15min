@@ -4,8 +4,8 @@ import { BOROUGHS, boxesOverlap } from "./city";
 import { combineGrids, loadBoroughGrid, loadGridIndex } from "./grid";
 
 // The city grid (cards 12 and 15), one file per borough, loaded for the
-// boroughs in view once the score map or gap finder opens. Each file is 70 to
-// 250 KB compressed, and is loaded once.
+// boroughs in view, and the one described, once the score map or gap finder
+// opens. Each file is 70 to 250 KB compressed, and is loaded once.
 //   view: "walk", "heat", or "gaps". Nothing loads on "walk".
 //   mapView: the part of the city in view ({ bounds, center }), or null.
 //   borough: the borough the score map and gap finder describe.
@@ -26,8 +26,12 @@ export function useGrid(view, mapView, borough) {
     setGridError(null);
     const fail = (err) => setGridError({ text: mapDataText(err) });
     if (!gridIndex) {
-      loadGridIndex().then(setGridIndex, fail);
-      return;
+      // Each move of the map asks again, and only the latest may report a failure.
+      let latest = true;
+      loadGridIndex().then(setGridIndex, (err) => latest && fail(err));
+      return () => {
+        latest = false;
+      };
     }
     if (!Object.keys(gridIndex.files ?? {}).length) {
       setGridError({ text: "This map isn't available yet." });
@@ -36,13 +40,19 @@ export function useGrid(view, mapView, borough) {
     for (const b of BOROUGHS) {
       const path = gridIndex.files?.[b.slug];
       if (!path || grids[b.slug] || loadingGrids.current.has(b.slug)) continue;
-      if (!boxesOverlap(b.allBounds, mapView.bounds)) continue;
+      if (b.name !== borough && !boxesOverlap(b.allBounds, mapView.bounds)) continue;
       loadingGrids.current.add(b.slug);
       loadBoroughGrid(path)
         .then((g) => setGrids((loaded) => ({ ...loaded, [b.slug]: g })), fail)
         .finally(() => loadingGrids.current.delete(b.slug));
     }
-  }, [view, mapView, gridIndex, grids, gridAttempt]);
+  }, [view, mapView, borough, gridIndex, grids, gridAttempt]);
+
+  // Reads the index again too: the files may have new names since.
+  function retry() {
+    setGridIndex(null);
+    setGridAttempt((n) => n + 1);
+  }
 
   const grid = useMemo(() => combineGrids(grids), [grids]);
   const boroughGrid = grids[BOROUGHS.find((b) => b.name === borough)?.slug] ?? null;
@@ -50,6 +60,6 @@ export function useGrid(view, mapView, borough) {
     grid,
     boroughGrid,
     gapCounts: gridIndex?.gaps ?? null,
-    gridError: gridError && { ...gridError, retry: () => setGridAttempt((n) => n + 1) },
+    gridError: gridError && { ...gridError, retry },
   };
 }

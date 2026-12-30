@@ -41,8 +41,8 @@ def is_good_crawler(user_agent):
 def looks_like_bot(user_agent, accept_language):
     if is_good_crawler(user_agent):
         return False
-    agent = (user_agent or "").lower()
-    return not agent or not accept_language or any(name in agent for name in BOT_AGENTS)
+    agent = (user_agent or "").lower().replace("cubot", "")  # Cubot makes phones
+    return not user_agent or not accept_language or any(name in agent for name in BOT_AGENTS)
 
 
 # How much of a path or User-Agent the counts and alerts keep. Both are the
@@ -55,7 +55,7 @@ class Watchlist:
         self.recent_seconds = recent_seconds
         self.block_seconds = block_seconds
         self.clock = clock
-        self.limited = {}  # address -> when it last hit the normal limit
+        self.limited = {}  # address -> when it last went far past the normal limit
         self.blocked = {}  # address -> when its block ends
 
     def mark_limited(self, ip):

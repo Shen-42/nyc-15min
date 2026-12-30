@@ -58,3 +58,15 @@ it("gives up on a sign-in the server never answers", async () => {
     vi.unstubAllGlobals();
   }
 });
+
+it("signs in from an email link without leaving its token in the tab's history", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ id: "u1", email: "a@example.com" })));
+  window.history.replaceState(null, "", "/?lat=40.7#access_token=x&refresh_token=y&expires_in=3600&token_type=bearer&type=recovery");
+  const entries = window.history.length;
+  const supabase = await (await load()).loadSupabase();
+  const { data } = await supabase.auth.getSession();
+  expect(data.session.user.email).toBe("a@example.com");
+  expect(window.location.href).toMatch(/\/\?lat=40\.7#?$/);
+  expect(window.history.length).toBe(entries); // Back would lead to the entry with the token
+  vi.unstubAllGlobals();
+});
