@@ -272,16 +272,29 @@ export default function ResultsPanel({
           focusTop(); // the button is about to go
         }}
       />
-      {/* Every message goes here, in one style (card 14). */}
+      {/* Every message goes here, in one style (card 14). None takes the focus from someone typing an address. */}
       <div className="messages" onClick={(event) => event.target.closest("button") && focusTop()}>
         {serverDown && (
-          <Message kind="error" text="Can't connect. The server may be starting up." onRetry={onRetryHealth} />
+          <Message
+            kind="error"
+            text="Can't connect. The server may be starting up."
+            onRetry={onRetryHealth}
+            takeFocus={!searching}
+          />
         )}
         {waking && !serverDown && <Message kind="warn" text="Starting up. This can take up to a minute…" />}
         {account.notice && <Message kind={account.notice.kind} text={account.notice.text} />}
-        {view !== "walk" && gridError && <Message kind="error" text={gridError.text} onRetry={gridError.retry} />}
+        {view !== "walk" && gridError && (
+          <Message kind="error" text={gridError.text} onRetry={gridError.retry} takeFocus={!searching} />
+        )}
         {message && (
-          <Message kind={message.kind} text={message.text} onRetry={message.retry} action={message.action} />
+          <Message
+            kind={message.kind}
+            text={message.text}
+            onRetry={message.retry}
+            action={message.action}
+            takeFocus={!searching}
+          />
         )}
       </div>
 
