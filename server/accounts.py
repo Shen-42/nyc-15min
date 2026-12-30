@@ -22,12 +22,14 @@ rest of the site works as before.
 
 import os
 import uuid
+from typing import Annotated
 from urllib.parse import urlsplit
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import AfterValidator, BaseModel
+from pydantic_core import PydanticCustomError
 
 from auth import AuthError, AuthUnavailable, SupabaseAuth
 from modes import parse_mode
@@ -127,11 +129,24 @@ def me(user=Depends(current_user)):
 # ---- Saved places ----
 
 
+def whole(text):
+    """Refuse half an emoji, which JSON can hold but UTF-8 can't: saving it or
+    putting it in an answer would fail."""
+    try:
+        text.encode()
+    except UnicodeEncodeError:
+        raise PydanticCustomError("broken_text", "has a broken character") from None
+    return text
+
+
+Text = Annotated[str, AfterValidator(whole)]
+
+
 class PlaceIn(BaseModel):
     # Made by the browser, and the same when it tries again, so that a save
     # whose answer was lost isn't made twice.
     id: uuid.UUID | None = None
-    name: str
+    name: Text
     lat: float
     lng: float
 
@@ -174,7 +189,7 @@ def delete_place(place_id: str, user=Depends(current_user)):
 
 class ProfileIn(BaseModel):
     weights: dict[str, int]
-    mode: str = "walk"
+    mode: Text = "walk"
     # The version the browser last loaded, 0 if it has none yet.
     version: int = 0
 

@@ -130,11 +130,21 @@ def test_users_only_see_and_remove_their_own_places(client):
     [
         {**HOME, "name": "   "},  # blank
         {**HOME, "name": "x" * 61},  # too long
+        {**HOME, "name": "Home \ud83d"},  # half an emoji
         {**HOME, "lat": 41.5},  # far outside NYC
     ],
 )
 def test_bad_places_are_refused_with_a_message(client, body):
-    res = client.post("/api/saved-places", json=body, headers=signed_in(ALICE))
+    # json.dumps, since the client's own encoder refuses half an emoji
+    headers = {**signed_in(ALICE), "Content-Type": "application/json"}
+    res = client.post("/api/saved-places", content=json.dumps(body), headers=headers)
+    assert res.status_code == 422 and isinstance(res.json()["detail"], str)
+
+
+def test_half_an_emoji_as_the_mode_is_refused_with_a_message(client):
+    body = json.dumps({"weights": dict.fromkeys(CATEGORY_SETTINGS, 1), "mode": "\ud83d"})
+    headers = {**signed_in(ALICE), "Content-Type": "application/json"}
+    res = client.put("/api/profile", content=body, headers=headers)
     assert res.status_code == 422 and isinstance(res.json()["detail"], str)
 
 
