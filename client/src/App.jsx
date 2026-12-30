@@ -753,7 +753,7 @@ export default function App() {
           />
         </>
       )}
-      <div className="map-wrap" data-focus={selection?.category}>
+      <main className="map-wrap" data-focus={selection?.category}>
         {!mapFailed && <MapView view={view} onChange={changeView} onPickBorough={pickBorough} />}
         <ErrorBoundary name="map" onError={() => setMapFailed(true)}>
         {/* The map's code is downloaded once the map has started. Until it arrives, a
@@ -792,7 +792,7 @@ export default function App() {
           <MapPicture onPick={handlePictureClick} loading={mapStarted} leaving={pictured === "leaving"} />
         )}
         </ErrorBoundary>
-      </div>
+      </main>
     </div>
   );
 }
