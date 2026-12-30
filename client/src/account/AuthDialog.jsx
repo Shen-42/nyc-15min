@@ -15,7 +15,7 @@ const TITLES = {
 };
 
 // Sign in, create an account, and reset a password (card 13).
-export default function AuthDialog({ open, onClose, recovering, onRecovered }) {
+export default function AuthDialog({ open, onClose, signedIn, recovering, onRecovered }) {
   const [mode, setMode] = useState("signIn");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -29,6 +29,11 @@ export default function AuthDialog({ open, onClose, recovering, onRecovered }) {
   useEffect(() => {
     if (recovering) setMode("newPassword");
   }, [recovering]);
+
+  // The link was opened in another tab, which signs this one in too.
+  useEffect(() => {
+    if (signedIn && mode === "checkEmail") onClose();
+  }, [signedIn, mode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Each time the dialog opens, start from "Sign in" with no old errors.
   useEffect(() => {
