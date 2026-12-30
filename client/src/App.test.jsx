@@ -255,6 +255,37 @@ describe("Focus", () => {
   });
 });
 
+describe("Use the nearest street", () => {
+  // Opens with a click in a park whose nearest street isn't known yet.
+  const ask = async () => {
+    let settle;
+    await open("/");
+    await moveMouse();
+    answer((url) => (url.includes("/api/nearest-street") ? new Promise((done) => (settle = done)) : undefined));
+    answer((url) => (url.includes("/api/places?lat=40.772&") ? inPark() : undefined));
+    await mapClick([40.772, -73.975]);
+    await press("Use the nearest street");
+    return settle;
+  };
+
+  it("doesn't leave a spot picked while it was looking", async () => {
+    const settle = await ask();
+    await mapClick([40.7282, -73.7949]);
+    settle(json({ lat: 40.7, lng: -73.9 }));
+    await wait(1000);
+    expect(map.props.selectedPoint).toEqual([40.7282, -73.7949]);
+    expect(oldScore()).toBeTruthy();
+  });
+
+  it("doesn't report a failure over a newer spot's score", async () => {
+    const settle = await ask();
+    await mapClick([40.7282, -73.7949]);
+    settle(failure(404, { detail: "No street nearby." }));
+    await wait(1000);
+    expect(screen.queryByText("No street nearby.")).toBeNull();
+  });
+});
+
 describe("wheelchair mode", () => {
   const WARNING = "This score is for walking, not wheelchair access.";
 
