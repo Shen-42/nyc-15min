@@ -121,6 +121,17 @@ it("doesn't move to the first suggestion on Enter after another was picked", asy
   expect(labels(onPick)).toEqual(["120 bro second"]);
 });
 
+it("gives up in WebKit too, which calls every abort an AbortError", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((url, { signal }) => new Promise((_, reject) => signal.addEventListener("abort", () => reject(new DOMException("Fetch is aborted", "AbortError")))))
+  );
+  render(<AddressSearch onPick={() => {}} />);
+  type("120 bro");
+  await wait(10_000);
+  expect(status()).toMatch(/isn't working right now/);
+});
+
 it("scrolls to the suggestion the arrow keys move to", async () => {
   answerAfterASecond();
   const scrolledTo = [];

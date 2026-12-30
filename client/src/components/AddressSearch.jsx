@@ -79,8 +79,10 @@ export default function AddressSearch({ onPick, point, recent = [], searching = 
         setResultsFor(query);
         setActive(-1);
         setStatus(found.length ? null : "none");
-      } catch (err) {
-        if (err.name === "AbortError") return; // a newer keystroke took over
+      } catch {
+        // A newer keystroke took over. The error can't tell: in WebKit, and in
+        // Firefox once the answer has started, running out of time is an AbortError too.
+        if (controller.signal.reason?.name === "AbortError") return;
         setResults([]);
         setStatus("error");
       } finally {
