@@ -9,8 +9,8 @@ const API_URL = (import.meta.env.VITE_API_URL ?? "").replace(/\/$/, "");
 // still gets through, but a hung request doesn't spin forever.
 const REQUEST_TIMEOUT_MS = 70_000;
 
-// fetch() with a timeout. When time runs out the promise rejects with a
-// TimeoutError, which errors.js turns into a readable message.
+// fetch() with a timeout. When time runs out the promise rejects, and
+// errors.js turns the error into a readable message.
 export function apiFetch(path, options = {}) {
   const { timeoutMs = REQUEST_TIMEOUT_MS, ...init } = options;
   const signal = init.signal ?? AbortSignal.timeout(timeoutMs);
