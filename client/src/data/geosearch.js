@@ -56,5 +56,5 @@ function titleCase(text) {
     .toLowerCase()
     .replace(/(^|[\s\-/(])([a-z])/g, (_, before, letter) => before + letter.toUpperCase()) // each word: "Broadway"
     .replace(/\b(Mc|O')([a-z])/g, (_, prefix, letter) => prefix + letter.toUpperCase()) // "McGuinness", "O'Brien"
-    .replace(/(?<= )(Of|The|And)(?= )/g, (word) => word.toLowerCase()); // "Avenue of the Americas"
+    .replace(/ (Of|The|And)(?= )/g, (word) => word.toLowerCase()); // "Avenue of the Americas"
 }
