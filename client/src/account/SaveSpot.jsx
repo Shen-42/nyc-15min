@@ -35,6 +35,7 @@ export default function SaveSpot({ point, account, onNeedSignIn, onSaved }) {
     event.preventDefault();
     const clean = name.trim();
     if (!clean) return setError("Give the place a name.");
+    if (!account.session) return onNeedSignIn(); // signed out in another tab
     // Trying again sends the same id, so the server can tell it's the same
     // save if it was only the answer that got lost.
     const of = JSON.stringify([clean, point]);
