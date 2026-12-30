@@ -255,6 +255,35 @@ describe("Focus", () => {
   });
 });
 
+describe("Use my location", () => {
+  // Asks for a location that hasn't arrived yet.
+  const ask = async () => {
+    const getCurrentPosition = vi.fn();
+    Object.defineProperty(navigator, "geolocation", { value: { getCurrentPosition }, configurable: true });
+    await open("/");
+    await moveMouse();
+    await press(/Use my location/);
+    const [found, failed] = getCurrentPosition.mock.calls[0];
+    return { found, failed };
+  };
+  afterEach(() => delete navigator.geolocation);
+
+  it("doesn't leave a spot picked while it was looking", async () => {
+    const { found } = await ask();
+    await mapClick([40.7282, -73.7949]);
+    await act(async () => found({ coords: { latitude: 40.7484, longitude: -73.9857 } }));
+    await wait(1000);
+    expect(map.props.selectedPoint).toEqual([40.7282, -73.7949]);
+  });
+
+  it("doesn't report a failure over a newer spot's score", async () => {
+    const { failed } = await ask();
+    await mapClick([40.7282, -73.7949]);
+    await act(async () => failed({ code: 3, PERMISSION_DENIED: 1 }));
+    expect(screen.queryByText(/Couldn't find your location/)).toBeNull();
+  });
+});
+
 describe("wheelchair mode", () => {
   const WARNING = "This score is for walking, not wheelchair access.";
 
