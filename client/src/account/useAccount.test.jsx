@@ -129,6 +129,23 @@ it("still signs out when the session really expired", async () => {
 });
 
 it.each([
+  ["before a request", (other) => auth.getSession.mockResolvedValue({ data: { session: other } })],
+  ["while its token is refreshed", (other) => {
+    answers = [401];
+    auth.refreshSession.mockResolvedValue({ data: { session: other }, error: null });
+  }],
+])("sends nothing as someone who signed in on another tab %s", async (_, switchUser) => {
+  const account = await signedIn();
+  fetch.mockClear();
+  switchUser({ access_token: "t2", user: { id: "u2" } });
+  await act(async () => {
+    await expect(account.current.authFetch("/api/profile", { method: "PUT", body: "{}" })).rejects.toThrow();
+  });
+  expect(fetch.mock.calls.filter(([, init]) => init.headers.Authorization === "Bearer t2")).toEqual([]);
+  expect(auth.signOut).not.toHaveBeenCalled();
+});
+
+it.each([
   ["expired", "/#error=access_denied&error_code=otp_expired&error_description=Call+555-0100", /expired or was already used/, "/"],
   ["failed another way", "/?lat=40.7&error=server_error#error=server_error&error_description=Call+555-0100", /didn't work/, "/?lat=40.7"],
 ])("says so when an email link %s, in the site's own words", async (_, address, words, left) => {
