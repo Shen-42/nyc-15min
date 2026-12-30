@@ -278,3 +278,13 @@ def test_each_alert_goes_to_every_channel_with_the_same_cooldown(posts, capsys):
     assert email["json"]["subject"] == push["headers"]["Title"]
     assert email["json"]["text"].encode() == push["content"]
     assert capsys.readouterr().out.count("ALERT nyc15min: block alert") == 1
+
+
+def test_long_paths_and_agents_are_cut_in_counts_and_alerts():
+    alerts = []
+    m = TrafficMonitor(300, 50, 15 * 60, lambda title, message: alerts.append(message), FakeClock(1_000 * 60))
+    for i in range(5):
+        m.record("10.0.0.1", f"{i}" + "a" * 60_000, f"/api/{i}" + "x" * 60_000, 404)
+    assert sum(len(name) for counter in (m.agents, m.paths) for name in counter) <= 10 * 200
+    m.blocked("10.0.0.1", "curl/" + "a" * 60_000, 15)
+    assert len(alerts[0]) < 4_000

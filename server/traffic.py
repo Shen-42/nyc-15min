@@ -45,6 +45,11 @@ def looks_like_bot(user_agent, accept_language):
     return not agent or not accept_language or any(name in agent for name in BOT_AGENTS)
 
 
+# How much of a path or User-Agent the counts and alerts keep. Both are the
+# visitor's own text, up to 64 KB of it.
+MAX_COUNTED_CHARS = 200
+
+
 class Watchlist:
     def __init__(self, recent_seconds, block_seconds, clock=time.time):
         self.recent_seconds = recent_seconds
@@ -103,15 +108,15 @@ class TrafficMonitor:
         self.requests += 1
         self.limited += status == 429
         self.ips[ip] += 1
-        self.agents[user_agent or "(none)"] += 1
-        self.paths[path] += 1
+        self.agents[(user_agent or "(none)")[:MAX_COUNTED_CHARS]] += 1
+        self.paths[path[:MAX_COUNTED_CHARS]] += 1
         if self.requests > self.max_requests:
             self.alert("traffic", f"High traffic: {self.requests} requests this minute")
         if self.limited > self.max_limited:
             self.alert("429s", f"Many refused requests: {self.limited} 429s this minute")
 
     def blocked(self, ip, user_agent, minutes):
-        self.alert("block", f"Blocked {ip} for {minutes} minutes\nUser-Agent: {user_agent or '(none)'}")
+        self.alert("block", f"Blocked {ip} for {minutes} minutes\nUser-Agent: {(user_agent or '(none)')[:MAX_COUNTED_CHARS]}")
 
     def alert(self, kind, headline):
         now = self.clock()
