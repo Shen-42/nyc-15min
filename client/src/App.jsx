@@ -772,6 +772,7 @@ export default function App() {
               setAuthOpen(false);
               account.endRecovery();
             }}
+            signedIn={Boolean(account.session)}
             recovering={account.recovering}
             onRecovered={() => account.setNotice({ kind: "ok", text: "Password updated. You're signed in." })}
           />
