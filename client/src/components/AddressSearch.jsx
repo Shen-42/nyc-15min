@@ -176,6 +176,7 @@ export default function AddressSearch({ onPick, point, recent = [], searching = 
           setText(event.target.value);
           setOpen(true);
           setActive(-1);
+          onSearching(true); // again, if an address was just picked
         }}
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}

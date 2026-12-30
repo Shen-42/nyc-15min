@@ -5,12 +5,12 @@ import { useEffect, useRef } from "react";
 // With onRetry, the message has its own "Try again" button. With action
 // ({ label, onClick }), it offers a way forward instead, such as "Use the
 // nearest street" after a click in a park. Keyboard focus moves to the
-// button when the message appears.
-export default function Message({ kind = "warn", text, onRetry, action }) {
+// button when the message appears, unless takeFocus is false.
+export default function Message({ kind = "warn", text, onRetry, action, takeFocus = true }) {
   const button = useRef(null);
 
   useEffect(() => {
-    if (onRetry || action) button.current?.focus();
+    if (takeFocus && (onRetry || action)) button.current?.focus();
   }, [text]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (

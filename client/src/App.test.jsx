@@ -253,6 +253,56 @@ describe("Focus", () => {
     await press("Try again");
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Try again" }));
   });
+
+  describe("while an address is typed", () => {
+    const tryAgain = () => screen.queryByRole("button", { name: "Try again" });
+    const box = () => screen.getByRole("combobox", { name: /^Search/ });
+    const pick = async () => {
+      fireEvent.mouseDown(screen.getByRole("option", { name: /120 Broadway/ }));
+      await wait(0);
+    };
+    // The first request for path fails when the function it returns is called.
+    const failLater = (path) => {
+      let fail;
+      answer((url) => (url.includes(path) ? new Promise((_, reject) => (fail = reject)) : undefined));
+      return async () => {
+        fail(new TypeError("Failed to fetch"));
+        await wait(0);
+        expect(tryAgain()).not.toBeNull();
+      };
+    };
+    beforeEach(() =>
+      localStorage.setItem("nyc15min.recentSpots", JSON.stringify([{ lat: 40.7081, lng: -74.0109, label: "120 Broadway" }]))
+    );
+
+    it("stays in the box when the server can't be reached", async () => {
+      const fail = failLater("/api/health");
+      await open("/");
+      await act(async () => box().focus());
+      fireEvent.change(box(), { target: { value: "35" } });
+      await fail();
+      expect(document.activeElement).toBe(box());
+    });
+
+    it("stays in the box when the search before it fails", async () => {
+      const fail = failLater("/api/places");
+      await open("/");
+      await act(async () => box().focus());
+      await pick();
+      fireEvent.change(box(), { target: { value: "35" } });
+      await fail();
+      expect(document.activeElement).toBe(box());
+    });
+
+    it("still moves to Try again when the picked address fails", async () => {
+      const fail = failLater("/api/places");
+      await open("/");
+      await act(async () => box().focus());
+      await pick();
+      await fail();
+      expect(document.activeElement).toBe(tryAgain());
+    });
+  });
 });
 
 describe("Landmarks", () => {
