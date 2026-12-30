@@ -573,6 +573,7 @@ export default function App() {
     setResult(null);
     setStatus("idle");
     setMessage(null);
+    setMapNote(null);
   }
 
   // The page's address says what's on screen (data/link.js), so a reload or a
