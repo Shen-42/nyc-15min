@@ -87,3 +87,16 @@ it("doesn't move to the first suggestion on Enter after another was picked", asy
   enter();
   expect(labels(onPick)).toEqual(["120 bro second"]);
 });
+
+it("leaves the keys of an input method (IME) alone", async () => {
+  answerAfterASecond();
+  const onPick = vi.fn();
+  render(<AddressSearch onPick={onPick} />);
+  type("120 bro");
+  await wait(2000);
+  // Browsers give a key that the input method handles the code 229.
+  fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter", keyCode: 229 });
+  expect(labels(onPick)).toEqual([]);
+  enter();
+  expect(labels(onPick)).toEqual(["120 bro first"]);
+});
