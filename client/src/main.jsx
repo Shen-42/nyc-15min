@@ -10,6 +10,7 @@ import "./styles/layout.css";
 import "./styles/controls.css";
 import "./styles/panel.css";
 import "./styles/map.css";
+import "./styles/forced-colors.css";
 import App from "./App.jsx";
 import ErrorBoundary from "./components/ErrorBoundary";
 
