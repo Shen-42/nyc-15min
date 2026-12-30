@@ -16,6 +16,14 @@ const screen = {
   mode: "walk",
 };
 
+describe("A spot that isn't on Earth", () => {
+  it("is left out, since the map can't be drawn there", () => {
+    expect(readLink("?lat=500&lng=-74").point).toBeNull();
+    expect(readLink("?lat=-90.1&lng=-74").point).toBeNull();
+    expect(readLink("?lat=0&lng=0").point).toEqual([0, 0]);
+  });
+});
+
 describe("Share links", () => {
   it("bring back everything on the sender's screen", () => {
     const { weights, mode, hour, weekday, ...place } = screen;
