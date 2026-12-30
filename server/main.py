@@ -294,6 +294,9 @@ async def security_headers(request, call_next):
         response.headers.setdefault(name, value)
     if not request.url.path.startswith(("/docs", "/redoc")):
         response.headers.setdefault("Content-Security-Policy", API_CSP)
+    # Someone's own data, or a refusal meant for them: no browser or proxy may keep it.
+    if "authorization" in request.headers:
+        response.headers.setdefault("Cache-Control", "no-store")
     return response
 
 # On Render the site and the API have different addresses, so the browser
