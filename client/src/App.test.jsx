@@ -255,6 +255,19 @@ describe("Focus", () => {
   });
 });
 
+describe("Share after midnight", () => {
+  it("names the day the score on screen is for", async () => {
+    const copied = [];
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: async (t) => copied.push(t) }, configurable: true });
+    vi.setSystemTime(new Date("2026-12-24T04:58:00Z")); // 11:58 pm on Wednesday in New York
+    await open("/?" + SPOT);
+    await press("Now");
+    vi.setSystemTime(new Date("2026-12-24T05:03:00Z")); // Thursday
+    await press("Share");
+    expect(copied[0]).toContain("at=wed-23");
+  });
+});
+
 describe("Use my location", () => {
   // Asks for a location that hasn't arrived yet.
   const ask = async () => {

@@ -633,9 +633,11 @@ export default function App() {
 
   // A link that opens with what's on this screen, settings included.
   function getLink(includeWheelchair) {
+    // The day the score on screen is for, which after midnight isn't today.
+    const scored = result?.used.hour === hour ? result.used.weekday : null;
     return shareLink(
       window.location.origin + window.location.pathname,
-      { ...settings, weekday: weekday ?? nycNow().weekday, ...place, map: position ?? mapView },
+      { ...settings, weekday: weekday ?? scored ?? nycNow().weekday, ...place, map: position ?? mapView },
       { includeWheelchair }
     );
   }
