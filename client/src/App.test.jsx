@@ -907,6 +907,18 @@ describe("Swiping the sheet on a phone", () => {
     expect(position()).toBe("hidden");
   });
 
+  it("stays where it was when the finger comes back to where it started", async () => {
+    phone(200);
+    await open("/?" + SPOT);
+    const top = document.querySelector(".panel__top");
+    fireEvent.pointerDown(top, { clientY: 400, pointerId: 1 });
+    fireEvent.pointerMove(top, { clientY: 340, pointerId: 1 });
+    fireEvent.pointerMove(top, { clientY: 400, pointerId: 1 });
+    fireEvent.pointerUp(top, { clientY: 400, pointerId: 1 });
+    expect(position()).toBe("peek");
+    expect(document.querySelector(".panel--dragging")).toBeNull();
+  });
+
   it("opens from peek when large text already fills the sheet", async () => {
     phone(700);
     await open("/?" + SPOT);
