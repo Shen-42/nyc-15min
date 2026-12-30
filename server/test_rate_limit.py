@@ -114,3 +114,33 @@ def test_cf_connecting_ip_is_believed_only_with_the_proxy_secret(monkeypatch):
     # No secret set on the server: the header is never believed.
     monkeypatch.setattr(main, "PROXY_SECRET", None)
     assert main.client_ip(proxied) == "146.70.201.49"
+
+
+def test_ipv6_visitors_are_counted_by_network(monkeypatch):
+    import main
+
+    def seen(address):
+        return main.client_ip(make_request(f"{address}, 172.64.213.140, 10.30.185.5"))
+
+    # One visitor changing addresses within their own /64.
+    assert seen("2001:db8:1:2::1") == seen("2001:db8:1:2:ffff:abcd:0:9")
+    assert seen("2001:db8:1:2::1") != seen("2001:db8:1:3::1")  # someone else
+    assert seen("::ffff:203.0.113.5") == "203.0.113.5"
+    # The same through api.nyc15min.com.
+    monkeypatch.setattr(main, "PROXY_SECRET", "s3cret")
+    a, b = (main.client_ip(make_request(cf_connecting_ip=f"2001:db8:1:2::{i}", x_proxy_secret="s3cret")) for i in (1, 2))
+    assert a == b
+
+
+def test_changing_ipv6_addresses_doesnt_get_around_the_limit():
+    from fastapi.testclient import TestClient
+
+    import main
+
+    browser = {"User-Agent": "Mozilla/5.0 (Macintosh) Chrome/140.0", "Accept-Language": "en-US"}
+    client = TestClient(main.app, headers=browser)
+    codes = [
+        client.get("/api/nearest-node?lat=40.758&lng=-73.98", headers={"X-Forwarded-For": f"2001:db8:1:2::{i:x}, 172.64.213.140, 10.30.185.5"}).status_code
+        for i in range(1, main.SEARCHES_PER_MINUTE * 2)
+    ]
+    assert 429 in codes

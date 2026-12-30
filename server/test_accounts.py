@@ -363,3 +363,11 @@ def test_an_old_token_supabase_refuses_is_still_refused(client, monkeypatch, sta
 def test_an_old_token_supabase_accepts_works(client, monkeypatch):
     res = client.get("/api/me", headers=old_style(monkeypatch, lambda *a, **k: httpx.Response(200, json={"id": ALICE, "email": "a@example.com"})))
     assert res.status_code == 200 and res.json()["id"] == ALICE
+
+
+def test_no_cache_may_keep_an_accounts_answers(client):
+    for path in ("/api/me", "/api/saved-places", "/api/profile"):
+        assert client.get(path, headers=signed_in(ALICE)).headers["Cache-Control"] == "no-store"
+    refused = client.get("/api/me", headers=signed_in(ALICE, expires_in=-60))
+    assert refused.status_code == 401 and refused.headers["Cache-Control"] == "no-store"
+    assert "Cache-Control" not in client.get("/api/health").headers

@@ -4,7 +4,7 @@ Hours come from OpenStreetMap's opening_hours tag, for example
 "Mo-Sa 08:00-22:00; Su 09:00-21:00". The opening-hours-py library reads them.
 """
 
-from datetime import datetime
+from datetime import datetime, timezone
 from functools import lru_cache
 from zoneinfo import ZoneInfo
 
@@ -21,8 +21,11 @@ def parse_at(text):
     """Turn "2026-10-26T21:00" (New York time) into a datetime. Raises ValueError
     with a message meant for the person using the site."""
     try:
-        return datetime.strptime(text, "%Y-%m-%dT%H:%M").replace(tzinfo=NYC)
-    except ValueError:
+        at = datetime.strptime(text, "%Y-%m-%dT%H:%M").replace(tzinfo=NYC)
+        # Through UTC and back, so that 2:30 am on the night the clocks go
+        # forward, which doesn't exist, becomes 3:30. OpeningHours refuses it.
+        return at.astimezone(timezone.utc).astimezone(NYC)
+    except (ValueError, OverflowError):  # OverflowError: the last hours of the year 9999
         raise ValueError("The time must look like 2026-10-26T21:00, in New York time.") from None
 
 

@@ -28,12 +28,13 @@ from shapely.ops import unary_union
 
 import accounts
 from amenities import PlaceIndex, load_amenities, reachable_amenities
+from body_limit import BodyLimit
 from graph import WalkGraph
 from grid import Grid
 from hours import parse_at, status_at
 from modes import NO_RAMP_PENALTY_MIN, SPEEDS, load_no_ramp_nodes, parse_mode
 from pausing_redis import PausingRedis
-from rate_limit import RateLimited, RateLimiter, make_counter
+from rate_limit import RateLimited, RateLimiter, make_counter, visitor_address
 from scoring import parse_weights, score_walk, settings_with_weights
 from shared_cache import fingerprint, make_shared_cache
 from traffic import TrafficMonitor, Watchlist, alert_sender, email_sender, is_good_crawler, looks_like_bot, ntfy_sender
@@ -196,6 +197,10 @@ app = FastAPI(
     openapi_url=None if ON_RENDER else "/openapi.json",
 )
 
+# Refuse large bodies before anything reads them (body_limit.py). Added first, so
+# it sits inside the others: its 413s are counted and get the security headers.
+app.add_middleware(BodyLimit)
+
 # Compress responses over 1 KB. A search result shrinks to about a quarter.
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
@@ -289,6 +294,9 @@ async def security_headers(request, call_next):
         response.headers.setdefault(name, value)
     if not request.url.path.startswith(("/docs", "/redoc")):
         response.headers.setdefault("Content-Security-Policy", API_CSP)
+    # Someone's own data, or a refusal meant for them: no browser or proxy may keep it.
+    if "authorization" in request.headers:
+        response.headers.setdefault("Cache-Control", "no-store")
     return response
 
 # On Render the site and the API have different addresses, so the browser
@@ -438,7 +446,8 @@ PROXY_SECRET = os.environ.get("CF_PROXY_SECRET")
 
 
 def client_ip(request):
-    """The visitor's real address, for the rate limit.
+    """The visitor's real address, for the rate limit; for IPv6, its /64
+    network (rate_limit.py).
 
     Through api.nyc15min.com, Cloudflare puts it in CF-Connecting-IP. That
     header is only believed when X-Proxy-Secret matches: anyone can send it
@@ -455,11 +464,11 @@ def client_ip(request):
     cf_ip = request.headers.get("cf-connecting-ip", "").strip()
     sent = request.headers.get("x-proxy-secret", "")
     if PROXY_SECRET and cf_ip and hmac.compare_digest(sent.encode(), PROXY_SECRET.encode()):
-        return cf_ip
+        return visitor_address(cf_ip)
     hops = [h.strip() for h in request.headers.get("x-forwarded-for", "").split(",") if h.strip()]
     if len(hops) >= 3:
-        return hops[-3]
-    return request.client.host if request.client else "unknown"
+        return visitor_address(hops[-3])
+    return visitor_address(request.client.host) if request.client else "unknown"
 
 
 def check_rate_limit(request, key):
@@ -549,33 +558,47 @@ def plan_walk(request, kind, lat, lng, minutes, timer, mode="walk"):
     # clicks share cached results.
     budget = round(minutes - gap_m / SPEEDS[mode], 1)
 
-    times = cached_search(start, budget, mode)
+    times = search_from(start, budget, mode)
     timer.lap("search")
     return start, gap_m, budget, times
 
 
 # Recent results, kept in memory. Clicks that snap to the same street point
 # (or the same spot clicked twice) are answered without redoing the work.
-# 512 areas take roughly 20 MB, well inside the free plan's 512 MB.
-@lru_cache(maxsize=512)
-def cached_search(start, budget, mode="walk"):
+# 512 searches and areas of 15 minutes, all the site asks for, take about
+# 115 MB in Manhattan. Longer ones are bigger, so they're worked out each time.
+CACHED_MINUTES = 15
+
+
+def search_from(start, budget, mode="walk"):
+    return (cached_search if budget <= CACHED_MINUTES else run_search)(start, budget, mode)
+
+
+def area_from(start, budget, mode="walk"):
+    return (cached_area if budget <= CACHED_MINUTES else draw_area)(start, budget, mode)
+
+
+def run_search(start, budget, mode="walk"):
     if mode == "wheelchair":
         return walk_graph.reachable_within(start, budget, SPEEDS["wheelchair"], ramp_penalty)
     return walk_graph.reachable_within(start, budget)
 
 
-@lru_cache(maxsize=512)
-def cached_area(start, budget, mode="walk"):
+def draw_area(start, budget, mode="walk"):
     # Then Redis, which keeps areas while the API sleeps (shared_cache.py).
     key = f"{mode}:{budget}:{start}"
     if shared_cache is not None:
         saved = shared_cache.get(key)
         if saved is not None:
             return saved
-    geometry = walking_area(walk_graph, start, cached_search(start, budget, mode), budget, SPEEDS[mode], land)
+    geometry = walking_area(walk_graph, start, search_from(start, budget, mode), budget, SPEEDS[mode], land)
     if shared_cache is not None:
         shared_cache.set(key, geometry)
     return geometry
+
+
+cached_search = lru_cache(maxsize=512)(run_search)
+cached_area = lru_cache(maxsize=512)(draw_area)
 
 
 def finish(response, path, timer):
@@ -679,7 +702,7 @@ def area(
     timer = StepTimer()
     start, _, budget, _ = plan_walk(request, "area", lat, lng, minutes, timer, mode)
     hits_before = shared_cache.hits if shared_cache else 0
-    geometry = cached_area(start, budget, mode)
+    geometry = area_from(start, budget, mode)
     # Named so the log shows when an area came from Redis instead of being drawn.
     timer.lap("area-from-redis" if shared_cache and shared_cache.hits > hits_before else "area")
     finish(response, "/api/area", timer)
