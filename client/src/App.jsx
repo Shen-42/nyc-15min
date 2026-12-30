@@ -538,8 +538,12 @@ export default function App() {
     // A click outside the city clears the spot, which needs its own entry to go back to.
     if (inCity || selectedPoint) {
       if (addressTimer.current) writeAddress(); // the entry being left gets its last view
+      // An email link's sign-in may still wait here for Supabase to read it. It
+      // moves to the new entry, so that only one holds it.
+      const { pathname, search, hash } = window.location;
+      if (hash) window.history.replaceState(window.history.state, "", pathname + search);
       const next = pageAddress(window.location, { point: inCity ? point : null, view: "walk", map });
-      window.history.pushState(linkState.current, "", next);
+      window.history.pushState(linkState.current, "", next + hash);
       setPosition(map);
     }
     searchFrom(point, label);

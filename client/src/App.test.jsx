@@ -847,6 +847,17 @@ describe("the page's address", () => {
     expect(oldScore()).toBeTruthy();
   });
 
+  it("takes an email link's sign-in along to a spot picked before it's read, and leaves no copy", async () => {
+    await open("/#access_token=xyz&type=recovery");
+    await moveMouse();
+    await act(async () => map.props.onMapClick([40.7, -73.9]));
+    await wait(1000);
+    expect(window.location.search).toContain("lat=40.70000");
+    expect(window.location.hash).toBe("#access_token=xyz&type=recovery");
+    await back();
+    expect(window.location.hash).toBe("");
+  });
+
   it("takes a refused spot's note off the map when going back", async () => {
     await open("/");
     await moveMouse();
