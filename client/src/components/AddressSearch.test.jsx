@@ -59,6 +59,18 @@ function answerAfterASecond() {
   );
 }
 
+it("picks a suggestion with the main button only", async () => {
+  answerAfterASecond();
+  const onPick = vi.fn();
+  render(<AddressSearch onPick={onPick} />);
+  type("120 bro");
+  await wait(2000);
+  fireEvent.mouseDown(screen.getByRole("option", { name: "120 bro second" }), { button: 2 });
+  expect(labels(onPick)).toEqual([]);
+  fireEvent.mouseDown(screen.getByRole("option", { name: "120 bro second" }), { button: 0 });
+  expect(labels(onPick)).toEqual(["120 bro second"]);
+});
+
 it.each([
   ["before the new search starts", 100],
   ["while the new search is running", 600],
