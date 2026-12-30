@@ -33,6 +33,9 @@ export const OUTER_RING = [
   [85, -180],
 ];
 
+// A borough's name inside a sentence.
+export const inSentence = (name) => (name === "Bronx" ? "the Bronx" : name);
+
 // The boroughs in the order the picker lists them. slug names their grid files.
 // bounds is the box around the main piece of land, for the picker to fly to.
 // allBounds is around every piece, for deciding which grid files the view

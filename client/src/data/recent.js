@@ -1,3 +1,5 @@
+import { inSentence } from "./city";
+
 // The last few spots looked at, kept in this browser (heuristic 6: show
 // them, rather than make people remember and retype them). Shown in the
 // address box's list when it's empty.
@@ -37,5 +39,5 @@ export function describeSpot(places, borough) {
     .filter((p) => p.category === "subway" && p.name)
     .sort((a, b) => a.minutes - b.minutes)[0];
   if (station) return borough ? `Near ${station.name}, ${borough}` : `Near ${station.name}`;
-  return borough ? `A spot in ${borough}` : "A spot on the map";
+  return borough ? `A spot in ${inSentence(borough)}` : "A spot on the map";
 }

@@ -1,4 +1,5 @@
 import { CATEGORY_BY_ID } from "../data/categories";
+import { inSentence } from "../data/city";
 import { HEAT_GRADIENT, HEAT_LEGEND } from "../data/grid";
 import GapCategory from "./GapCategory";
 
@@ -26,7 +27,7 @@ export default function LayerInfo({
       </h2>
 
       {/* A failure to load shows with the panel's other messages (card 14). */}
-      {!boroughGrid && !gridError && <p className="hint">Loading{borough && ` ${borough}`}…</p>}
+      {!boroughGrid && !gridError && <p className="hint">Loading{borough && ` ${inSentence(borough)}`}…</p>}
 
       {grid && view === "heat" && (
         <>
@@ -72,14 +73,14 @@ function GapText({ grid, borough, categoryId, onCategory }) {
       <GapCategory value={categoryId} onChange={onCategory} />
       {gap.cells === 0 ? (
         <p className="layer__text">
-          Every part of {borough} has a {category.one} within a 15-minute walk.
+          Every part of {inSentence(borough)} has a {category.one} within a 15-minute walk.
         </p>
       ) : (
         <p className="layer__text">
           <strong>
             {gap.cells.toLocaleString()} of {total.toLocaleString()}
           </strong>{" "}
-          blocks in {borough} have no {category.one} within a 15-minute walk. They're shaded on the map.
+          blocks in {inSentence(borough)} have no {category.one} within a 15-minute walk. They're shaded on the map.
         </p>
       )}
     </>
@@ -102,7 +103,7 @@ export function LayerMore({ view, borough, boroughGrid, gapCategory, onCompare }
     <>
       {best && (
         <p className="layer__text">
-          The best spot for a new {CATEGORY_BY_ID[gapCategory].one} in {borough} (★) is {where}. It would reach{" "}
+          The best spot for a new {CATEGORY_BY_ID[gapCategory].one} in {inSentence(borough)} (★) is {where}. It would reach{" "}
           <strong>{best.fixes.toLocaleString()}</strong> blocks that have none.
         </p>
       )}

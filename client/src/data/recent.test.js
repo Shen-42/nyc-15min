@@ -19,6 +19,7 @@ it("names a map spot by its nearest subway station", () => {
   ];
   expect(describeSpot(places, "Manhattan")).toBe("Near 72nd Street, Manhattan");
   expect(describeSpot([], "Staten Island")).toBe("A spot in Staten Island");
+  expect(describeSpot([], "Bronx")).toBe("A spot in the Bronx");
 });
 
 it("leaves out stored spots without a position", () => {
