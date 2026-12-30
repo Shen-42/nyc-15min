@@ -705,6 +705,16 @@ describe("the page's address", () => {
     expect(window.location.search).toBe(`?${SPOT}&view=gaps&gap=park&map=40.85000_-73.88000_13.00`);
     expect(map.props).toMatchObject({ view: "gaps", gapCategory: "park", selectedPoint: [40.7282, -73.7949] });
   });
+
+  it("takes a refused spot's note off the map when going back", async () => {
+    await open("/");
+    await moveMouse();
+    answer((url) => (url.includes("/api/places") ? inPark() : undefined));
+    await mapClick([40.772, -73.975]);
+    expect(map.props.note).toMatchObject({ text: "That's in Central Park." });
+    await back();
+    expect(map.props.note).toBeNull();
+  });
 });
 
 describe("A category row", () => {
