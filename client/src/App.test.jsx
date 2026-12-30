@@ -255,6 +255,13 @@ describe("Focus", () => {
   });
 });
 
+describe("Landmarks", () => {
+  it("have the map and its buttons in the page's one main part", async () => {
+    await open();
+    expect(screen.getByRole("main").contains(screen.getByRole("button", { name: "Score map" }))).toBe(true);
+  });
+});
+
 describe("wheelchair mode", () => {
   const WARNING = "This score is for walking, not wheelchair access.";
 
