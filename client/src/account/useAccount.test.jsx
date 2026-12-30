@@ -3,12 +3,16 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 // Supabase's client, as far as useAccount uses it.
 const auth = vi.hoisted(() => ({}));
-vi.mock("./supabase", () => ({
-  authEnabled: true,
-  neededAtStart: () => true,
-  loadSupabase: async () => ({ auth }),
-  supabaseReady: Promise.resolve({ auth }),
-}));
+const page = vi.hoisted(() => ({ needed: true }));
+vi.mock("./supabase", () => {
+  const { promise, resolve } = Promise.withResolvers();
+  return {
+    authEnabled: true,
+    neededAtStart: () => page.needed,
+    loadSupabase: async () => (resolve({ auth }), { auth }),
+    supabaseReady: promise,
+  };
+});
 const { useAccount } = await import("./useAccount");
 
 const SESSION = { access_token: "t1", user: { id: "u1" } };
@@ -36,6 +40,16 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+});
+
+it("follows a sign-in on another tab, also before Supabase was needed here", async () => {
+  page.needed = false;
+  const { result } = renderHook(() => useAccount());
+  await act(async () => {});
+  expect(result.current.session).toBeNull();
+  page.needed = true; // the other tab stored its session
+  await act(async () => window.dispatchEvent(new StorageEvent("storage", { key: "sb-abcdefgh-auth-token", newValue: "{}" })));
+  expect(result.current.session).toBe(SESSION);
 });
 
 async function signedIn() {
