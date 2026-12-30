@@ -155,6 +155,7 @@ export default function ResultsPanel({
           key={selectedPoint.join(",")}
           point={selectedPoint}
           account={account}
+          savedPlaces={savedPlaces}
           onNeedSignIn={onSignIn}
           onSaved={onPlaceSaved}
         />
