@@ -19,12 +19,11 @@ const authFetch = vi.fn(async (path, { method = "GET", body } = {}) => {
   if (method === "GET") return json({ profile: server.profile });
   return save(JSON.parse(body));
 });
-function save({ weights, mode, version }) {
-  if (version !== (server.profile?.version ?? 0)) return json({ profile: server.profile }, 409);
-  server.profile = { weights, mode, version: version + 1, updated_at: "x" };
-  return json({ profile: server.profile });
+function save({ weights, mode, version }, account = server) {
+  if (version !== (account.profile?.version ?? 0)) return json({ profile: account.profile }, 409);
+  account.profile = { weights, mode, version: version + 1, updated_at: "x" };
+  return json({ profile: account.profile });
 }
-const account = { session: { user: { id: "u1" } }, authFetch };
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -45,7 +44,9 @@ async function open() {
     const [weights, setWeights] = useState(weightsOf("student"));
     const [mode, setMode] = useState("walk");
     const [notice, setNotice] = useState(null);
-    return { weights, setWeights, notice, ...useAccountData({ account: { ...account, setNotice }, weights, mode, setWeights, setMode }) };
+    const [userId, setUserId] = useState("u1");
+    const account = { session: { user: { id: userId } }, authFetch, setNotice };
+    return { weights, setWeights, notice, setUserId, ...useAccountData({ account, weights, mode, setWeights, setMode }) };
   });
   await wait(0);
   return hook.result;
@@ -161,6 +162,8 @@ describe("when needs were saved but the answer was lost (F20 in chaos/FAULTS.md)
     await wait(1000);
     expect(data.current.weights).toEqual(weightsOf("student"));
     expect(data.current.notice.text).toMatch(/another tab/);
+    await wait(5000);
+    expect(server.profile.version).toBe(2); // and doesn't save it again
   });
 
   it("takes trying the same change again as saved", async () => {
@@ -173,6 +176,41 @@ describe("when needs were saved but the answer was lost (F20 in chaos/FAULTS.md)
     await wait(1000);
     expect(data.current.weights).toEqual(weightsOf("retiree"));
     expect(server.profile.version).toBe(2);
+    expect(data.current.notice).toBeNull();
+  });
+});
+
+describe("while a save takes 2 seconds", () => {
+  const slowly = (path, method) => {
+    if (method !== "PUT") return undefined;
+    const { body } = authFetch.mock.lastCall[1];
+    const account = server;
+    return new Promise((resolve) => setTimeout(resolve, 2000)).then(() => save(JSON.parse(body), account));
+  };
+
+  it.each(["retiree", "parent"])("keeps a second change made meanwhile, to %s", async (second) => {
+    const data = await open();
+    fail = slowly;
+    act(() => data.current.setWeights(weightsOf("student")));
+    await wait(1200);
+    act(() => data.current.setWeights(weightsOf(second)));
+    await wait(6000);
+    expect(data.current.weights).toEqual(weightsOf(second));
+    expect(server.profile.weights).toEqual(weightsOf(second));
+    expect(data.current.notice).toBeNull();
+  });
+
+  it("ignores its answer once someone else has signed in", async () => {
+    const data = await open();
+    fail = slowly;
+    act(() => data.current.setWeights(weightsOf("student")));
+    await wait(1000);
+    server.profile = { ...server.profile, version: 5 }; // changed on another device, so the save is refused
+    server = { places: [], profile: { weights: weightsOf("retiree"), mode: "walk", version: 1 } };
+    act(() => data.current.setUserId("u2"));
+    await wait(5000);
+    expect(data.current.weights).toEqual(weightsOf("retiree"));
+    expect(server.profile.weights).toEqual(weightsOf("retiree"));
     expect(data.current.notice).toBeNull();
   });
 });
