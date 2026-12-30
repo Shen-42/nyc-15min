@@ -141,16 +141,20 @@ export function useAccountData({ account, weights, mode, setWeights, setMode }) 
     };
   }, [ready, weights, mode, saveAttempt]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Resolves to why it couldn't be removed, or to nothing. Not a notice: one
+  // above the list would move another place under a second press.
   async function removePlace(place) {
     setPlaces((list) => list.filter((p) => p.id !== place.id));
+    let problem = `Couldn't remove ${place.name}. Try again.`;
     try {
       const res = await authFetch(`/api/saved-places/${place.id}`, { method: "DELETE" });
       if (res.ok || res.status === 404) return;
-      setNotice({ kind: "error", text: await errorText(res, `Couldn't remove ${place.name}. Try again.`) });
+      problem = await errorText(res, problem);
     } catch {
-      setNotice({ kind: "error", text: `Couldn't remove ${place.name}. Try again.` });
+      // The server couldn't be reached.
     }
     setPlaces((list) => [...list, place].sort((a, b) => a.created_at.localeCompare(b.created_at)));
+    return problem;
   }
 
   return {
