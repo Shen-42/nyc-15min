@@ -8,6 +8,32 @@ const PROFILE_SAVE_DELAY_MS = 800;
 // Wait this long before trying something that failed again.
 const RETRY_MS = 15_000;
 const NOT_SAVED = { kind: "warn", text: "Couldn't save your needs. They'll be saved once saving works again." };
+const CHANGED_ELSEWHERE = { kind: "warn", text: "Your needs were changed in another tab or device. Showing the latest." };
+
+// A change to the needs that isn't saved yet, for after a reload: { userId,
+// needs, version: the one it started from, sent: saves that may have worked }.
+const UNSAVED_KEY = "nyc15min.unsaved";
+
+function loadUnsaved(userId) {
+  try {
+    const unsaved = JSON.parse(localStorage.getItem(UNSAVED_KEY));
+    return unsaved?.userId === userId ? unsaved : null;
+  } catch {
+    return null;
+  }
+}
+
+function keepUnsaved(unsaved) {
+  try {
+    if (unsaved) localStorage.setItem(UNSAVED_KEY, JSON.stringify(unsaved));
+    else localStorage.removeItem(UNSAVED_KEY);
+  } catch {
+    // Storage is blocked: a reload loses the change.
+  }
+}
+
+// Turned away, so nothing was saved. 409 has its own answer, and 408 isn't clear.
+const refused = (status) => status >= 400 && status < 500 && status !== 408 && status !== 409;
 
 // The same needs in a stable form, to tell whether they changed.
 const needsKey = (weights, mode) => `${CATEGORIES.map((c) => weights[c.id]).join(",")}:${mode}`;
@@ -19,6 +45,7 @@ const needsKey = (weights, mode) => `${CATEGORIES.map((c) => weights[c.id]).join
 // After that, every change is saved, tagged with the version it started
 // from. If another tab or device saved in between, the server refuses the
 // save and sends the latest profile, which is shown instead with a notice.
+// A change that a reload cut off is saved after it, by the same rule.
 export function useAccountData({ account, weights, mode, setWeights, setMode }) {
   const [places, setPlaces] = useState([]);
   const [placesError, setPlacesError] = useState(false);
@@ -74,11 +101,22 @@ export function useAccountData({ account, weights, mode, setWeights, setMode }) 
       const { profile } = await res.json();
       if (profile === undefined) throw new Error("no profile in the answer");
       if (!current) return;
-      if (profile && needs.current !== atSignIn) {
-        // Changed while the saved ones couldn't be loaded: the change is newer, so it's saved over them.
+      const theirs = profile && needsKey(profile.weights, profile.mode);
+      const unsaved = loadUnsaved(userId);
+      for (const key of unsaved?.sent ?? []) unanswered.current.add(key);
+      // Other needs here than the ones left unsaved may be someone else's.
+      const cutOff = unsaved?.needs === needs.current && unsaved.needs !== theirs;
+      // A save from here made the very next version. Any later one is another device's, even with the same needs.
+      const savedFromHere = unsaved?.sent.includes(theirs) && profile?.version === unsaved.version + 1;
+      const cutOffIsNewer = cutOff && (unsaved.version === profile?.version || savedFromHere);
+      if (profile && (needs.current !== atSignIn || cutOffIsNewer)) {
+        // Changed while the saved ones couldn't be loaded, or before a reload: the change is newer, so it's saved over them.
         version.current = profile.version;
-        synced.current = needsKey(profile.weights, profile.mode);
-      } else if (profile) apply(profile);
+        synced.current = theirs;
+      } else if (profile) {
+        apply(profile);
+        if (cutOff) setNotice(CHANGED_ELSEWHERE);
+      }
       setReady(true);
     }
 
@@ -99,14 +137,22 @@ export function useAccountData({ account, weights, mode, setWeights, setMode }) 
   }, [userId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
+    if (!ready) return;
     // Changed back while a save was unanswered: that one may have worked, so this is saved too.
-    if (!ready || (needsKey(weights, mode) === synced.current && !unanswered.current.size)) return;
+    if (needsKey(weights, mode) === synced.current && !unanswered.current.size) {
+      keepUnsaved(null);
+      return;
+    }
+    const keep = () =>
+      keepUnsaved({ userId, needs: needs.current, version: version.current, sent: [...unanswered.current] });
+    keep();
     let retry = null;
     let current = true;
     const saved = (profile) => {
       version.current = profile.version;
       synced.current = needsKey(profile.weights, profile.mode);
       unanswered.current.clear();
+      if (synced.current === needs.current) keepUnsaved(null);
       setNotice((notice) => (notice === NOT_SAVED ? null : notice));
     };
     // Repeating this is safe: the server refuses a version it already has.
@@ -116,7 +162,10 @@ export function useAccountData({ account, weights, mode, setWeights, setMode }) 
       retry = setTimeout(() => setSaveAttempt((n) => n + 1), waitMs);
     };
     async function send() {
-      unanswered.current.add(needsKey(weights, mode));
+      const key = needsKey(weights, mode);
+      const sentBefore = unanswered.current.has(key);
+      unanswered.current.add(key);
+      keep();
       try {
         const res = await authFetch("/api/profile", {
           method: "PUT",
@@ -124,6 +173,10 @@ export function useAccountData({ account, weights, mode, setWeights, setMode }) 
         });
         const { profile } = res.ok || res.status === 409 ? await res.json() : {};
         if (signedIn.current !== userId) return; // someone else's by now
+        if (refused(res.status) && !sentBefore) {
+          unanswered.current.delete(key); // this one surely didn't work
+          keep();
+        }
         if (res.ok) {
           saved(profile);
         } else if (res.status === 409) {
@@ -135,7 +188,7 @@ export function useAccountData({ account, weights, mode, setWeights, setMode }) 
             return;
           }
           if (profile) apply(profile);
-          setNotice({ kind: "warn", text: "Your needs were changed in another tab or device. Showing the latest." });
+          setNotice(CHANGED_ELSEWHERE);
         } else if (res.status === 429) {
           // Asking sooner can get the whole address blocked (server/main.py).
           failed(Math.max(RETRY_MS, Number(res.headers.get("Retry-After")) * 1000));

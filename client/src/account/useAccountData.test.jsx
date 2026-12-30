@@ -1,7 +1,7 @@
 import { act, cleanup, render, renderHook, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PRESETS } from "../data/profiles";
+import { loadWeights, PRESETS, saveWeights } from "../data/profiles";
 import SavedPlaces from "./SavedPlaces";
 import { useAccountData } from "./useAccountData";
 
@@ -27,6 +27,7 @@ function save({ weights, mode, version }, account = server) {
 
 beforeEach(() => {
   vi.useFakeTimers();
+  localStorage.clear();
   server = { places: [HOME], profile: { weights: weightsOf("parent"), mode: "walk", version: 1 } };
   fail = () => undefined;
   authFetch.mockClear();
@@ -39,12 +40,12 @@ afterEach(() => {
 
 const wait = (ms) => act(() => vi.advanceTimersByTimeAsync(ms));
 
-async function open() {
+async function open({ weights: start = weightsOf("student"), userId: signedIn = "u1" } = {}) {
   const hook = renderHook(() => {
-    const [weights, setWeights] = useState(weightsOf("student"));
+    const [weights, setWeights] = useState(start);
     const [mode, setMode] = useState("walk");
     const [notice, setNotice] = useState(null);
-    const [userId, setUserId] = useState("u1");
+    const [userId, setUserId] = useState(signedIn);
     const account = { session: { user: { id: userId } }, authFetch, setNotice };
     return { weights, setWeights, notice, setUserId, ...useAccountData({ account, weights, mode, setWeights, setMode }) };
   });
@@ -124,6 +125,19 @@ describe("while needs can't be saved (F19 in chaos/FAULTS.md)", () => {
     expect(data.current.notice).toBeNull();
   });
 
+  it("shows another device's needs, though the same as a save the server refused", async () => {
+    const data = await open();
+    fail = (path, method) => (method === "PUT" ? json({}, 429) : undefined);
+    act(() => data.current.setWeights(weightsOf("student")));
+    await wait(1000);
+    fail = () => undefined;
+    server.profile = { weights: weightsOf("student"), mode: "walk", version: 2, updated_at: "x" };
+    act(() => data.current.setWeights(weightsOf("retiree")));
+    await wait(1000);
+    expect(data.current.weights).toEqual(weightsOf("student"));
+    expect(data.current.notice.text).toMatch(/another tab/);
+  });
+
   it("doesn't repeat a save the server refused", async () => {
     const data = await open();
     fail = (path, method) => (method === "PUT" ? json({ detail: "Pick at least one kind of place." }, 422) : undefined);
@@ -196,14 +210,14 @@ describe("when needs were saved but the answer was lost (F20 in chaos/FAULTS.md)
   });
 });
 
-describe("while a save takes 2 seconds", () => {
-  const slowly = (path, method) => {
-    if (method !== "PUT") return undefined;
-    const { body } = authFetch.mock.lastCall[1];
-    const account = server;
-    return new Promise((resolve) => setTimeout(resolve, 2000)).then(() => save(JSON.parse(body), account));
-  };
+const slowly = (path, method) => {
+  if (method !== "PUT") return undefined;
+  const { body } = authFetch.mock.lastCall[1];
+  const account = server;
+  return new Promise((resolve) => setTimeout(resolve, 2000)).then(() => save(JSON.parse(body), account));
+};
 
+describe("while a save takes 2 seconds", () => {
   it.each(["retiree", "parent"])("keeps a second change made meanwhile, to %s", async (second) => {
     const data = await open();
     fail = slowly;
@@ -261,5 +275,111 @@ describe("when another tab or device saved the same needs first", () => {
     expect(data.current.weights).toEqual(weightsOf("retiree"));
     expect(server.profile.weights).toEqual(weightsOf("retiree"));
     expect(data.current.notice).toBeNull();
+  });
+});
+
+describe("when the page is reloaded before a change is saved", () => {
+  // The app keeps the needs in the browser (App.jsx), and starts from them.
+  function change(data, id) {
+    act(() => data.current.setWeights(weightsOf(id)));
+    saveWeights(weightsOf(id));
+  }
+  async function reload(userId) {
+    cleanup();
+    return open({ weights: loadWeights(), userId });
+  }
+
+  it("saves the change", async () => {
+    change(await open(), "retiree");
+    await wait(400);
+    const data = await reload();
+    await wait(1000);
+    expect(data.current.weights).toEqual(weightsOf("retiree"));
+    expect(server.profile.weights).toEqual(weightsOf("retiree"));
+    expect(data.current.notice).toBeNull();
+  });
+
+  it("saves a change that couldn't be saved before", async () => {
+    const before = await open();
+    fail = (path, method) => (method === "PUT" ? json({}, 503) : undefined);
+    change(before, "retiree");
+    await wait(1000);
+    fail = () => undefined;
+    const data = await reload();
+    await wait(1000);
+    expect(data.current.weights).toEqual(weightsOf("retiree"));
+    expect(server.profile.weights).toEqual(weightsOf("retiree"));
+  });
+
+  it.each([400, 1500, 2500])("saves the second of two changes, %i ms after it, on a slow connection", async (ms) => {
+    const before = await open();
+    fail = slowly;
+    change(before, "student");
+    await wait(1200);
+    change(before, "retiree");
+    await wait(ms);
+    const data = await reload();
+    for (let i = 0; i < 9; i++) await wait(1000);
+    expect(data.current.weights).toEqual(weightsOf("retiree"));
+    expect(server.profile.weights).toEqual(weightsOf("retiree"));
+    expect(data.current.notice).toBeNull();
+  });
+
+  it("shows the needs another device saved since, and says so", async () => {
+    change(await open(), "retiree");
+    server.profile = { weights: weightsOf("student"), mode: "walk", version: 2, updated_at: "x" };
+    const data = await reload();
+    await wait(1000);
+    expect(data.current.weights).toEqual(weightsOf("student"));
+    expect(server.profile.version).toBe(2);
+    expect(data.current.notice.text).toMatch(/another tab/);
+  });
+
+  // Student wasn't saved here. The person then saved it on their phone.
+  it.each([
+    ["the server refused", 429, 2],
+    ["failed here, long ago", 503, 4],
+  ])("shows newer needs from another device, though the same as a save that %s", async (_, status, version) => {
+    const before = await open();
+    fail = (path, method) => (method === "PUT" ? json({}, status) : undefined);
+    change(before, "student");
+    await wait(1000);
+    change(before, "retiree");
+    fail = () => undefined;
+    server.profile = { weights: weightsOf("student"), mode: "walk", version, updated_at: "x" };
+    const data = await reload();
+    await wait(1000);
+    expect(data.current.weights).toEqual(weightsOf("student"));
+    expect(server.profile.version).toBe(version);
+    expect(data.current.notice.text).toMatch(/another tab/);
+  });
+
+  it("loads the saved needs, not this browser's, once the change is saved", async () => {
+    change(await open(), "retiree");
+    await wait(1000);
+    server.profile = { weights: weightsOf("student"), mode: "walk", version: 3, updated_at: "x" };
+    const data = await reload();
+    await wait(1000);
+    expect(data.current.weights).toEqual(weightsOf("student"));
+    expect(server.profile.version).toBe(3);
+    expect(data.current.notice).toBeNull();
+  });
+
+  it("doesn't save it to someone else's account", async () => {
+    change(await open(), "retiree");
+    server = { places: [], profile: { weights: weightsOf("student"), mode: "walk", version: 1 } };
+    const data = await reload("u2");
+    await wait(1000);
+    expect(data.current.weights).toEqual(weightsOf("student"));
+    expect(server.profile).toMatchObject({ weights: weightsOf("student"), version: 1 });
+  });
+
+  it("doesn't save someone else's needs to the account the change was made in", async () => {
+    change(await open(), "retiree");
+    saveWeights(weightsOf("student")); // someone else's, on the same computer
+    const data = await reload();
+    await wait(1000);
+    expect(data.current.weights).toEqual(weightsOf("parent"));
+    expect(server.profile).toMatchObject({ weights: weightsOf("parent"), version: 1 });
   });
 });
