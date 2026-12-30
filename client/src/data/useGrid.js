@@ -4,8 +4,8 @@ import { BOROUGHS, boxesOverlap } from "./city";
 import { combineGrids, loadBoroughGrid, loadGridIndex } from "./grid";
 
 // The city grid (cards 12 and 15), one file per borough, loaded for the
-// boroughs in view once the score map or gap finder opens. Each file is 70 to
-// 250 KB compressed, and is loaded once.
+// boroughs in view, and the one described, once the score map or gap finder
+// opens. Each file is 70 to 250 KB compressed, and is loaded once.
 //   view: "walk", "heat", or "gaps". Nothing loads on "walk".
 //   mapView: the part of the city in view ({ bounds, center }), or null.
 //   borough: the borough the score map and gap finder describe.
@@ -36,13 +36,13 @@ export function useGrid(view, mapView, borough) {
     for (const b of BOROUGHS) {
       const path = gridIndex.files?.[b.slug];
       if (!path || grids[b.slug] || loadingGrids.current.has(b.slug)) continue;
-      if (!boxesOverlap(b.allBounds, mapView.bounds)) continue;
+      if (b.name !== borough && !boxesOverlap(b.allBounds, mapView.bounds)) continue;
       loadingGrids.current.add(b.slug);
       loadBoroughGrid(path)
         .then((g) => setGrids((loaded) => ({ ...loaded, [b.slug]: g })), fail)
         .finally(() => loadingGrids.current.delete(b.slug));
     }
-  }, [view, mapView, gridIndex, grids, gridAttempt]);
+  }, [view, mapView, borough, gridIndex, grids, gridAttempt]);
 
   const grid = useMemo(() => combineGrids(grids), [grids]);
   const boroughGrid = grids[BOROUGHS.find((b) => b.name === borough)?.slug] ?? null;
