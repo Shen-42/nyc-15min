@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { errorText } from "./errors";
 
 // "Save spot", a button under the score it saves (card 13).
@@ -10,13 +10,21 @@ export default function SaveSpot({ point, account, savedPlaces, onNeedSignIn, on
   const [saved, setSaved] = useState(null);
   const [busy, setBusy] = useState(false);
   const attempt = useRef({}); // the last save tried: { of, id }
+  const after = useRef(null); // what takes the form's place
+  const wasNaming = useRef(false);
+
+  // The focus is lost when the form goes, unless the visitor has moved on.
+  useEffect(() => {
+    if (wasNaming.current && !naming && document.activeElement === document.body) after.current?.focus();
+    wasNaming.current = naming;
+  }, [naming]);
 
   const open = () => (account.session ? setNaming(true) : onNeedSignIn());
 
   if (saved && saved.point === point) {
     if (savedPlaces.some((p) => p.id === saved.id)) {
       return (
-        <p className="save-spot__done" role="status">
+        <p ref={after} className="save-spot__done" role="status" tabIndex={-1}>
           Saved as “{saved.name}”.
         </p>
       );
@@ -43,6 +51,7 @@ export default function SaveSpot({ point, account, savedPlaces, onNeedSignIn, on
   if (!naming) {
     return (
       <button
+        ref={after}
         type="button"
         className="button"
         onClick={open}
