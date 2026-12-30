@@ -104,7 +104,7 @@ export default function AddressSearch({ onPick, point, recent = [], searching = 
   }, [point]);
 
   function pick(result) {
-    picked.current = true;
+    picked.current = result.label !== text; // the same text starts no search to skip
     pickedPoint.current = String([result.lat, result.lng]);
     setText(result.label);
     setOpen(false);

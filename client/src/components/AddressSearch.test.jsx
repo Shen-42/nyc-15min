@@ -121,6 +121,19 @@ it("doesn't move to the first suggestion on Enter after another was picked", asy
   expect(labels(onPick)).toEqual(["120 bro second"]);
 });
 
+it("searches for new text after the address in the box is picked again", async () => {
+  answerAfterASecond();
+  render(<AddressSearch onPick={() => {}} />);
+  type("120 bro");
+  await wait(2000);
+  fireEvent.mouseDown(screen.getByRole("option", { name: "120 bro first" }));
+  fireEvent.focus(screen.getByRole("combobox"));
+  fireEvent.mouseDown(screen.getByRole("option", { name: "120 bro first" }));
+  type("1 fordham plaza");
+  await wait(2000);
+  expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["1 fordham plaza first", "1 fordham plaza second"]);
+});
+
 it("gives up in WebKit too, which calls every abort an AbortError", async () => {
   vi.stubGlobal(
     "fetch",
