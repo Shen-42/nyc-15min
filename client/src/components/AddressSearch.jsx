@@ -112,6 +112,7 @@ export default function AddressSearch({ onPick, point, recent = [], searching = 
   }
 
   function onKeyDown(event) {
+    if (event.keyCode === 229) return; // for an input method (IME), such as Enter to finish a word
     if (event.key === "ArrowDown" && options.length) {
       event.preventDefault();
       setOpen(true);
