@@ -426,6 +426,7 @@ describe("when a change here is older than another device's", () => {
     fail = () => undefined;
     server.profile = theirs("student", 4);
     await wait(20_000);
+    await wait(1000);
     expect(data.current.weights).toEqual(weightsOf("student"));
     expect(server.profile.version).toBe(4);
     expect(data.current.notice.text).toMatch(/another tab/);

@@ -62,6 +62,10 @@ export function useAccountData({ account, weights, mode, setWeights, setMode }) 
   const unanswered = useRef(new Set());
   // The save on its way, or null. The next one waits for it, to start from its version.
   const sending = useRef(null);
+  // Counts sign-ins, and the times the account's needs replaced the ones here.
+  // What was started before either is out of date.
+  const signIns = useRef(0);
+  const applied = useRef(0);
   // Read inside async code, where the values could be stale.
   const needs = useRef(null);
   needs.current = needsKey(weights, mode);
@@ -71,6 +75,7 @@ export function useAccountData({ account, weights, mode, setWeights, setMode }) 
   const { authFetch, setNotice } = account;
 
   function apply(profile) {
+    applied.current += 1;
     unanswered.current.clear();
     version.current = profile.version;
     synced.current = needsKey(profile.weights, profile.mode);
@@ -86,6 +91,7 @@ export function useAccountData({ account, weights, mode, setWeights, setMode }) 
     synced.current = null;
     unanswered.current.clear();
     sending.current = null;
+    signIns.current += 1;
     if (!userId) return;
     let current = true;
     let timer = null;
@@ -169,6 +175,7 @@ export function useAccountData({ account, weights, mode, setWeights, setMode }) 
     };
     async function send() {
       const key = needsKey(weights, mode);
+      const signIn = signIns.current;
       const sentBefore = unanswered.current.has(key);
       unanswered.current.add(key);
       keep();
@@ -178,7 +185,7 @@ export function useAccountData({ account, weights, mode, setWeights, setMode }) 
           body: JSON.stringify({ weights, mode, version: version.current }),
         });
         const { profile } = res.ok || res.status === 409 ? await res.json() : {};
-        if (signedIn.current !== userId) return; // someone else's by now
+        if (signedIn.current !== userId || signIns.current !== signIn) return; // someone else's by now, or loaded again
         if (refused(res.status) && !sentBefore) {
           unanswered.current.delete(key); // this one surely didn't work
           keep();
@@ -187,7 +194,8 @@ export function useAccountData({ account, weights, mode, setWeights, setMode }) 
           saved(profile);
         } else if (res.status === 409) {
           const theirs = profile && needsKey(profile.weights, profile.mode);
-          if (theirs && (theirs === needs.current || unanswered.current.has(theirs))) {
+          const savedHere = unanswered.current.has(theirs) && profile.version === version.current + 1;
+          if (theirs && (theirs === needs.current || savedHere)) {
             // An earlier save from here did work, or another tab saved the same: no conflict.
             saved(profile);
             if (needs.current !== synced.current) setSaveAttempt((n) => n + 1);
@@ -201,8 +209,9 @@ export function useAccountData({ account, weights, mode, setWeights, setMode }) 
       }
     }
     const timer = setTimeout(async () => {
+      const before = applied.current;
       await sending.current;
-      if (!current) return; // changed again while it waited
+      if (!current || applied.current !== before) return; // changed again while it waited
       const sent = send();
       sending.current = sent;
       await sent;
