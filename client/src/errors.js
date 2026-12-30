@@ -35,7 +35,7 @@ const outOfTime = (err) => err?.name === "TimeoutError" || err?.name === "AbortE
 export function failureText(err) {
   if (err?.name === "UnreadableAnswer") return "Something went wrong on our side (unreadable answer). Try again in a minute.";
   if (outOfTime(err)) return "The server took too long to answer. It may still be waking up.";
-  return "Can't reach the server. Check your connection, then try again.";
+  return "Can't reach the server. It may be busy, or your connection may be down.";
 }
 
 // The same for the score map's files, which the site serves itself.
