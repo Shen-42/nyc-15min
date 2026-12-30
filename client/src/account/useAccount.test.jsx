@@ -94,3 +94,20 @@ it("still signs out when the session really expired", async () => {
   expect(account.current.session).toBeNull();
   expect(account.current.notice.text).toMatch(/session expired/);
 });
+
+it.each([
+  ["before a request", (other) => auth.getSession.mockResolvedValue({ data: { session: other } })],
+  ["while its token is refreshed", (other) => {
+    answers = [401];
+    auth.refreshSession.mockResolvedValue({ data: { session: other }, error: null });
+  }],
+])("sends nothing as someone who signed in on another tab %s", async (_, switchUser) => {
+  const account = await signedIn();
+  fetch.mockClear();
+  switchUser({ access_token: "t2", user: { id: "u2" } });
+  await act(async () => {
+    await expect(account.current.authFetch("/api/profile", { method: "PUT", body: "{}" })).rejects.toThrow();
+  });
+  expect(fetch.mock.calls.filter(([, init]) => init.headers.Authorization === "Bearer t2")).toEqual([]);
+  expect(auth.signOut).not.toHaveBeenCalled();
+});
