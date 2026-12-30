@@ -94,3 +94,15 @@ it("still signs out when the session really expired", async () => {
   expect(account.current.session).toBeNull();
   expect(account.current.notice.text).toMatch(/session expired/);
 });
+
+it.each([
+  ["expired", "/#error=access_denied&error_code=otp_expired&error_description=Call+555-0100", /expired or was already used/, "/"],
+  ["failed another way", "/?lat=40.7&error=server_error#error=server_error&error_description=Call+555-0100", /didn't work/, "/?lat=40.7"],
+])("says so when an email link %s, in the site's own words", async (_, address, words, left) => {
+  window.history.replaceState(null, "", address);
+  const { result } = renderHook(() => useAccount());
+  await act(async () => {});
+  expect(result.current.notice?.text).toMatch(words);
+  expect(result.current.notice.text).not.toContain("555");
+  expect(window.location.pathname + window.location.search + window.location.hash).toBe(left);
+});
