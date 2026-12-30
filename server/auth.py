@@ -59,6 +59,11 @@ class PublishedKeys(PyJWKClient):
             raise AuthUnavailable(f"No public keys: {type(err).__name__}: {err}") from None
 
 
+# How far apart Supabase's clock and ours may be. Without this, a sign-in that
+# Supabase dated a second ahead of our clock is refused.
+CLOCK_DIFFERENCE_S = 30
+
+
 class SupabaseAuth:
     def __init__(self, url, secret_key, key_for=None):
         """url: https://<project>.supabase.co. secret_key: only used for
@@ -88,6 +93,7 @@ class SupabaseAuth:
                 algorithms=["ES256", "RS256"],
                 audience="authenticated",
                 issuer=self.issuer,
+                leeway=CLOCK_DIFFERENCE_S,
             )
         except jwt.ExpiredSignatureError:
             raise AuthError(SESSION_EXPIRED, expired=True) from None
