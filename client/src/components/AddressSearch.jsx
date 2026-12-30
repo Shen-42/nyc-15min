@@ -125,6 +125,7 @@ export default function AddressSearch({ onPick, point, recent = [], searching = 
       // Enter alone takes the first suggestion, unless the list is still the last query's.
       if (active >= 0 || showingRecent || resultsFor === text.trim()) pick(options[Math.max(active, 0)]);
     } else if (event.key === "Escape") {
+      event.preventDefault(); // some browsers clear the box themselves
       if (open) setOpen(false);
       else setText("");
     }
