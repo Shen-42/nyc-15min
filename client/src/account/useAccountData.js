@@ -110,10 +110,10 @@ export function useAccountData({ account, weights, mode, setWeights, setMode }) 
       setNotice((notice) => (notice === NOT_SAVED ? null : notice));
     };
     // Repeating this is safe: the server refuses a version it already has.
-    const failed = () => {
+    const failed = (waitMs = RETRY_MS) => {
       if (!current) return; // a newer change is about to be saved
       setNotice(NOT_SAVED);
-      retry = setTimeout(() => setSaveAttempt((n) => n + 1), RETRY_MS);
+      retry = setTimeout(() => setSaveAttempt((n) => n + 1), waitMs);
     };
     async function send() {
       unanswered.current.add(needsKey(weights, mode));
@@ -136,6 +136,9 @@ export function useAccountData({ account, weights, mode, setWeights, setMode }) 
           }
           if (profile) apply(profile);
           setNotice({ kind: "warn", text: "Your needs were changed in another tab or device. Showing the latest." });
+        } else if (res.status === 429) {
+          // Asking sooner can get the whole address blocked (server/main.py).
+          failed(Math.max(RETRY_MS, Number(res.headers.get("Retry-After")) * 1000));
         } else if (worthRetrying(res.status)) failed();
       } catch {
         failed();
