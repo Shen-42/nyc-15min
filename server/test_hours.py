@@ -44,3 +44,15 @@ def test_no_hours_or_unreadable_hours_are_unknown():
 def test_subway_and_schools_are_always_counted():
     assert status_at({"category": "subway"}, MONDAY_11PM) == "open"
     assert status_at(shop("Mo-Fr 08:00-15:00", "school"), MONDAY_11PM) == "open"
+
+
+def test_a_time_skipped_when_the_clocks_go_forward_is_an_hour_later():
+    at = parse_at("2026-03-08T02:30")
+    assert (at.hour, at.minute) == (3, 30)
+    assert status_at(shop("Mo-Su 03:00-04:00"), at) == "open"
+    assert parse_at("2026-03-08T01:30").hour == 1 and parse_at("2026-11-01T01:30").hour == 1
+
+
+def test_the_last_hours_of_9999_are_refused_or_read_but_never_crash():
+    with pytest.raises(ValueError):
+        parse_at("9999-12-31T23:59")
