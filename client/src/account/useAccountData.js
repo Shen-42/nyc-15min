@@ -32,6 +32,9 @@ function keepUnsaved(unsaved) {
   }
 }
 
+// Turned away, so nothing was saved. 409 has its own answer, and 408 isn't clear.
+const refused = (status) => status >= 400 && status < 500 && status !== 408 && status !== 409;
+
 // The same needs in a stable form, to tell whether they changed.
 const needsKey = (weights, mode) => `${CATEGORIES.map((c) => weights[c.id]).join(",")}:${mode}`;
 
@@ -103,7 +106,9 @@ export function useAccountData({ account, weights, mode, setWeights, setMode }) 
       for (const key of unsaved?.sent ?? []) unanswered.current.add(key);
       // Other needs here than the ones left unsaved may be someone else's.
       const cutOff = unsaved?.needs === needs.current && unsaved.needs !== theirs;
-      const cutOffIsNewer = cutOff && (unsaved.version === profile?.version || unsaved.sent.includes(theirs));
+      // A save from here made the very next version. Any later one is another device's, even with the same needs.
+      const savedFromHere = unsaved?.sent.includes(theirs) && profile?.version === unsaved.version + 1;
+      const cutOffIsNewer = cutOff && (unsaved.version === profile?.version || savedFromHere);
       if (profile && (needs.current !== atSignIn || cutOffIsNewer)) {
         // Changed while the saved ones couldn't be loaded, or before a reload: the change is newer, so it's saved over them.
         version.current = profile.version;
@@ -139,7 +144,7 @@ export function useAccountData({ account, weights, mode, setWeights, setMode }) 
       return;
     }
     const keep = () =>
-      keepUnsaved({ userId, needs: needsKey(weights, mode), version: version.current, sent: [...unanswered.current] });
+      keepUnsaved({ userId, needs: needs.current, version: version.current, sent: [...unanswered.current] });
     keep();
     let retry = null;
     let current = true;
@@ -157,7 +162,9 @@ export function useAccountData({ account, weights, mode, setWeights, setMode }) 
       retry = setTimeout(() => setSaveAttempt((n) => n + 1), waitMs);
     };
     async function send() {
-      unanswered.current.add(needsKey(weights, mode));
+      const key = needsKey(weights, mode);
+      const sentBefore = unanswered.current.has(key);
+      unanswered.current.add(key);
       keep();
       try {
         const res = await authFetch("/api/profile", {
@@ -166,6 +173,10 @@ export function useAccountData({ account, weights, mode, setWeights, setMode }) 
         });
         const { profile } = res.ok || res.status === 409 ? await res.json() : {};
         if (signedIn.current !== userId) return; // someone else's by now
+        if (refused(res.status) && !sentBefore) {
+          unanswered.current.delete(key); // this one surely didn't work
+          keep();
+        }
         if (res.ok) {
           saved(profile);
         } else if (res.status === 409) {
