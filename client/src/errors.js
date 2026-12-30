@@ -27,16 +27,20 @@ export async function readScore(res) {
   return data;
 }
 
+// Out of time. WebKit calls it an AbortError, and so does Firefox once the
+// answer has started. Nothing else aborts the requests these messages are for.
+const outOfTime = (err) => err?.name === "TimeoutError" || err?.name === "AbortError";
+
 // The message for a request that never got an answer, or not a readable one.
 export function failureText(err) {
   if (err?.name === "UnreadableAnswer") return "Something went wrong on our side (unreadable answer). Try again in a minute.";
-  if (err?.name === "TimeoutError") return "The server took too long to answer. It may still be waking up.";
+  if (outOfTime(err)) return "The server took too long to answer. It may still be waking up.";
   return "Can't reach the server. Check your connection, then try again.";
 }
 
 // The same for the score map's files, which the site serves itself.
 export function mapDataText(err) {
-  if (err?.name === "TimeoutError") return "The map data took too long to load. Check your connection, then try again.";
+  if (outOfTime(err)) return "The map data took too long to load. Check your connection, then try again.";
   return err instanceof TypeError ? failureText(err) : err.message;
 }
 

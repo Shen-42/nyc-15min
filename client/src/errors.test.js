@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { errorText, failureText, readScore, worthRetrying } from "./errors";
+import { errorText, failureText, mapDataText, readScore, worthRetrying } from "./errors";
 
 const response = (status, body) => new Response(body === undefined ? "" : JSON.stringify(body), { status });
 
@@ -18,6 +18,18 @@ describe("failureText", () => {
   it("tells a timeout from no connection", () => {
     expect(failureText(new DOMException("", "TimeoutError"))).toMatch(/took too long/);
     expect(failureText(new TypeError("Failed to fetch"))).toMatch(/Can't reach the server/);
+  });
+});
+
+describe("a request out of time, which some browsers call an AbortError", () => {
+  const aborted = new DOMException("Fetch is aborted", "AbortError");
+
+  it("isn't called a connection problem", () => {
+    expect(failureText(aborted)).toMatch(/server took too long/);
+  });
+
+  it("isn't shown in the browser's words for the map data", () => {
+    expect(mapDataText(aborted)).toMatch(/map data took too long/);
   });
 });
 
