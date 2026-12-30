@@ -108,3 +108,20 @@ it("doesn't move to the first suggestion on Enter after another was picked", asy
   enter();
   expect(labels(onPick)).toEqual(["120 bro second"]);
 });
+
+it("scrolls to the suggestion the arrow keys move to", async () => {
+  answerAfterASecond();
+  const scrolledTo = [];
+  Element.prototype.scrollIntoView = function () {
+    scrolledTo.push(this.textContent);
+  };
+  render(<AddressSearch onPick={() => {}} />);
+  type("120 bro");
+  await wait(2000);
+  fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" });
+  fireEvent.keyDown(screen.getByRole("combobox"), { key: "Escape" }); // the next key opens the list again
+  fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" });
+  fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowUp" });
+  delete Element.prototype.scrollIntoView;
+  expect(scrolledTo).toEqual(["120 bro first", "120 bro second", "120 bro first"]);
+});

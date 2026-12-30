@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { findAddresses } from "../data/geosearch";
 import Icon from "./Icon";
 
@@ -111,15 +112,22 @@ export default function AddressSearch({ onPick, point, recent = [], searching = 
     onPick(result);
   }
 
+  function moveTo(i) {
+    // Drawn at once: the list may have been closed.
+    flushSync(() => {
+      setOpen(true);
+      setActive(i);
+    });
+    document.getElementById(`${listId}-${i}`)?.scrollIntoView({ block: "nearest" });
+  }
+
   function onKeyDown(event) {
     if (event.key === "ArrowDown" && options.length) {
       event.preventDefault();
-      setOpen(true);
-      setActive((i) => (i + 1) % options.length);
+      moveTo((active + 1) % options.length);
     } else if (event.key === "ArrowUp" && options.length) {
       event.preventDefault();
-      setOpen(true);
-      setActive((i) => (i <= 0 ? options.length - 1 : i - 1));
+      moveTo(active <= 0 ? options.length - 1 : active - 1);
     } else if (event.key === "Enter" && options.length && (open || !showingRecent)) {
       event.preventDefault();
       // Enter alone takes the first suggestion, unless the list is still the last query's.
