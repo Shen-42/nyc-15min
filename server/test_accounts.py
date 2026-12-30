@@ -33,13 +33,14 @@ WEIGHTS = {c: s["weight"] for c, s in CATEGORY_SETTINGS.items()}
 HOME = {"name": "Home", "lat": 40.7831, "lng": -73.9712}
 
 
-def token(user, key=KEY, expires_in=3600, issuer=f"{URL}/auth/v1", kid=None):
+def token(user, key=KEY, expires_in=3600, issuer=f"{URL}/auth/v1", kid=None, made_in=0):
     claims = {
         "sub": user,
         "email": f"{user[:6]}@example.com",
         "aud": "authenticated",
         "role": "authenticated",
         "iss": issuer,
+        "iat": int(time.time()) + made_in,
         "exp": int(time.time()) + expires_in,
     }
     return jwt.encode(claims, key, algorithm="ES256", headers={"kid": kid} if kid else None)
@@ -81,6 +82,12 @@ def test_token_signed_by_someone_else_is_refused(client):
 def test_token_for_another_project_is_refused(client):
     headers = signed_in(ALICE, issuer="https://other.supabase.co/auth/v1")
     assert client.get("/api/me", headers=headers).status_code == 401
+
+
+def test_a_new_sign_in_works_when_supabases_clock_is_a_few_seconds_ahead(client):
+    assert client.get("/api/me", headers={"Authorization": f"Bearer {token(ALICE, made_in=5)}"}).status_code == 200
+    # But not a token from far in the future.
+    assert client.get("/api/me", headers={"Authorization": f"Bearer {token(ALICE, made_in=600)}"}).status_code == 401
 
 
 def test_session_that_expired_mid_visit_says_so(client):
