@@ -1,4 +1,4 @@
-import { BOROUGHS } from "../data/city";
+import { BOROUGHS, inSentence } from "../data/city";
 import Icon from "./Icon";
 
 // "Go to…": moves the map to a borough (card 15). It always reads "Go to…",
@@ -36,5 +36,5 @@ export function rankText(rank) {
   if (!rank) return null;
   const top = (percent) => Math.min(percent, 99);
   if (rank.borough == null) return `Better than ${top(rank.city)}% of NYC`;
-  return `Better than ${top(rank.borough)}% of ${rank.name}, ${top(rank.city)}% of NYC`;
+  return `Better than ${top(rank.borough)}% of ${inSentence(rank.name)}, ${top(rank.city)}% of NYC`;
 }
