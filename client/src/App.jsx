@@ -7,7 +7,7 @@ import AccountDialog from "./account/AccountDialog";
 import AuthDialog from "./account/AuthDialog";
 import { useAccount } from "./account/useAccount";
 import { useAccountData } from "./account/useAccountData";
-import MapPicture from "./components/MapPicture";
+import MapPicture, { MapLoading } from "./components/MapPicture";
 import MapView from "./components/MapView";
 import ResultsPanel from "./components/ResultsPanel";
 import { BOROUGHS, isInCityLimits } from "./data/city";
@@ -757,8 +757,9 @@ export default function App() {
         {!mapFailed && <MapView view={view} onChange={changeView} onPickBorough={pickBorough} />}
         <ErrorBoundary name="map" onError={() => setMapFailed(true)}>
         {/* The map's code is downloaded once the map has started. Until it arrives, a
-            blank map of the same size and color, behind the picture if there is one. */}
-        <Suspense fallback={<div className="map" />}>
+            blank map of the same size and color, behind the picture if there is one,
+            which says itself that the map is loading. */}
+        <Suspense fallback={<div className="map">{!pictured && <MapLoading />}</div>}>
           {mapStarted && (
             <CityMap
               selectedPoint={selectedPoint}
