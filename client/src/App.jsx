@@ -639,9 +639,13 @@ export default function App() {
   // "Use my location": only for people inside the city.
   function locateMe() {
     setLocating(true);
+    const before = latestRequest.current;
+    // Another spot was picked, or this one left, while it was looking.
+    const outdated = () => latestRequest.current !== before;
     navigator.geolocation.getCurrentPosition(
       (position) => {
         setLocating(false);
+        if (outdated()) return;
         // Rounded to 4 decimals (about 10 m), so a shared link or the
         // server's log doesn't hold someone's exact location.
         const point = [position.coords.latitude, position.coords.longitude].map((x) => Math.round(x * 1e4) / 1e4);
@@ -650,6 +654,7 @@ export default function App() {
       },
       (err) => {
         setLocating(false);
+        if (outdated()) return;
         setMessage({
           kind: "warn",
           text:
