@@ -189,7 +189,7 @@ def named_corners(graph):
     ramps_file = DATA / "ramps.json"
     if ramps_file.exists():
         for lat, lng, a, b in json.loads(ramps_file.read_text()).get("corners", []):
-            if "Dead End" not in (a, b):
+            if not {"Dead End", "Unnamed Street"} & {a, b}:
                 corners.append((lat, lng, f"{a} & {b}"))
     osm = [(*graph.coords[int(n)], " & ".join(names[:2])) for n, names in graph.streets.items()]
     return corners + osm
