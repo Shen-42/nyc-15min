@@ -35,6 +35,10 @@ function keepUnsaved(unsaved) {
 // Turned away, so nothing was saved. 409 has its own answer, and 408 isn't clear.
 const refused = (status) => status >= 400 && status < 500 && status !== 408 && status !== 409;
 
+// How long to wait after this answer, at least RETRY_MS. After a 429, asking
+// sooner than the server says can get the whole address blocked (server/main.py).
+const retryWait = (res) => Math.max(RETRY_MS, (res?.status === 429 && Number(res.headers.get("Retry-After")) * 1000) || 0);
+
 // The same needs in a stable form, to tell whether they changed.
 const needsKey = (weights, mode) => `${CATEGORIES.map((c) => weights[c.id]).join(",")}:${mode}`;
 
@@ -89,6 +93,7 @@ export function useAccountData({ account, weights, mode, setWeights, setMode }) 
 
     async function loadPlaces() {
       const res = await authFetch("/api/saved-places");
+      if (res.status === 429) throw res;
       const { places: loaded } = await res.json();
       if (!Array.isArray(loaded)) throw new Error("no places in the answer");
       if (!current) return;
@@ -98,6 +103,7 @@ export function useAccountData({ account, weights, mode, setWeights, setMode }) 
 
     async function loadProfile() {
       const res = await authFetch("/api/profile");
+      if (res.status === 429) throw res;
       const { profile } = await res.json();
       if (profile === undefined) throw new Error("no profile in the answer");
       if (!current) return;
@@ -127,7 +133,7 @@ export function useAccountData({ account, weights, mode, setWeights, setMode }) 
       if (!current) return;
       const failed = parts.filter((_, i) => results[i].status === "rejected");
       if (failed.includes(loadPlaces)) setPlacesError(true);
-      if (failed.length) timer = setTimeout(() => load(failed), RETRY_MS);
+      if (failed.length) timer = setTimeout(() => load(failed), Math.max(...results.map((r) => retryWait(r.reason))));
     }
     load([loadPlaces, loadProfile]);
     return () => {
@@ -189,10 +195,7 @@ export function useAccountData({ account, weights, mode, setWeights, setMode }) 
           }
           if (profile) apply(profile);
           setNotice(CHANGED_ELSEWHERE);
-        } else if (res.status === 429) {
-          // Asking sooner can get the whole address blocked (server/main.py).
-          failed(Math.max(RETRY_MS, Number(res.headers.get("Retry-After")) * 1000));
-        } else if (worthRetrying(res.status)) failed();
+        } else if (res.status === 429 || worthRetrying(res.status)) failed(retryWait(res));
       } catch {
         failed();
       }

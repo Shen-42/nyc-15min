@@ -72,6 +72,20 @@ describe("while saved places can't be loaded (F09 in chaos/FAULTS.md)", () => {
     expect(authFetch.mock.calls.length).toBe(asked); // and stops asking
   });
 
+  it("waits as long as the server asks after too many requests", async () => {
+    const tooMany = { status: 429, headers: { "Retry-After": "50" } };
+    fail = () => new Response('{"detail":"Too many searches."}', tooMany);
+    const data = await open();
+    expect(data.current.placesError).toBe(true);
+    const asked = authFetch.mock.calls.length;
+    fail = () => undefined;
+    await wait(49_000);
+    expect(authFetch.mock.calls.length).toBe(asked);
+    await wait(2000);
+    expect(data.current.places).toEqual([HOME]);
+    expect(data.current.weights).toEqual(weightsOf("parent"));
+  });
+
   it("keeps needs chosen in the meantime, and saves them", async () => {
     fail = () => json({}, 503);
     const data = await open();
