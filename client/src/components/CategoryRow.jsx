@@ -14,6 +14,8 @@ export default function CategoryRow({ category, result, places, selection, onSel
   const closed = result?.closed ?? [];
   const closedCount = result?.closed_count ?? 0;
   const openCount = result?.count ?? 0;
+  // The count includes places whose hours aren't known.
+  const someUnknown = places.some((p) => p.category === category.id && p.status === "unknown");
   const first = nearest[0];
   // On phones a tap shows the places on the map, not below the row.
   const expands = !useMediaQuery("(max-width: 767px)");
@@ -47,7 +49,7 @@ export default function CategoryRow({ category, result, places, selection, onSel
           </span>
           {hourLabel && closedCount > 0 && (
             <span className="category-row__open">
-              {openCount} of {openCount + closedCount} open at {hourLabel}
+              {openCount} of {openCount + closedCount} open{someUnknown && " or unknown"} at {hourLabel}
             </span>
           )}
         </span>
