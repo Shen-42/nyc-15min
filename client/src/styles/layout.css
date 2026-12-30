@@ -47,7 +47,9 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   scroll-padding-bottom: calc(var(--sheet-top) - var(--space-2));
-  padding: 0 var(--panel-edge);
+  /* Clear of an iPhone's notch when it's on its side. */
+  padding: 0 calc(var(--panel-edge) + env(safe-area-inset-right, 0px)) 0
+    calc(var(--panel-edge) + env(safe-area-inset-left, 0px));
   background: var(--color-surface);
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   box-shadow: var(--shadow-sheet);
