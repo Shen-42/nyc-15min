@@ -219,7 +219,7 @@ export default function AddressSearch({ onPick, point, recent = [], searching = 
               // focus, and losing focus closes the list.
               onMouseDown={(event) => {
                 event.preventDefault();
-                pick(result);
+                if (event.button === 0) pick(result);
               }}
               onMouseEnter={() => setActive(i)}
             >
