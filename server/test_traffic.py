@@ -120,6 +120,7 @@ def test_googlebot_keeps_the_normal_limit_and_is_never_blocked(api):
     [
         ("Mozilla/5.0 (iPhone) Safari/605.1", "en-US", False),
         ("Mozilla/5.0 (compatible; bingbot/2.0)", None, False),
+        ("Mozilla/5.0 (Linux; Android 13; CUBOT KINGKONG 9 Build/TP1A) Chrome/140.0", "en-US", False),  # a phone
         ("Wget/1.21", "en", True),
         ("Mozilla/5.0 (compatible; AhrefsBot/7.0)", "en", True),
         (None, "en", True),
