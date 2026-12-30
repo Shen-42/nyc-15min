@@ -776,6 +776,16 @@ describe("the page's address", () => {
     expect(map.props.selectedPoint).toEqual([40.7282, -73.7949]);
     expect(oldScore()).toBeTruthy();
   });
+
+  it("takes a refused spot's note off the map when going back", async () => {
+    await open("/");
+    await moveMouse();
+    answer((url) => (url.includes("/api/places") ? inPark() : undefined));
+    await mapClick([40.772, -73.975]);
+    expect(map.props.note).toMatchObject({ text: "That's in Central Park." });
+    await back();
+    expect(map.props.note).toBeNull();
+  });
 });
 
 describe("A category row", () => {
