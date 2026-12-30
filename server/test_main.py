@@ -391,3 +391,18 @@ def test_visitors_arent_told_to_build_the_graph(monkeypatch):
     res = client.get("/api/places", params={"lat": 40.758, "lng": -73.9855})
     assert res.status_code == 503
     assert res.json()["detail"] == "Searching isn't available right now. Try again later."
+
+
+def test_searches_longer_than_the_sites_arent_kept_in_memory():
+    import main
+
+    if not main.GRAPH_FILE.exists():
+        pytest.skip("run scripts/get_data.py first")
+    main.cached_search.cache_clear()
+    main.cached_area.cache_clear()
+    spot = {"lat": 40.758, "lng": -73.9855}
+    with TestClient(app, headers=BROWSER) as c:
+        assert c.get("/api/area", params={**spot, "minutes": 30}).status_code == 200
+        assert (main.cached_search.cache_info().currsize, main.cached_area.cache_info().currsize) == (0, 0)
+        assert c.get("/api/area", params=spot).status_code == 200
+        assert (main.cached_search.cache_info().currsize, main.cached_area.cache_info().currsize) == (1, 1)

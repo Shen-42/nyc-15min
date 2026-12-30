@@ -555,33 +555,47 @@ def plan_walk(request, kind, lat, lng, minutes, timer, mode="walk"):
     # clicks share cached results.
     budget = round(minutes - gap_m / SPEEDS[mode], 1)
 
-    times = cached_search(start, budget, mode)
+    times = search_from(start, budget, mode)
     timer.lap("search")
     return start, gap_m, budget, times
 
 
 # Recent results, kept in memory. Clicks that snap to the same street point
 # (or the same spot clicked twice) are answered without redoing the work.
-# 512 areas take roughly 20 MB, well inside the free plan's 512 MB.
-@lru_cache(maxsize=512)
-def cached_search(start, budget, mode="walk"):
+# 512 searches and areas of 15 minutes, all the site asks for, take about
+# 115 MB in Manhattan. Longer ones are bigger, so they're worked out each time.
+CACHED_MINUTES = 15
+
+
+def search_from(start, budget, mode="walk"):
+    return (cached_search if budget <= CACHED_MINUTES else run_search)(start, budget, mode)
+
+
+def area_from(start, budget, mode="walk"):
+    return (cached_area if budget <= CACHED_MINUTES else draw_area)(start, budget, mode)
+
+
+def run_search(start, budget, mode="walk"):
     if mode == "wheelchair":
         return walk_graph.reachable_within(start, budget, SPEEDS["wheelchair"], ramp_penalty)
     return walk_graph.reachable_within(start, budget)
 
 
-@lru_cache(maxsize=512)
-def cached_area(start, budget, mode="walk"):
+def draw_area(start, budget, mode="walk"):
     # Then Redis, which keeps areas while the API sleeps (shared_cache.py).
     key = f"{mode}:{budget}:{start}"
     if shared_cache is not None:
         saved = shared_cache.get(key)
         if saved is not None:
             return saved
-    geometry = walking_area(walk_graph, start, cached_search(start, budget, mode), budget, SPEEDS[mode], land)
+    geometry = walking_area(walk_graph, start, search_from(start, budget, mode), budget, SPEEDS[mode], land)
     if shared_cache is not None:
         shared_cache.set(key, geometry)
     return geometry
+
+
+cached_search = lru_cache(maxsize=512)(run_search)
+cached_area = lru_cache(maxsize=512)(draw_area)
 
 
 def finish(response, path, timer):
@@ -685,7 +699,7 @@ def area(
     timer = StepTimer()
     start, _, budget, _ = plan_walk(request, "area", lat, lng, minutes, timer, mode)
     hits_before = shared_cache.hits if shared_cache else 0
-    geometry = cached_area(start, budget, mode)
+    geometry = area_from(start, budget, mode)
     # Named so the log shows when an area came from Redis instead of being drawn.
     timer.lap("area-from-redis" if shared_cache and shared_cache.hits > hits_before else "area")
     finish(response, "/api/area", timer)
