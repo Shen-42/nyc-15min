@@ -828,6 +828,11 @@
     column-gap: var(--space-1);
   }
 
+  /* The gap is already narrow. */
+  .category-row > .icon {
+    margin-left: 0;
+  }
+
   .nearest {
     padding-left: 0;
   }
