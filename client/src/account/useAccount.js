@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { apiFetch } from "../api";
 import { authEnabled, loadSupabase, neededAtStart, supabaseReady } from "./supabase";
 
@@ -44,6 +44,9 @@ export function useAccount() {
   const [user, setUser] = useState(null);
   const [recovering, setRecovering] = useState(false);
   const [notice, setNotice] = useState(null);
+  // Whether a password-reset link opened this tab. Read before Supabase clears
+  // the address.
+  const resetLink = useRef(new URLSearchParams(window.location.hash.slice(1)).get("type") === "recovery");
 
   // Supabase loads now only if it's needed at once (supabase.js); otherwise
   // when the sign-in dialog first uses it. Either way, follow the session
@@ -62,7 +65,11 @@ export function useAccount() {
       supabase.auth.getSession().then(({ data }) => setSession(data.session));
       ({ data: { subscription } } = supabase.auth.onAuthStateChange((event, next) => {
         setSession(next);
-        if (event === "PASSWORD_RECOVERY") setRecovering(true);
+        // Supabase tells every open tab.
+        if (event === "PASSWORD_RECOVERY" && resetLink.current) {
+          resetLink.current = false;
+          setRecovering(true);
+        }
       }));
     });
     return () => {
