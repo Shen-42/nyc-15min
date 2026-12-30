@@ -57,3 +57,41 @@ it("gives focus back to Share when closed", () => {
   expect(document.activeElement).toBe(button("Share"));
   expect(copied).toEqual([]);
 });
+
+// A phone whose share sheet fails with the given error.
+function failShareSheet(name) {
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  vi.stubGlobal("navigator", {
+    share: () => Promise.reject(new DOMException("", name)),
+    clipboard: navigator.clipboard,
+  });
+}
+
+it("copies the link when the share sheet fails", async () => {
+  failShareSheet("NotAllowedError");
+  render(<ShareButton getLink={getLink} wheelchair={false} />);
+  fireEvent.click(button("Share"));
+  await waitFor(() => expect(button("Link copied")).toBeTruthy());
+  expect(copied).toEqual(["link"]);
+});
+
+it("shows the link when the share sheet fails and copying is blocked", async () => {
+  failShareSheet("NotAllowedError");
+  navigator.clipboard.writeText = () => Promise.reject(new DOMException("", "NotAllowedError"));
+  const prompt = vi.fn();
+  vi.stubGlobal("prompt", prompt);
+  render(<ShareButton getLink={getLink} wheelchair={false} />);
+  fireEvent.click(button("Share"));
+  await waitFor(() => expect(prompt).toHaveBeenCalledWith("Copy this link:", "link"));
+});
+
+it.each([
+  ["is closed", "AbortError"],
+  ["is already open", "InvalidStateError"],
+])("does nothing more when the share sheet %s", async (_, error) => {
+  failShareSheet(error);
+  render(<ShareButton getLink={getLink} wheelchair={false} />);
+  fireEvent.click(button("Share"));
+  await new Promise((resolve) => setTimeout(resolve));
+  expect(copied).toEqual([]);
+});
