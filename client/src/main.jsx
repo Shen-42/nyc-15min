@@ -12,8 +12,11 @@ import "./styles/panel.css";
 import "./styles/map.css";
 import App from "./App.jsx";
 import ErrorBoundary from "./components/ErrorBoundary";
+import { allowTranslation } from "./translated";
 
-createRoot(document.getElementById("root")).render(
+const root = document.getElementById("root");
+allowTranslation(root);
+createRoot(root).render(
   <StrictMode>
     {/* A last safety net: a crash anywhere shows a message, not a blank page. */}
     <ErrorBoundary name="app" className="crash--page">
