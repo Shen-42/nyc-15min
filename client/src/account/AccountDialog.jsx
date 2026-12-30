@@ -9,6 +9,7 @@ import { errorText } from "./errors";
 // savedCount: null if the saved places couldn't be loaded.
 export default function AccountDialog({ open, onClose, account, savedCount, onDeleted }) {
   const [confirming, setConfirming] = useState(false);
+  const [kept, setKept] = useState(false); // "Keep account" was pressed, and is gone
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
 
@@ -62,7 +63,7 @@ export default function AccountDialog({ open, onClose, account, savedCount, onDe
           {!confirming ? (
             <>
               <p className="hint">Removes your sign-in, saved places, and saved needs.</p>
-              <button type="button" className="button button--danger" onClick={() => setConfirming(true)}>
+              <button type="button" className="button button--danger" onClick={() => setConfirming(true)} autoFocus={kept}>
                 Delete account…
               </button>
             </>
@@ -74,7 +75,15 @@ export default function AccountDialog({ open, onClose, account, savedCount, onDe
               </p>
               {error && <p className="message message--error">{error}</p>}
               <div className="actions">
-                <button type="button" className="button" onClick={() => setConfirming(false)} autoFocus>
+                <button
+                  type="button"
+                  className="button"
+                  onClick={() => {
+                    setConfirming(false);
+                    setKept(true);
+                  }}
+                  autoFocus
+                >
                   Keep account
                 </button>
                 <button type="button" className="button button--danger" onClick={deleteAccount} disabled={busy}>
