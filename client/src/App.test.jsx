@@ -706,6 +706,17 @@ describe("the page's address", () => {
     expect(map.props).toMatchObject({ view: "gaps", gapCategory: "park", selectedPoint: [40.7282, -73.7949] });
   });
 
+  it("goes back to the spot that was left by a click outside the city", async () => {
+    await open("/?" + SPOT);
+    await wait(1000);
+    await mapClick([40.704, -74.055]);
+    expect(window.location.search).toBe("");
+    await back();
+    expect(window.location.search).toBe("?" + SPOT);
+    expect(map.props.selectedPoint).toEqual([40.7282, -73.7949]);
+    expect(oldScore()).toBeTruthy();
+  });
+
   it("takes an email link's sign-in along to a spot picked before it's read, and leaves no copy", async () => {
     await open("/#access_token=xyz&type=recovery");
     await moveMouse();
