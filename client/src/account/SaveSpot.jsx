@@ -3,7 +3,7 @@ import { errorText } from "./errors";
 
 // "Save spot", a button under the score it saves (card 13).
 // Signed out, it asks to sign in first.
-export default function SaveSpot({ point, account, onNeedSignIn, onSaved }) {
+export default function SaveSpot({ point, account, savedPlaces, onNeedSignIn, onSaved }) {
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState("");
   const [error, setError] = useState(null);
@@ -11,10 +11,31 @@ export default function SaveSpot({ point, account, onNeedSignIn, onSaved }) {
   const [busy, setBusy] = useState(false);
   const attempt = useRef({}); // the last save tried: { of, id }
 
+  const open = () => (account.session ? setNaming(true) : onNeedSignIn());
+
   if (saved && saved.point === point) {
+    if (savedPlaces.some((p) => p.id === saved.id)) {
+      return (
+        <p className="save-spot__done" role="status">
+          Saved as “{saved.name}”.
+        </p>
+      );
+    }
+    // Removed since. As tall as the line it replaces, so the list below
+    // doesn't move under a second press on Remove.
     return (
-      <p className="save-spot__done" role="status">
-        Saved as “{saved.name}”.
+      <p className="save-spot__done">
+        <button
+          type="button"
+          className="text-link"
+          onClick={() => {
+            setSaved(null);
+            setName(saved.name);
+            open();
+          }}
+        >
+          Save as “{saved.name}”
+        </button>
       </p>
     );
   }
@@ -24,7 +45,7 @@ export default function SaveSpot({ point, account, onNeedSignIn, onSaved }) {
       <button
         type="button"
         className="button"
-        onClick={() => (account.session ? setNaming(true) : onNeedSignIn())}
+        onClick={open}
       >
         Save spot
       </button>
@@ -48,7 +69,7 @@ export default function SaveSpot({ point, account, onNeedSignIn, onSaved }) {
       if (!res.ok) return setError(await errorText(res));
       const place = await res.json();
       attempt.current = {};
-      setSaved({ name: place.name, point });
+      setSaved({ id: place.id, name: place.name, point });
       setNaming(false);
       setName("");
       setError(null);
