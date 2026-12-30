@@ -62,10 +62,12 @@ summary {
   white-space: nowrap;
 }
 
-/* What the page says without JavaScript (index.html). Hidden otherwise, so it
-   doesn't flash before the map. */
+/* What the page says without JavaScript (index.html). Hidden at first
+   otherwise, so it doesn't flash before the map. If the script hasn't taken it
+   out after a while, it failed or can't run in this browser, and this shows. */
 .no-script {
-  display: none;
+  visibility: hidden;
+  animation: no-script 0s 6s forwards;
   max-width: 42rem;
   margin: 0 auto;
   padding: var(--space-6) var(--space-4);
@@ -75,8 +77,15 @@ summary {
   margin-top: var(--space-4);
 }
 
+@keyframes no-script {
+  to {
+    visibility: visible;
+  }
+}
+
 @media (scripting: none) {
   .no-script {
-    display: block;
+    visibility: visible;
+    animation: none;
   }
 }
