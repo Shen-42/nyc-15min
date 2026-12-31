@@ -225,236 +225,238 @@ export default function ResultsPanel({
       {/* On phones, the top of the bottom sheet: swipe it up or down, or tap
           the handle, to move the sheet between hidden, peek, and open. */}
       <div className="panel__top" {...sheet.dragHandlers}>
-      {sheet.mobile && (
-        <button
-          ref={sheet.handleRef}
-          type="button"
-          className="sheet-handle"
-          aria-expanded={open}
-          aria-controls="panel-more"
-          onClick={sheet.onHandleClick}
-        >
-          <span className="sheet-handle__bar" aria-hidden="true" />
-          <span className="sheet-handle__label">
-            {!result && sheetPosition === "hidden" ? "Show the search" : HANDLE_LABELS[sheetPosition]}
-          </span>
-        </button>
-      )}
-      {/* What shows at "peek": the title and the score. Inert while hidden. */}
-      <div ref={sheet.peekRef} className="panel__peek" inert={sheet.mobile && sheetPosition === "hidden"}>
-      <div className={titleInOpenSheet ? "panel__header panel__header--open" : "panel__header"}>
-        <h1 ref={titleRef} className="panel__title" tabIndex={-1}>NYC 15-Minute City Explorer</h1>
-        {/* Signing in is optional: searching never needs an account (card 13). */}
-        {account.enabled && (
+        {sheet.mobile && (
           <button
+            ref={sheet.handleRef}
             type="button"
-            className="button button--quiet"
-            onClick={() => (account.session ? onOpenAccount() : onSignIn())}
+            className="sheet-handle"
+            aria-expanded={open}
+            aria-controls="panel-more"
+            onClick={sheet.onHandleClick}
           >
-            {account.session ? "Account" : "Sign in"}
+            <span className="sheet-handle__bar" aria-hidden="true" />
+            <span className="sheet-handle__label">
+              {!result && sheetPosition === "hidden" ? "Show the search" : HANDLE_LABELS[sheetPosition]}
+            </span>
           </button>
         )}
-      </div>
+        {/* What shows at "peek": the title and the score. Inert while hidden. */}
+        <div ref={sheet.peekRef} className="panel__peek" inert={sheet.mobile && sheetPosition === "hidden"}>
+          <div className={titleInOpenSheet ? "panel__header panel__header--open" : "panel__header"}>
+            <h1 ref={titleRef} className="panel__title" tabIndex={-1}>
+              NYC 15-Minute City Explorer
+            </h1>
+            {/* Signing in is optional: searching never needs an account (card 13). */}
+            {account.enabled && (
+              <button
+                type="button"
+                className="button button--quiet"
+                onClick={() => (account.session ? onOpenAccount() : onSignIn())}
+              >
+                {account.session ? "Account" : "Sign in"}
+              </button>
+            )}
+          </div>
 
-      {/* Choosing a spot without the map: by address (keyboard and screen readers). */}
-      <AddressSearch
-        onPick={onPickAddress}
-        point={selectedPoint}
-        recent={recent}
-        searching={sheet.mobile && searching}
-        onSearching={setSearching}
-      />
-      {starting && actions}
-
-      <SharedNotice
-        shared={shared}
-        onUseMine={() => {
-          onUseMine();
-          focusTop(); // the button is about to go
-        }}
-      />
-      {/* Every message goes here, in one style (card 14). None takes the focus from someone typing an address. */}
-      <div className="messages" onClick={(event) => event.target.closest("button") && focusTop()}>
-        {serverDown && (
-          <Message
-            kind="error"
-            text="Can't connect. The server may be starting up."
-            onRetry={onRetryHealth}
-            takeFocus={!searching}
+          {/* Choosing a spot without the map: by address (keyboard and screen readers). */}
+          <AddressSearch
+            onPick={onPickAddress}
+            point={selectedPoint}
+            recent={recent}
+            searching={sheet.mobile && searching}
+            onSearching={setSearching}
           />
-        )}
-        {waking && !serverDown && <Message kind="warn" text="Starting up. This can take up to a minute…" />}
-        {account.notice && <Message kind={account.notice.kind} text={account.notice.text} />}
-        {view !== "walk" && gridError && (
-          <Message kind="error" text={gridError.text} onRetry={gridError.retry} takeFocus={!searching} />
-        )}
-        {message && (
-          <Message
-            kind={message.kind}
-            text={message.text}
-            onRetry={message.retry}
-            action={message.action}
-            takeFocus={!searching}
+          {starting && actions}
+
+          <SharedNotice
+            shared={shared}
+            onUseMine={() => {
+              onUseMine();
+              focusTop(); // the button is about to go
+            }}
           />
-        )}
-      </div>
+          {/* Every message goes here, in one style (card 14). None takes the focus from someone typing an address. */}
+          <div className="messages" onClick={(event) => event.target.closest("button") && focusTop()}>
+            {serverDown && (
+              <Message
+                kind="error"
+                text="Can't connect. The server may be starting up."
+                onRetry={onRetryHealth}
+                takeFocus={!searching}
+              />
+            )}
+            {waking && !serverDown && <Message kind="warn" text="Starting up. This can take up to a minute…" />}
+            {account.notice && <Message kind={account.notice.kind} text={account.notice.text} />}
+            {view !== "walk" && gridError && (
+              <Message kind="error" text={gridError.text} onRetry={gridError.retry} takeFocus={!searching} />
+            )}
+            {message && (
+              <Message
+                kind={message.kind}
+                text={message.text}
+                onRetry={message.retry}
+                action={message.action}
+                takeFocus={!searching}
+              />
+            )}
+          </div>
 
-      {view !== "walk" && (
-        <LayerInfo
-          view={view}
-          grid={grid}
-          borough={borough}
-          boroughGrid={boroughGrid}
-          gridError={gridError}
-          gapCategory={gapCategory}
-          onGapCategory={onGapCategory}
-          titleRef={layerRef}
-        >
-          {!sheet.mobile && layerMore}
-        </LayerInfo>
-      )}
+          {view !== "walk" && (
+            <LayerInfo
+              view={view}
+              grid={grid}
+              borough={borough}
+              boroughGrid={boroughGrid}
+              gridError={gridError}
+              gapCategory={gapCategory}
+              onGapCategory={onGapCategory}
+              titleRef={layerRef}
+            >
+              {!sheet.mobile && layerMore}
+            </LayerInfo>
+          )}
 
-      {/* Screen readers announce changes in this region (search started, finished, failed). */}
-      <div role="status" aria-live="polite" className="panel__live">
-        {!result && !loading && !message && view === "walk" && (
-          <p className="panel__intro">
-            In a 15-minute city, groceries, transit, a pharmacy, a doctor, a park, and a school are all within a
-            15-minute walk. Search an address or pick a spot to see its score out of 100.
-          </p>
-        )}
-        {!result && loading && <p className="visually-hidden">Finding what's nearby…</p>}
-        {result && (
-          <p className="visually-hidden">
-            Score {result.score.score} out of 100. {verdict(result.score.score)}
-            {result.score.rank != null && ` ${rankText(result.score.rank)}.`}
-          </p>
-        )}
-      </div>
-
-      {/* The first search: grey stand-ins where the score and rows will be,
-          so it's clear something is on its way. */}
-      {!result && loading && <ScoreSkeleton />}
-
-      {/* The score and the list turn grey while a new search runs. The
-          settings come after the list: the answer first, then what changes it. */}
-      {result && (
-        <div className="panel__results" aria-busy={loading}>
-          <div className="score-summary">
-            <p className="score-summary__number" aria-hidden="true">
-              {result.score.score}
-              <span className="score-summary__max">/100</span>
-            </p>
-            <div>
-              <p className="score-summary__verdict" aria-hidden="true">
-                {verdict(result.score.score)}
+          {/* Screen readers announce changes in this region (search started, finished, failed). */}
+          <div role="status" aria-live="polite" className="panel__live">
+            {!result && !loading && !message && view === "walk" && (
+              <p className="panel__intro">
+                In a 15-minute city, groceries, transit, a pharmacy, a doctor, a park, and a school are all within a
+                15-minute walk. Search an address or pick a spot to see its score out of 100.
               </p>
-              {/* Cards 12 and 15. Only for walking at any time, which is how the grid was scored. */}
-              {result.score.rank != null && (
-                <p className="score-summary__note">
-                  <span className="before-help">{rankText(result.score.rank)}</span>
-                  {help}
+            )}
+            {!result && loading && <p className="visually-hidden">Finding what's nearby…</p>}
+            {result && (
+              <p className="visually-hidden">
+                Score {result.score.score} out of 100. {verdict(result.score.score)}
+                {result.score.rank != null && ` ${rankText(result.score.rank)}.`}
+              </p>
+            )}
+          </div>
+
+          {/* The first search: grey stand-ins where the score and rows will be,
+          so it's clear something is on its way. */}
+          {!result && loading && <ScoreSkeleton />}
+
+          {/* The score and the list turn grey while a new search runs. The
+          settings come after the list: the answer first, then what changes it. */}
+          {result && (
+            <div className="panel__results" aria-busy={loading}>
+              <div className="score-summary">
+                <p className="score-summary__number" aria-hidden="true">
+                  {result.score.score}
+                  <span className="score-summary__max">/100</span>
                 </p>
-              )}
-              {settingsUsed.length > 0 && (
-                <p className="score-summary__note">
-                  <span className={result.score.rank == null ? "before-help" : undefined}>
-                    Using: {settingsUsed.join(" · ")}
-                  </span>
-                  {result.score.rank == null && help}
-                </p>
-              )}
-              {result.score.rank == null && settingsUsed.length === 0 && (
-                <p className="score-summary__note">
-                  <span className="before-help">How is this scored?</span>
-                  {help}
-                </p>
-              )}
-              {result.mode === "wheelchair" && result.barriers.length > 0 && (
-                <p className="score-summary__note">
-                  {result.barriers.length === 1 ? "1 corner" : `${result.barriers.length} corners`} nearby{" "}
-                  {result.barriers.length === 1 ? "has" : "have"} no curb ramp (
-                  <span className="barrier-key" aria-hidden="true" />
-                  <span className="visually-hidden">dark diamonds on the map</span>).
-                </p>
+                <div>
+                  <p className="score-summary__verdict" aria-hidden="true">
+                    {verdict(result.score.score)}
+                  </p>
+                  {/* Cards 12 and 15. Only for walking at any time, which is how the grid was scored. */}
+                  {result.score.rank != null && (
+                    <p className="score-summary__note">
+                      <span className="before-help">{rankText(result.score.rank)}</span>
+                      {help}
+                    </p>
+                  )}
+                  {settingsUsed.length > 0 && (
+                    <p className="score-summary__note">
+                      <span className={result.score.rank == null ? "before-help" : undefined}>
+                        Using: {settingsUsed.join(" · ")}
+                      </span>
+                      {result.score.rank == null && help}
+                    </p>
+                  )}
+                  {result.score.rank == null && settingsUsed.length === 0 && (
+                    <p className="score-summary__note">
+                      <span className="before-help">How is this scored?</span>
+                      {help}
+                    </p>
+                  )}
+                  {result.mode === "wheelchair" && result.barriers.length > 0 && (
+                    <p className="score-summary__note">
+                      {result.barriers.length === 1 ? "1 corner" : `${result.barriers.length} corners`} nearby{" "}
+                      {result.barriers.length === 1 ? "has" : "have"} no curb ramp (
+                      <span className="barrier-key" aria-hidden="true" />
+                      <span className="visually-hidden">dark diamonds on the map</span>).
+                    </p>
+                  )}
+                </div>
+              </div>
+              {/* While the sheet is open, the list itself shows it. */}
+              {sheet.mobile && !open && (
+                <SelectedRow
+                  ref={selectedRef}
+                  selection={selection}
+                  places={places}
+                  onClear={() => {
+                    onSelect(null);
+                    sheet.handleRef.current?.focus(); // the button is about to go
+                  }}
+                />
               )}
             </div>
-          </div>
-          {/* While the sheet is open, the list itself shows it. */}
-          {sheet.mobile && !open && (
-            <SelectedRow
-              ref={selectedRef}
-              selection={selection}
-              places={places}
-              onClear={() => {
-                onSelect(null);
-                sheet.handleRef.current?.focus(); // the button is about to go
-              }}
-            />
           )}
+          {!starting && actions}
         </div>
-      )}
-      {!starting && actions}
-      </div>
       </div>
 
       {/* Off screen on phones while the sheet is closed, and then inert, so Tab skips it. */}
       <div id="panel-more" className="panel__more" inert={sheet.mobile && !open}>
-      {sheet.mobile && layerMore}
-      {!result && loading && <RowsSkeleton />}
-      {result && (
-        <div className="panel__results" aria-busy={loading}>
-          {sheet.mobile && (canSave || canCompare) && <div className="actions">{spotActions}</div>}
-          {sheet.mobile && view === "walk" && result.area && (
-            <p className="map-key">
-              <span className="map-key__swatch" aria-hidden="true" />
-              Shaded: {areaLabel}
-            </p>
-          )}
-          <ul className="category-list" id="category-list">
-            {CATEGORIES.map((category) => (
-              <CategoryRow
-                key={category.id}
-                category={category}
-                result={categoryById[category.id]}
-                places={places}
-                selection={selection}
-                onSelect={select}
-                hourLabel={timeLabel && formatHour(used.hour)}
-                onShowGaps={canShowGaps ? showGaps : undefined}
-              />
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {/* One group, so the settings stack without the panel's gap between them. */}
-      <div className="settings">
-        {/* The key starts it fresh when a shared visit ends. */}
-        <TimeOfDay key={shared ? "shared" : "own"} hour={hour} weekday={weekday} onChange={onTimeChange} />
-        <NeedsProfile weights={weights} onChange={onWeightsChange} mode={mode} onModeChange={onModeChange} />
-        {account.session && (
-          // The key starts it fresh for someone else.
-          <SavedPlaces
-            key={account.session.user.id}
-            places={savedPlaces}
-            failed={savedPlacesError}
-            onGo={onGoToPlace}
-            onRemove={onRemovePlace}
-          />
+        {sheet.mobile && layerMore}
+        {!result && loading && <RowsSkeleton />}
+        {result && (
+          <div className="panel__results" aria-busy={loading}>
+            {sheet.mobile && (canSave || canCompare) && <div className="actions">{spotActions}</div>}
+            {sheet.mobile && view === "walk" && result.area && (
+              <p className="map-key">
+                <span className="map-key__swatch" aria-hidden="true" />
+                Shaded: {areaLabel}
+              </p>
+            )}
+            <ul className="category-list" id="category-list">
+              {CATEGORIES.map((category) => (
+                <CategoryRow
+                  key={category.id}
+                  category={category}
+                  result={categoryById[category.id]}
+                  places={places}
+                  selection={selection}
+                  onSelect={select}
+                  hourLabel={timeLabel && formatHour(used.hour)}
+                  onShowGaps={canShowGaps ? showGaps : undefined}
+                />
+              ))}
+            </ul>
+          </div>
         )}
-      </div>
-      {/* At the end, after the settings: read once, so not in the header. */}
-      <p className="panel__footer">
-        <button type="button" className="text-link" onClick={() => setAboutOpen(true)}>
-          About
-        </button>
-        <a className="text-link" href="/how-it-works.html" target="_blank" rel="noreferrer">
-          How it works
-        </a>
-        <a className="text-link" href="/borough-gaps.html" target="_blank" rel="noreferrer">
-          Boroughs compared
-        </a>
-      </p>
+
+        {/* One group, so the settings stack without the panel's gap between them. */}
+        <div className="settings">
+          {/* The key starts it fresh when a shared visit ends. */}
+          <TimeOfDay key={shared ? "shared" : "own"} hour={hour} weekday={weekday} onChange={onTimeChange} />
+          <NeedsProfile weights={weights} onChange={onWeightsChange} mode={mode} onModeChange={onModeChange} />
+          {account.session && (
+            // The key starts it fresh for someone else.
+            <SavedPlaces
+              key={account.session.user.id}
+              places={savedPlaces}
+              failed={savedPlacesError}
+              onGo={onGoToPlace}
+              onRemove={onRemovePlace}
+            />
+          )}
+        </div>
+        {/* At the end, after the settings: read once, so not in the header. */}
+        <p className="panel__footer">
+          <button type="button" className="text-link" onClick={() => setAboutOpen(true)}>
+            About
+          </button>
+          <a className="text-link" href="/how-it-works.html" target="_blank" rel="noreferrer">
+            How it works
+          </a>
+          <a className="text-link" href="/borough-gaps.html" target="_blank" rel="noreferrer">
+            Boroughs compared
+          </a>
+        </p>
       </div>
       {/* Out here and not in LayerInfo: that's in the part of the sheet a finger
           drags, where the dialog couldn't scroll. */}
@@ -481,9 +483,7 @@ export default function ResultsPanel({
             people live, scored the same way.
           </p>
           {result && (
-            <p>
-              Here, the nearest place of each kind is {result.score.proximity_minutes} minutes away on average.
-            </p>
+            <p>Here, the nearest place of each kind is {result.score.proximity_minutes} minutes away on average.</p>
           )}
         </div>
       </Dialog>
@@ -623,7 +623,9 @@ function useSheet(position, onChange, searching) {
           // above, the sheet is open (with large text, peek can be as tall).
           const up = event.clientY < d.y;
           const ahead = Object.entries(offsets).filter(([, y]) => (up ? y < d.start : y > d.start));
-          const [next] = ahead.sort((a, b) => Math.abs(a[1] - end) - Math.abs(b[1] - end))[0] ?? [up ? "open" : position];
+          const [next] = ahead.sort((a, b) => Math.abs(a[1] - end) - Math.abs(b[1] - end))[0] ?? [
+            up ? "open" : position,
+          ];
           dragEndedAt.current = performance.now();
           setDragOffset(null);
           if (Math.abs(event.clientY - d.y) < SWIPE_START_PX) return; // back where it started

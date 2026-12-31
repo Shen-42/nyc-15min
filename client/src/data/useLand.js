@@ -17,7 +17,9 @@ export function useLand(needed) {
     setLandError(null);
     loadLand().then(
       (loaded) => current && setLand(loaded),
-      (err) => current && setLandError({ text: mapDataText(err), retry: err.reload ? undefined : () => setAttempt((n) => n + 1) })
+      (err) =>
+        current &&
+        setLandError({ text: mapDataText(err), retry: err.reload ? undefined : () => setAttempt((n) => n + 1) }),
     );
     return () => {
       current = false;

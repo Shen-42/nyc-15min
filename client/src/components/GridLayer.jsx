@@ -50,7 +50,7 @@ export default function GridLayer({ land, cells, meta, blank, fill, valueFor, co
   useMapEvent("moveend", () => {
     const view = viewOf(map);
     setDrawn((current) =>
-      current && covers(current, view) && view.zoom < current.zoom + 2 ? current : { ...padded(view), zoom: view.zoom }
+      current && covers(current, view) && view.zoom < current.zoom + 2 ? current : { ...padded(view), zoom: view.zoom },
     );
   });
 
@@ -77,7 +77,7 @@ export default function GridLayer({ land, cells, meta, blank, fill, valueFor, co
       });
       map.addLayer(
         { id, type: "raster", source: id, paint: { "raster-opacity": opacity, "raster-fade-duration": 0 } },
-        "outside-mask"
+        "outside-mask",
       );
       shown.current = id;
     }
@@ -90,7 +90,7 @@ export default function GridLayer({ land, cells, meta, blank, fill, valueFor, co
       if (shown.current) removeImage(map, shown.current);
       shown.current = null;
     },
-    [map]
+    [map],
   );
 
   return null;

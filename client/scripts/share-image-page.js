@@ -5,7 +5,15 @@ import "@fontsource/atkinson-hyperlegible/700.css";
 import "../src/styles/tokens.css";
 import "../src/styles/base.css";
 import { BOROUGHS, CITY_CENTER, CITY_ZOOM } from "../src/data/city";
-import { HEAT_LEGEND, cellScore, combineGrids, heatColor, inPark, loadBoroughGrid, loadGridIndex } from "../src/data/grid";
+import {
+  HEAT_LEGEND,
+  cellScore,
+  combineGrids,
+  heatColor,
+  inPark,
+  loadBoroughGrid,
+  loadGridIndex,
+} from "../src/data/grid";
 import { gridImage } from "../src/data/gridImage";
 import { loadLand } from "../src/data/land";
 import { DEFAULT_WEIGHTS } from "../src/data/profiles";

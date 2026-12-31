@@ -40,9 +40,7 @@ export const PRESETS = [
 
 // The preset these weights match exactly, or null for a custom mix.
 export function matchingPreset(weights) {
-  return (
-    PRESETS.find((preset) => Object.entries(preset.weights).every(([id, w]) => weights[id] === w)) ?? null
-  );
+  return PRESETS.find((preset) => Object.entries(preset.weights).every(([id, w]) => weights[id] === w)) ?? null;
 }
 
 // The form the server reads: "grocery:3,subway:2,...".

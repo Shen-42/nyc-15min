@@ -12,7 +12,12 @@ vi.mock("./account/useAccount", () => ({
 const json = (body) => ({ ok: true, status: 200, headers: new Headers(), json: async () => body });
 const score = { score: 72, rank: null, proximity_minutes: 5, categories: [] };
 const ADDRESS = {
-  features: [{ geometry: { type: "Point", coordinates: [-73.9442, 40.6782] }, properties: { label: "1 Main Street, Brooklyn, NY, USA", name: "1 Main Street" } }],
+  features: [
+    {
+      geometry: { type: "Point", coordinates: [-73.9442, 40.6782] },
+      properties: { label: "1 Main Street, Brooklyn, NY, USA", name: "1 Main Street" },
+    },
+  ],
 };
 let landWorks;
 
@@ -26,15 +31,24 @@ beforeEach(() => {
   landWorks = true;
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
-  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
-  vi.stubGlobal("fetch", vi.fn(async (address) => {
-    const url = String(address);
-    if (url.includes("geosearch")) return json(ADDRESS);
-    if (url.includes("/api/places")) return json({ amenities: [], score, mode: "walk", borough: "Brooklyn" });
-    if (url.includes("/api/area")) return json({ area: { type: "Polygon", coordinates: [] } });
-    if (url.includes("boroughs")) return landWorks ? json(land) : { ok: false, status: 503 };
-    return json({ files: { brooklyn: "x.json" } });
-  }));
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (address) => {
+      const url = String(address);
+      if (url.includes("geosearch")) return json(ADDRESS);
+      if (url.includes("/api/places")) return json({ amenities: [], score, mode: "walk", borough: "Brooklyn" });
+      if (url.includes("/api/area")) return json({ area: { type: "Polygon", coordinates: [] } });
+      if (url.includes("boroughs")) return landWorks ? json(land) : { ok: false, status: 503 };
+      return json({ files: { brooklyn: "x.json" } });
+    }),
+  );
 });
 afterEach(() => {
   cleanup();

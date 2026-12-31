@@ -22,7 +22,10 @@ const own = {
 const snapshot = () =>
   new Map(
     Object.entries(own).flatMap(([name, object]) =>
-      Object.entries(Object.getOwnPropertyDescriptors(object)).map(([key, { value, get }]) => [`${name}.${key}`, value ?? get]),
+      Object.entries(Object.getOwnPropertyDescriptors(object)).map(([key, { value, get }]) => [
+        `${name}.${key}`,
+        value ?? get,
+      ]),
     ),
   );
 
@@ -47,6 +50,11 @@ afterAll(() => {
   // Or the next file gets modules that were loaded with this file's mocks.
   vi.resetModules();
   const after = snapshot();
-  const changed = [...new Set([...before.keys(), ...after.keys()])].filter((name) => before.get(name) !== after.get(name));
-  if (changed.length) throw new Error(`This file changed ${changed.join(", ")} for the files after it. Put it back in afterEach (see AGENTS.md).`);
+  const changed = [...new Set([...before.keys(), ...after.keys()])].filter(
+    (name) => before.get(name) !== after.get(name),
+  );
+  if (changed.length)
+    throw new Error(
+      `This file changed ${changed.join(", ")} for the files after it. Put it back in afterEach (see AGENTS.md).`,
+    );
 });

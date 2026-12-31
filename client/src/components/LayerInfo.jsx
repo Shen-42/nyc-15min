@@ -93,9 +93,7 @@ export function LayerMore({ view, borough, boroughGrid, gapCategory, onCompare }
   if (!boroughGrid) return null;
   if (view === "heat")
     return (
-      <p className="layer__text">
-        How walkable each block is, weighted by your needs. Pick a street to see its score.
-      </p>
+      <p className="layer__text">How walkable each block is, weighted by your needs. Pick a street to see its score.</p>
     );
   const { best } = boroughGrid.gaps[gapCategory];
   const where = best && (best.near ? `near ${best.near}` : `at ${best.lat.toFixed(4)}, ${best.lng.toFixed(4)}`);
@@ -103,8 +101,8 @@ export function LayerMore({ view, borough, boroughGrid, gapCategory, onCompare }
     <>
       {best && (
         <p className="layer__text">
-          The best spot for a new {CATEGORY_BY_ID[gapCategory].one} in {inSentence(borough)} (★) is {where}. It would reach{" "}
-          <strong>{best.fixes.toLocaleString()}</strong> blocks that have none.
+          The best spot for a new {CATEGORY_BY_ID[gapCategory].one} in {inSentence(borough)} (★) is {where}. It would
+          reach <strong>{best.fixes.toLocaleString()}</strong> blocks that have none.
         </p>
       )}
       {onCompare && (

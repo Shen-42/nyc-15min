@@ -18,7 +18,11 @@ const text = (element) => element.textContent.replace(/\s+/g, " ");
 const addressOf = (file) => SITE + (file === "index.html" ? "" : file);
 
 beforeAll(async () => {
-  await build({ root: fileURLToPath(new URL("..", import.meta.url)), logLevel: "error", build: { outDir: dist, emptyOutDir: true } });
+  await build({
+    root: fileURLToPath(new URL("..", import.meta.url)),
+    logLevel: "error",
+    build: { outDir: dist, emptyOutDir: true },
+  });
 }, 60_000);
 afterAll(() => rmSync(dist, { recursive: true }));
 
@@ -28,7 +32,10 @@ it("gives every page a title, a description, and its own address as canonical", 
     const { head } = page(file);
     expect(head.querySelector("title").textContent, file).not.toBe("");
     expect(head.querySelector('meta[name="description"]')?.content, file).toBeTruthy();
-    expect([...head.querySelectorAll('link[rel="canonical"]')].map((link) => link.href), file).toEqual([addressOf(file)]);
+    expect(
+      [...head.querySelectorAll('link[rel="canonical"]')].map((link) => link.href),
+      file,
+    ).toEqual([addressOf(file)]);
   }
 });
 
@@ -72,14 +79,17 @@ function countSquares() {
 }
 
 const comma = (n) => n.toLocaleString("en-US");
-const percent = (part, whole) => (part && part / whole < 0.001 ? "Under 0.1%" : part ? `${((100 * part) / whole).toFixed(1)}%` : "0%");
+const percent = (part, whole) =>
+  part && part / whole < 0.001 ? "Under 0.1%" : part ? `${((100 * part) / whole).toFixed(1)}%` : "0%";
 const longDay = (day) => new Date(`${day}T12:00`).toLocaleDateString("en-US", { dateStyle: "long" });
 
 it("shows each borough's shares and counts as they are in the grid data", () => {
   const { boroughs, city } = countSquares();
   const gaps = page("borough-gaps.html");
   const rows = (table) =>
-    Object.fromEntries([...table.querySelectorAll("tbody tr")].map((row) => [text(row.cells[0]), [...row.cells].slice(1).map(text)]));
+    Object.fromEntries(
+      [...table.querySelectorAll("tbody tr")].map((row) => [text(row.cells[0]), [...row.cells].slice(1).map(text)]),
+    );
   const [shares, counts] = [...gaps.querySelectorAll("table")].map(rows);
   const all = [...boroughs, city];
   expect(shares).toEqual(Object.fromEntries(all.map((b) => [b.name, b.none.map((n) => percent(n, b.blocks))])));
@@ -97,7 +107,7 @@ it("says which borough has the most and least out of reach, and when that was co
     const [least, most] = [sorted[0], sorted.at(-1)];
     expect(text(page(file).body), file).toContain(
       `${most.name} has the largest share of blocks with no ${kinds[k]} within a 15-minute walk: ${share(most)}. ` +
-        `${least.name} has the smallest: ${share(least).toLowerCase()}. Across the city it is ${share(city).toLowerCase()}.`
+        `${least.name} has the smallest: ${share(least).toLowerCase()}. Across the city it is ${share(city).toLowerCase()}.`,
     );
   };
   kinds.forEach((_, k) => said("borough-gaps.html", k));
@@ -109,7 +119,10 @@ it("says which borough has the most and least out of reach, and when that was co
 
 it("gives the weights and the places counted that the server scores with", () => {
   const scoring = readFileSync(new URL("../../server/scoring.py", import.meta.url), "utf8");
-  const settings = [...scoring.matchAll(/"weight": (\d), "depth": \[(.*?)\]/g)].map(([, weight, depth]) => [weight, `${depth.split(",").length}`]);
+  const settings = [...scoring.matchAll(/"weight": (\d), "depth": \[(.*?)\]/g)].map(([, weight, depth]) => [
+    weight,
+    `${depth.split(",").length}`,
+  ]);
   expect(settings).toHaveLength(6);
   const rows = [...page("how-it-works.html").querySelectorAll("tbody tr")];
   expect(rows.map((row) => [...row.cells].slice(1).map(text))).toEqual(settings);

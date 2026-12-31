@@ -23,7 +23,8 @@ let loading = null;
 // Supabase's client waits for an answer for as long as it takes. When this
 // runs out, it reports it like any request that failed.
 const REQUEST_TIMEOUT_MS = 15_000;
-const fetchInTime = (url, init) => fetch(url, { ...init, signal: init?.signal ?? AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+const fetchInTime = (url, init) =>
+  fetch(url, { ...init, signal: init?.signal ?? AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
 
 // An email link's sign-in is in the address. Supabase takes it out by adding
 // an entry to the tab's history, so Back would lead to the token again. This

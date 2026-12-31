@@ -50,12 +50,7 @@ export default function SaveSpot({ point, account, savedPlaces, onNeedSignIn, on
 
   if (!naming) {
     return (
-      <button
-        ref={after}
-        type="button"
-        className="button"
-        onClick={open}
-      >
+      <button ref={after} type="button" className="button" onClick={open}>
         Save spot
       </button>
     );

@@ -4,7 +4,13 @@ import { useGrid } from "./useGrid";
 import { useLand } from "./useLand";
 
 // The site was updated while the page was open, and the map data's files have new names.
-const NYC = { bounds: [[40.4, -74.3], [41, -73.6]], center: [40.7, -73.9] };
+const NYC = {
+  bounds: [
+    [40.4, -74.3],
+    [41, -73.6],
+  ],
+  center: [40.7, -73.9],
+};
 const GRID = {
   meta: { borough: "Queens", categories: [], origin: [40.5, -74], step: [0.001, 0.002] },
   cells: [],
@@ -25,7 +31,7 @@ beforeEach(() => {
         return new Response(index);
       }
       return url.includes("new.json") ? new Response(JSON.stringify(GRID)) : new Response("", { status: 404 });
-    })
+    }),
   );
 });
 

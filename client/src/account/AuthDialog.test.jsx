@@ -2,7 +2,9 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import AuthDialog from "./AuthDialog";
 
-const auth = vi.hoisted(() => ({ signUp: async () => ({ data: { user: { identities: [{}] }, session: null }, error: null }) }));
+const auth = vi.hoisted(() => ({
+  signUp: async () => ({ data: { user: { identities: [{}] }, session: null }, error: null }),
+}));
 vi.mock("./supabase", () => ({ loadSupabase: async () => ({ auth }) }));
 
 // jsdom has no showModal.

@@ -39,15 +39,16 @@ export function readLink(search) {
 function readMap(text) {
   const [lat, lng, zoom] = (text ?? "").split("_").map((n) => (n === "" ? NaN : Number(n)));
   const [[south, west], [north, east]] = CITY_BOUNDS;
-  const valid =
-    lat >= south && lat <= north && lng >= west && lng <= east && zoom >= MIN_ZOOM && zoom <= MAX_ZOOM;
+  const valid = lat >= south && lat <= north && lng >= west && lng <= east && zoom >= MIN_ZOOM && zoom <= MAX_ZOOM;
   return valid ? { center: [lat, lng], zoom } : null;
 }
 
 function readSettings(params) {
   let damaged = params.get("v") !== VERSION;
 
-  const found = Object.fromEntries((params.get("needs") ?? "").split("-").map((part) => [part.slice(0, -1), part.slice(-1)]));
+  const found = Object.fromEntries(
+    (params.get("needs") ?? "").split("-").map((part) => [part.slice(0, -1), part.slice(-1)]),
+  );
   let weights = {};
   for (const [id, fallback] of Object.entries(DEFAULT_WEIGHTS)) {
     const valid = /^[0-3]$/.test(found[id] ?? "");
@@ -94,7 +95,9 @@ function placeParts({ point, view, gap, map }) {
 // this file's stay: Supabase's emails put theirs in the address and read
 // them after the page has opened.
 export function pageAddress(location, place, { keepOthers = false } = {}) {
-  const others = keepOthers ? [...new URLSearchParams(location.search)].filter(([name]) => !OWN_PARTS.includes(name)) : [];
+  const others = keepOthers
+    ? [...new URLSearchParams(location.search)].filter(([name]) => !OWN_PARTS.includes(name))
+    : [];
   const query = new URLSearchParams([...placeParts(place), ...others]).toString();
   return location.pathname + (query && `?${query}`) + (keepOthers ? location.hash : "");
 }
@@ -103,7 +106,12 @@ export function pageAddress(location, place, { keepOthers = false } = {}) {
 // if asked to: using a wheelchair is private, so the sender chooses each time.
 export function shareLink(base, { weights, hour, weekday, mode, ...place }, { includeWheelchair = false } = {}) {
   const parts = [["v", VERSION], ...placeParts(place)];
-  parts.push(["needs", Object.keys(DEFAULT_WEIGHTS).map((id) => `${id}${weights[id]}`).join("-")]);
+  parts.push([
+    "needs",
+    Object.keys(DEFAULT_WEIGHTS)
+      .map((id) => `${id}${weights[id]}`)
+      .join("-"),
+  ]);
   if (hour !== null) parts.push(["at", `${shortDay(weekday)}-${hour}`]);
   if (includeWheelchair && mode === "wheelchair") parts.push(["mode", "wheelchair"]);
   return `${base}?${new URLSearchParams(parts)}`;

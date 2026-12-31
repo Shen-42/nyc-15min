@@ -4,7 +4,13 @@ import { useGrid } from "./useGrid";
 import { useLand } from "./useLand";
 
 // F21 in chaos/FAULTS.md: map data that never arrived left the map empty, with no message.
-const NYC = { bounds: [[40.4, -74.3], [41, -73.6]], center: [40.7, -73.9] };
+const NYC = {
+  bounds: [
+    [40.4, -74.3],
+    [41, -73.6],
+  ],
+  center: [40.7, -73.9],
+};
 let hung; // part of the address of the file that never arrives
 
 beforeEach(() => {
@@ -17,9 +23,10 @@ beforeEach(() => {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url, { signal } = {}) => {
-      if (String(url).includes(hung)) return new Promise((_, reject) => signal?.addEventListener("abort", () => reject(signal.reason)));
+      if (String(url).includes(hung))
+        return new Promise((_, reject) => signal?.addEventListener("abort", () => reject(signal.reason)));
       return new Response(JSON.stringify({ files: { queens: "queens.json" } }));
-    })
+    }),
   );
 });
 
@@ -49,12 +56,22 @@ it.each([
 
 it("forgets an index that never arrived once a later one has", async () => {
   hung = "index.json";
-  const { result, rerender } = renderHook(({ mapView }) => useGrid("heat", mapView, "Queens"), { initialProps: { mapView: NYC } });
+  const { result, rerender } = renderHook(({ mapView }) => useGrid("heat", mapView, "Queens"), {
+    initialProps: { mapView: NYC },
+  });
   await act(() => vi.advanceTimersByTimeAsync(1000));
   hung = "nothing";
-  const grid = { meta: { borough: "Queens", categories: [], origin: [40, -74], step: [1, 1] }, cells: [], gaps: {}, parks: [], water: [] };
+  const grid = {
+    meta: { borough: "Queens", categories: [], origin: [40, -74], step: [1, 1] },
+    cells: [],
+    gaps: {},
+    parks: [],
+    water: [],
+  };
   const answer = fetch.getMockImplementation();
-  fetch.mockImplementation((url, options) => (String(url).includes("queens.json") ? new Response(JSON.stringify(grid)) : answer(url, options)));
+  fetch.mockImplementation((url, options) =>
+    String(url).includes("queens.json") ? new Response(JSON.stringify(grid)) : answer(url, options),
+  );
   rerender({ mapView: { ...NYC } }); // the map moved
   await act(() => vi.advanceTimersByTimeAsync(1000));
   expect(result.current.boroughGrid).not.toBeNull();

@@ -4,7 +4,10 @@ import { MAX_SUGGESTIONS, findAddresses, tidyLabel } from "./geosearch";
 afterEach(() => vi.unstubAllGlobals());
 
 function answer(features, status = 200) {
-  vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(JSON.stringify({ features }), { status }))));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() => Promise.resolve(new Response(JSON.stringify({ features }), { status }))),
+  );
 }
 
 const point = (label, lng, lat) => ({ geometry: { type: "Point", coordinates: [lng, lat] }, properties: { label } });
@@ -28,7 +31,9 @@ it("says so when the search service fails", async () => {
 });
 
 it("writes street names in title case, not capitals", () => {
-  expect(tidyLabel("350 WEST 42 STREET, Manhattan, New York, NY, USA")).toBe("350 West 42nd Street, Manhattan, New York, NY");
+  expect(tidyLabel("350 WEST 42 STREET, Manhattan, New York, NY, USA")).toBe(
+    "350 West 42nd Street, Manhattan, New York, NY",
+  );
   expect(tidyLabel("15-05 149 PLACE, Queens, NY, USA")).toBe("15-05 149th Place, Queens, NY");
   expect(tidyLabel("2 EAST 111 STREET, Manhattan, NY")).toBe("2 East 111th Street, Manhattan, NY");
   expect(tidyLabel("100 BEACH 23 STREET, Queens, NY")).toBe("100 Beach 23rd Street, Queens, NY");

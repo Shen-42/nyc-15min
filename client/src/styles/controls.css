@@ -448,7 +448,9 @@
 @media (prefers-reduced-motion: no-preference) {
   .button,
   .icon-button {
-    transition: background-color var(--press), transform var(--press);
+    transition:
+      background-color var(--press),
+      transform var(--press);
   }
 
   :is(.button, .icon-button):active:not(:disabled) {

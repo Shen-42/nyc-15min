@@ -7,7 +7,9 @@ beforeEach(() => {
   // GeoSearch never answers: a request only ends when it's aborted.
   vi.stubGlobal(
     "fetch",
-    vi.fn((url, { signal }) => new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason))))
+    vi.fn(
+      (url, { signal }) => new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason))),
+    ),
   );
 });
 
@@ -63,7 +65,7 @@ function answerAfterASecond() {
       const query = new URL(url).searchParams.get("text");
       await new Promise((resolve) => setTimeout(resolve, 1000));
       return { ok: true, json: async () => ({ features: [feature(`${query} first`), feature(`${query} second`)] }) };
-    })
+    }),
   );
 }
 
@@ -123,7 +125,10 @@ it("doesn't move to the first suggestion on Enter after another was picked", asy
 
 it("counts one suggestion as one", async () => {
   const feature = { geometry: { type: "Point", coordinates: [-74, 40.7] }, properties: { label: "120 Broadway" } };
-  vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ features: [feature] }) })));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => ({ ok: true, json: async () => ({ features: [feature] }) })),
+  );
   render(<AddressSearch onPick={() => {}} recent={[{ label: "1 Fordham Plaza", lat: 40.86, lng: -73.89 }]} />);
   fireEvent.focus(screen.getByRole("combobox"));
   expect(status()).toBe("1 recent spot. Use the arrow keys to choose.");
@@ -155,13 +160,21 @@ it("searches for new text after the address in the box is picked again", async (
   fireEvent.mouseDown(screen.getByRole("option", { name: "120 bro first" }));
   type("1 fordham plaza");
   await wait(2000);
-  expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["1 fordham plaza first", "1 fordham plaza second"]);
+  expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
+    "1 fordham plaza first",
+    "1 fordham plaza second",
+  ]);
 });
 
 it("gives up in WebKit too, which calls every abort an AbortError", async () => {
   vi.stubGlobal(
     "fetch",
-    vi.fn((url, { signal }) => new Promise((_, reject) => signal.addEventListener("abort", () => reject(new DOMException("Fetch is aborted", "AbortError")))))
+    vi.fn(
+      (url, { signal }) =>
+        new Promise((_, reject) =>
+          signal.addEventListener("abort", () => reject(new DOMException("Fetch is aborted", "AbortError"))),
+        ),
+    ),
   );
   render(<AddressSearch onPick={() => {}} />);
   type("120 bro");

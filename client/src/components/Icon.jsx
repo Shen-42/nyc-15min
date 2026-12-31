@@ -9,7 +9,13 @@ const PATHS = {
 export default function Icon({ name, size = 16 }) {
   return (
     <svg className={`icon icon--${name}`} width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path d={PATHS[name]} stroke="currentColor" strokeWidth={(1.75 * 16) / size} strokeLinecap="round" strokeLinejoin="round" />
+      <path
+        d={PATHS[name]}
+        stroke="currentColor"
+        strokeWidth={(1.75 * 16) / size}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }

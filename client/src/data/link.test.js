@@ -97,7 +97,10 @@ describe("damaged links", () => {
       shared: { weights: DEFAULT_WEIGHTS },
     });
     for (const at of ["tue-24", "xyz-3", "tue", "tue-", ""]) {
-      expect(read(`v=2&needs=${good}&at=${at}`)).toMatchObject({ damaged: true, shared: { hour: null, weekday: null } });
+      expect(read(`v=2&needs=${good}&at=${at}`)).toMatchObject({
+        damaged: true,
+        shared: { hour: null, weekday: null },
+      });
     }
     expect(read(`v=2&needs=${good}&mode=wheelch`)).toMatchObject({ damaged: true, shared: { mode: "walk" } });
     expect(read(`v=&needs=${good}`)).toMatchObject({ damaged: true, shared: { weights: retiree } });

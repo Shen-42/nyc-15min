@@ -40,7 +40,8 @@ it("saves again under the same id after a failure, and under a new one for anoth
 });
 
 it("doesn't bring back an old error when opened again", async () => {
-  const authFetch = async () => Response.json({ detail: "You can save up to 50 places. Remove one first." }, { status: 409 });
+  const authFetch = async () =>
+    Response.json({ detail: "You can save up to 50 places. Remove one first." }, { status: 409 });
   render(<SaveSpot point={[40.7, -73.9]} account={{ session: {}, authFetch }} onSaved={() => {}} />);
   fireEvent.click(screen.getByRole("button", { name: "Save spot" }));
   fireEvent.change(screen.getByLabelText("Name this spot"), { target: { value: "Home" } });

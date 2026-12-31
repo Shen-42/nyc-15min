@@ -47,7 +47,13 @@ async function open({ weights: start = weightsOf("student"), userId: signedIn = 
     const [notice, setNotice] = useState(null);
     const [userId, setUserId] = useState(signedIn);
     const account = { session: { user: { id: userId } }, authFetch, setNotice };
-    return { weights, setWeights, notice, setUserId, ...useAccountData({ account, weights, mode, setWeights, setMode }) };
+    return {
+      weights,
+      setWeights,
+      notice,
+      setUserId,
+      ...useAccountData({ account, weights, mode, setWeights, setMode }),
+    };
   });
   await wait(0);
   return hook.result;
@@ -438,7 +444,8 @@ it("keeps a change whose save is refused after signing out and in again", async 
   let refuse, load;
   fail = (path, method) => {
     if (method === "PUT") return new Promise((resolve) => (refuse = () => resolve(json({}, 429))));
-    if (path === "/api/profile") return new Promise((resolve) => (load = () => resolve(json({ profile: server.profile }))));
+    if (path === "/api/profile")
+      return new Promise((resolve) => (load = () => resolve(json({ profile: server.profile }))));
   };
   act(() => data.current.setWeights(weightsOf("retiree")));
   await wait(1000);

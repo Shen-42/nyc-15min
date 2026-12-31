@@ -80,7 +80,11 @@ it("credits OpenMapTiles and OpenStreetMap", () => {
 
 it("offers AVIF first, and WebP to browsers without it", () => {
   show();
-  const sources = [...image().parentElement.querySelectorAll("source")].map((s) => [Boolean(s.media), s.type, s.srcset]);
+  const sources = [...image().parentElement.querySelectorAll("source")].map((s) => [
+    Boolean(s.media),
+    s.type,
+    s.srcset,
+  ]);
   expect(sources).toEqual([
     [true, "image/avif", expect.stringMatching(/map-phone\.avif 2x$/)],
     [true, "", expect.stringMatching(/map-phone\.webp 2x$/)],
@@ -91,10 +95,13 @@ it("offers AVIF first, and WebP to browsers without it", () => {
 
 it("fetches the map's scripts once the picture has loaded, and ignores a failure", async () => {
   const arrayBuffer = vi.fn(async () => new ArrayBuffer(0));
-  vi.stubGlobal("fetch", vi.fn(async (address) => {
-    if (address === "/worker.mjs") throw new TypeError("offline");
-    return { arrayBuffer };
-  }));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (address) => {
+      if (address === "/worker.mjs") throw new TypeError("offline");
+      return { arrayBuffer };
+    }),
+  );
   show();
   fireEvent.load(image());
   expect(fetch).not.toHaveBeenCalled(); // the page names none, as in development

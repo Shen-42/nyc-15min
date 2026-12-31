@@ -11,7 +11,10 @@ afterEach(() => {
 
 it("says when the other spot's score can't be read", async () => {
   // F10 in chaos/FAULTS.md: the column stayed blank.
-  vi.stubGlobal("fetch", vi.fn(async () => new Response("{}")));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response("{}")),
+  );
   const spots = [
     { label: "Here", lat: 40.7, lng: -73.9 },
     { label: "There", lat: 40.8, lng: -73.95 },

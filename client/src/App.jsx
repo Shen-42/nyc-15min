@@ -28,7 +28,7 @@ const CityMap = lazy(() =>
   import("./components/CityMap").catch((cause) => {
     // Shown by the map's ErrorBoundary.
     throw Object.assign(new Error("The map couldn't be downloaded.", { cause }), { name: "MapDownloadError" });
-  })
+  }),
 );
 
 // What counts as the visitor's first action, which starts the live map.
@@ -374,7 +374,9 @@ export default function App() {
       }
       setMessage(null);
       setResult((r) =>
-        r?.id === searchId ? { ...r, used, asked, places: data.amenities, score: data.score, barriers: data.barriers ?? [] } : r
+        r?.id === searchId
+          ? { ...r, used, asked, places: data.amenities, score: data.score, barriers: data.barriers ?? [] }
+          : r,
       );
     } catch (err) {
       if (current()) setMessage({ kind: "error", text: failureText(err), retry: tryRescoreAgain });
@@ -402,7 +404,7 @@ export default function App() {
     // fetchArea tries the area twice before giving up (card 14).
     const areaRequest = fetchArea(query).then(
       (data) => ({ data }),
-      () => ({ failed: true })
+      () => ({ failed: true }),
     );
 
     try {
@@ -454,7 +456,7 @@ export default function App() {
             label: spotLabel.current ?? describeSpot(data.amenities, data.borough),
             lat: point[0],
             lng: point[1],
-          })
+          }),
         );
       }
     } catch (err) {
@@ -486,7 +488,7 @@ export default function App() {
           setMessage(null);
           fetchArea(query).then(
             (again) => showArea(requestId, query, { data: again }),
-            () => showArea(requestId, query, { failed: true })
+            () => showArea(requestId, query, { failed: true }),
           );
         },
       });
@@ -496,7 +498,7 @@ export default function App() {
     setResult((current) =>
       current?.id === requestId
         ? { ...current, area: { type: "Feature", properties: {}, geometry: data.area }, areaPending: false }
-        : current
+        : current,
     );
   }
 
@@ -653,7 +655,7 @@ export default function App() {
     return shareLink(
       window.location.origin + window.location.pathname,
       { ...settings, weekday: weekday ?? scored ?? nycNow().weekday, ...place, map: position ?? mapView },
-      { includeWheelchair }
+      { includeWheelchair },
     );
   }
 
@@ -684,7 +686,7 @@ export default function App() {
               : "Couldn't find your location. Search an address instead.",
         });
       },
-      { enableHighAccuracy: true, timeout: 10_000, maximumAge: 60_000 }
+      { enableHighAccuracy: true, timeout: 10_000, maximumAge: 60_000 },
     );
   }
 
@@ -709,60 +711,60 @@ export default function App() {
   return (
     <div className="app">
       <ErrorBoundary name="panel" className="panel">
-      <ResultsPanel
-        status={status}
-        result={result}
-        areaLabel={areaLabel}
-        message={message}
-        serverDown={serverDown && status !== "loading" && !message?.retry} // else the search speaks for itself
-        onRetryHealth={() => checkHealth()}
-        waking={waking}
-        places={result?.places ?? []}
-        selection={selection}
-        onSelect={select}
-        sheet={sheet}
-        onSheetChange={setSheet}
-        weights={weights}
-        onWeightsChange={(next) => changeSettings({ weights: next })}
-        hour={hour}
-        weekday={weekday}
-        onTimeChange={(nextHour, nextWeekday) => changeSettings({ hour: nextHour, weekday: nextWeekday })}
-        used={used}
-        timeLabel={used.hour === null ? null : `${formatHour(used.hour)} on ${used.weekday}`}
-        mode={mode}
-        onModeChange={(next) => changeSettings({ mode: next })}
-        shared={
-          shared && {
-            changed: sharedChanged,
-            damaged: opened.damaged,
-            walkingOnly: ownMode === "wheelchair" && mode !== "wheelchair",
+        <ResultsPanel
+          status={status}
+          result={result}
+          areaLabel={areaLabel}
+          message={message}
+          serverDown={serverDown && status !== "loading" && !message?.retry} // else the search speaks for itself
+          onRetryHealth={() => checkHealth()}
+          waking={waking}
+          places={result?.places ?? []}
+          selection={selection}
+          onSelect={select}
+          sheet={sheet}
+          onSheetChange={setSheet}
+          weights={weights}
+          onWeightsChange={(next) => changeSettings({ weights: next })}
+          hour={hour}
+          weekday={weekday}
+          onTimeChange={(nextHour, nextWeekday) => changeSettings({ hour: nextHour, weekday: nextWeekday })}
+          used={used}
+          timeLabel={used.hour === null ? null : `${formatHour(used.hour)} on ${used.weekday}`}
+          mode={mode}
+          onModeChange={(next) => changeSettings({ mode: next })}
+          shared={
+            shared && {
+              changed: sharedChanged,
+              damaged: opened.damaged,
+              walkingOnly: ownMode === "wheelchair" && mode !== "wheelchair",
+            }
           }
-        }
-        onUseMine={useMine}
-        getLink={getLink}
-        view={view}
-        grid={grid}
-        borough={borough}
-        boroughGrid={boroughGrid}
-        gapCounts={gapCounts}
-        gridError={mapDataError}
-        gapCategory={gapCategory}
-        onGapCategory={setGapCategory}
-        onShowGaps={mapFailed ? undefined : showGaps}
-        selectedPoint={selectedPoint}
-        account={account}
-        savedPlaces={saved.places}
-        savedPlacesError={saved.placesError}
-        onSignIn={openSignIn}
-        onOpenAccount={() => setAccountOpen(true)}
-        onPlaceSaved={saved.addPlace}
-        onGoToPlace={goToPlace}
-        onRemovePlace={saved.removePlace}
-        onPickAddress={goToPlace}
-        onUseLocation={locateMe}
-        locating={locating}
-        recent={recent}
-      />
+          onUseMine={useMine}
+          getLink={getLink}
+          view={view}
+          grid={grid}
+          borough={borough}
+          boroughGrid={boroughGrid}
+          gapCounts={gapCounts}
+          gridError={mapDataError}
+          gapCategory={gapCategory}
+          onGapCategory={setGapCategory}
+          onShowGaps={mapFailed ? undefined : showGaps}
+          selectedPoint={selectedPoint}
+          account={account}
+          savedPlaces={saved.places}
+          savedPlacesError={saved.placesError}
+          onSignIn={openSignIn}
+          onOpenAccount={() => setAccountOpen(true)}
+          onPlaceSaved={saved.addPlace}
+          onGoToPlace={goToPlace}
+          onRemovePlace={saved.removePlace}
+          onPickAddress={goToPlace}
+          onUseLocation={locateMe}
+          locating={locating}
+          recent={recent}
+        />
       </ErrorBoundary>
       {account.enabled && (
         <>
@@ -788,42 +790,40 @@ export default function App() {
       <main className="map-wrap" data-focus={selection?.category}>
         {!mapFailed && <MapView view={view} onChange={changeView} onPickBorough={pickBorough} />}
         <ErrorBoundary name="map" onError={() => setMapFailed(true)}>
-        {/* The map's code is downloaded once the map has started. Until it arrives, a
+          {/* The map's code is downloaded once the map has started. Until it arrives, a
             blank map of the same size and color, behind the picture if there is one,
             which says itself that the map is loading. */}
-        <Suspense fallback={<div className="map">{!pictured && <MapLoading />}</div>}>
-          {mapStarted && (
-            <CityMap
-              selectedPoint={selectedPoint}
-              area={result?.area}
-              areaKey={result?.id}
-              // A pulsing ring at the spot until the shaded area is drawn.
-              pending={status === "loading" || Boolean(result?.areaPending)}
-              areaLabel={areaLabel}
-              note={mapNote}
-              onNoteClose={(key) => setMapNote((n) => (n?.key === key ? null : n))}
-              places={openPlaces}
-              selection={selection}
-              barriers={result?.barriers ?? []}
-              view={view}
-              grid={grid}
-              land={land}
-              weights={weights}
-              gapCategory={gapCategory}
-              sheet={sheet}
-              start={start}
-              restore={restoreTo}
-              flyTo={flyTo}
-              fitTo={fitTo}
-              onViewChange={handleMapMove}
-              onDrawn={() => setPictured((p) => p && "leaving")}
-              onMapClick={handleMapClick}
-            />
-          )}
-        </Suspense>
-        {pictured && (
-          <MapPicture onPick={handlePictureClick} loading={mapStarted} leaving={pictured === "leaving"} />
-        )}
+          <Suspense fallback={<div className="map">{!pictured && <MapLoading />}</div>}>
+            {mapStarted && (
+              <CityMap
+                selectedPoint={selectedPoint}
+                area={result?.area}
+                areaKey={result?.id}
+                // A pulsing ring at the spot until the shaded area is drawn.
+                pending={status === "loading" || Boolean(result?.areaPending)}
+                areaLabel={areaLabel}
+                note={mapNote}
+                onNoteClose={(key) => setMapNote((n) => (n?.key === key ? null : n))}
+                places={openPlaces}
+                selection={selection}
+                barriers={result?.barriers ?? []}
+                view={view}
+                grid={grid}
+                land={land}
+                weights={weights}
+                gapCategory={gapCategory}
+                sheet={sheet}
+                start={start}
+                restore={restoreTo}
+                flyTo={flyTo}
+                fitTo={fitTo}
+                onViewChange={handleMapMove}
+                onDrawn={() => setPictured((p) => p && "leaving")}
+                onMapClick={handleMapClick}
+              />
+            )}
+          </Suspense>
+          {pictured && <MapPicture onPick={handlePictureClick} loading={mapStarted} leaving={pictured === "leaving"} />}
         </ErrorBoundary>
       </main>
     </div>

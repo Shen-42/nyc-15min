@@ -63,15 +63,25 @@ export default function AccountDialog({ open, onClose, account, savedCount, onDe
           {!confirming ? (
             <>
               <p className="hint">Removes your sign-in, saved places, and saved needs.</p>
-              <button type="button" className="button button--danger" onClick={() => setConfirming(true)} autoFocus={kept}>
+              <button
+                type="button"
+                className="button button--danger"
+                onClick={() => setConfirming(true)}
+                autoFocus={kept}
+              >
                 Delete account…
               </button>
             </>
           ) : (
             <>
               <p role="alert">
-                Delete your account and {savedCount === null ? "your saved places" : savedCount === 1 ? "1 saved place" : `${savedCount} saved places`}? This can't
-                be undone.
+                Delete your account and{" "}
+                {savedCount === null
+                  ? "your saved places"
+                  : savedCount === 1
+                    ? "1 saved place"
+                    : `${savedCount} saved places`}
+                ? This can't be undone.
               </p>
               {error && <p className="message message--error">{error}</p>}
               <div className="actions">

@@ -37,7 +37,17 @@ export default defineConfig({
   test: {
     sequence: { shuffle: true },
     projects: [
-      { extends: true, test: { name: "shared page", environment: "jsdom", isolate: false, setupFiles: "src/testSetup.js", include: ["src/**/*.test.{js,jsx}"], exclude: OWN_PAGE } },
+      {
+        extends: true,
+        test: {
+          name: "shared page",
+          environment: "jsdom",
+          isolate: false,
+          setupFiles: "src/testSetup.js",
+          include: ["src/**/*.test.{js,jsx}"],
+          exclude: OWN_PAGE,
+        },
+      },
       { extends: true, test: { name: "own page", environment: "jsdom", include: OWN_PAGE } },
       { extends: true, test: { name: "build", environment: "node", include: ["scripts/*.test.mjs"] } },
     ],

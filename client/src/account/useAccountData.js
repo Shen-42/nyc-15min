@@ -8,7 +8,10 @@ const PROFILE_SAVE_DELAY_MS = 800;
 // Wait this long before trying something that failed again.
 const RETRY_MS = 15_000;
 const NOT_SAVED = { kind: "warn", text: "Couldn't save your needs. They'll be saved once saving works again." };
-const CHANGED_ELSEWHERE = { kind: "warn", text: "Your needs were changed in another tab or device. Showing the latest." };
+const CHANGED_ELSEWHERE = {
+  kind: "warn",
+  text: "Your needs were changed in another tab or device. Showing the latest.",
+};
 
 // A change to the needs that isn't saved yet, for after a reload: { userId,
 // needs, version: the one it started from, sent: saves that may have worked }.
@@ -37,7 +40,8 @@ const refused = (status) => status >= 400 && status < 500 && status !== 408 && s
 
 // How long to wait after this answer, at least RETRY_MS. After a 429, asking
 // sooner than the server says can get the whole address blocked (server/main.py).
-const retryWait = (res) => Math.max(RETRY_MS, (res?.status === 429 && Number(res.headers.get("Retry-After")) * 1000) || 0);
+const retryWait = (res) =>
+  Math.max(RETRY_MS, (res?.status === 429 && Number(res.headers.get("Retry-After")) * 1000) || 0);
 
 // The same needs in a stable form, to tell whether they changed.
 const needsKey = (weights, mode) => `${CATEGORIES.map((c) => weights[c.id]).join(",")}:${mode}`;

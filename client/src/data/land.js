@@ -17,7 +17,8 @@ import url from "./boroughs.json?url";
 export async function loadLand() {
   const res = await fetch(url, { signal: AbortSignal.timeout(FILE_TIMEOUT_MS) });
   // Its name changes when the site is updated, and this page only knows the old one.
-  if (res.status === 404) throw Object.assign(new Error("The map data has been updated. Reload the page to see it."), { reload: true });
+  if (res.status === 404)
+    throw Object.assign(new Error("The map data has been updated. Reload the page to see it."), { reload: true });
   if (!res.ok) throw new Error(`The map data couldn't be loaded (${res.status}).`);
   return readFile(res, landFrom);
 }

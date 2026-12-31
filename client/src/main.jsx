@@ -24,5 +24,5 @@ createRoot(root).render(
     <ErrorBoundary name="app" className="crash--page">
       <App />
     </ErrorBoundary>
-  </StrictMode>
+  </StrictMode>,
 );

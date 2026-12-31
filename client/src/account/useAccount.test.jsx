@@ -23,7 +23,10 @@ beforeEach(() => {
   ({ promise: page.ready, resolve: page.loaded } = Promise.withResolvers());
   page.needed = true;
   answers = [];
-  vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: answers.shift() ?? 200 })));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response("{}", { status: answers.shift() ?? 200 })),
+  );
   Object.assign(auth, {
     getSession: vi.fn(async () => ({ data: { session: SESSION } })),
     onAuthStateChange: (callback) => {
@@ -50,7 +53,9 @@ it("follows a sign-in on another tab, also before Supabase was needed here", asy
   await act(async () => {});
   expect(result.current.session).toBeNull();
   page.needed = true; // the other tab stored its session
-  await act(async () => window.dispatchEvent(new StorageEvent("storage", { key: "sb-abcdefgh-auth-token", newValue: "{}" })));
+  await act(async () =>
+    window.dispatchEvent(new StorageEvent("storage", { key: "sb-abcdefgh-auth-token", newValue: "{}" })),
+  );
   expect(result.current.session).toBe(SESSION);
 });
 
@@ -101,13 +106,25 @@ it("asks for a new password only in the tab the reset link opened", async () => 
   expect(opened.current.recovering).toBe(false);
 });
 
-const outage = { data: { session: null }, error: Object.assign(new Error("Failed to fetch"), { name: "AuthRetryableFetchError", status: 0 }) };
-const refused = { data: { session: null }, error: Object.assign(new Error("Refresh Token Not Found"), { name: "AuthApiError", status: 400 }) };
+const outage = {
+  data: { session: null },
+  error: Object.assign(new Error("Failed to fetch"), { name: "AuthRetryableFetchError", status: 0 }),
+};
+const refused = {
+  data: { session: null },
+  error: Object.assign(new Error("Refresh Token Not Found"), { name: "AuthApiError", status: 400 }),
+};
 
 it.each([
   ["can't be reached", outage],
-  ["answers 500", { data: { session: null }, error: Object.assign(new Error("oops"), { name: "AuthApiError", status: 500 }) }],
-  ["answers 429", { data: { session: null }, error: Object.assign(new Error("slow down"), { name: "AuthApiError", status: 429 }) }],
+  [
+    "answers 500",
+    { data: { session: null }, error: Object.assign(new Error("oops"), { name: "AuthApiError", status: 500 }) },
+  ],
+  [
+    "answers 429",
+    { data: { session: null }, error: Object.assign(new Error("slow down"), { name: "AuthApiError", status: 429 }) },
+  ],
 ])("doesn't call a session expired when the sign-in service %s", async (_, answer) => {
   // F15 in chaos/FAULTS.md
   const account = await signedIn();
@@ -132,10 +149,13 @@ it("still signs out when the session really expired", async () => {
 
 it.each([
   ["before a request", (other) => auth.getSession.mockResolvedValue({ data: { session: other } })],
-  ["while its token is refreshed", (other) => {
-    answers = [401];
-    auth.refreshSession.mockResolvedValue({ data: { session: other }, error: null });
-  }],
+  [
+    "while its token is refreshed",
+    (other) => {
+      answers = [401];
+      auth.refreshSession.mockResolvedValue({ data: { session: other }, error: null });
+    },
+  ],
 ])("sends nothing as someone who signed in on another tab %s", async (_, switchUser) => {
   const account = await signedIn();
   fetch.mockClear();
@@ -148,8 +168,18 @@ it.each([
 });
 
 it.each([
-  ["expired", "/#error=access_denied&error_code=otp_expired&error_description=Call+555-0100", /expired or was already used/, "/"],
-  ["failed another way", "/?lat=40.7&error=server_error#error=server_error&error_description=Call+555-0100", /didn't work/, "/?lat=40.7"],
+  [
+    "expired",
+    "/#error=access_denied&error_code=otp_expired&error_description=Call+555-0100",
+    /expired or was already used/,
+    "/",
+  ],
+  [
+    "failed another way",
+    "/?lat=40.7&error=server_error#error=server_error&error_description=Call+555-0100",
+    /didn't work/,
+    "/?lat=40.7",
+  ],
 ])("says so when an email link %s, in the site's own words", async (_, address, words, left) => {
   window.history.replaceState(null, "", address);
   const { result } = renderHook(() => useAccount());

@@ -35,9 +35,7 @@ export function addRecent(list, spot) {
 // A name for a spot picked on the map, from what the search found there:
 // its nearest subway station and borough, e.g. "Near 72nd Street, Manhattan".
 export function describeSpot(places, borough) {
-  const station = places
-    .filter((p) => p.category === "subway" && p.name)
-    .sort((a, b) => a.minutes - b.minutes)[0];
+  const station = places.filter((p) => p.category === "subway" && p.name).sort((a, b) => a.minutes - b.minutes)[0];
   if (station) return borough ? `Near ${station.name}, ${borough}` : `Near ${station.name}`;
   return borough ? `A spot in ${inSentence(borough)}` : "A spot on the map";
 }

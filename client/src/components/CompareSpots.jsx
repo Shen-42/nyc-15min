@@ -56,7 +56,11 @@ function Comparison({ result, recent, settingsUsed }) {
     const show = (next) => current && setAnswer({ query: asked, ...next });
     apiFetch(`/api/places?${asked}`)
       .then(async (res) =>
-        show(res.ok ? { score: (await readScore(res)).score } : { text: await errorText(res), retry: worthRetrying(res.status) })
+        show(
+          res.ok
+            ? { score: (await readScore(res)).score }
+            : { text: await errorText(res), retry: worthRetrying(res.status) },
+        ),
       )
       .catch((err) => show({ text: failureText(err), retry: true }));
     return () => {
@@ -79,12 +83,7 @@ function Comparison({ result, recent, settingsUsed }) {
       )}
       <label className="field">
         Compare with
-        <select
-          ref={menu}
-          className="menu"
-          value={picked}
-          onChange={(e) => setPicked(Number(e.target.value))}
-        >
+        <select ref={menu} className="menu" value={picked} onChange={(e) => setPicked(Number(e.target.value))}>
           {others.map((spot, i) => (
             <option key={i} value={i}>
               {spot.name}
