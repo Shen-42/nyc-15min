@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Checks the site's code that a push would add: format, lint, and types.
+# `bun install` in client/ turns it on (package.json, "prepare"). Takes about a second.
+set -uo pipefail
+cd "$(git rev-parse --show-toplevel)/client" || exit 1
+
+none=0000000000000000000000000000000000000000
+changed=
+while read -r _ local _ remote; do
+  [ "$local" = $none ] && continue # deletes a branch
+  # What GitHub has already, or for a new branch, where it left main.
+  if [ "$remote" = $none ] || ! git cat-file -e "$remote" 2>/dev/null; then
+    remote=$(git merge-base "$local" origin/main) || exit 1
+  fi
+  changed+=$(git diff --name-only --diff-filter=d --relative "$remote" "$local")$'\n' || exit 1
+done
+[ -n "${changed//$'\n'/}" ] || exit 0
+
+command -v bun >/dev/null || {
+  echo "The pre-push checks need Bun: https://bun.com" >&2
+  exit 1
+}
+
+# Settings decide what every file has to look like, so then check them all.
+files=()
+if ! grep -qE '^(package\.json|bun\.lock|tsconfig\.json|\.oxlintrc\.json|\.oxfmtrc\.json)$' <<<"$changed"; then
+  mapfile -t files < <(sort -u <<<"$changed" | grep -E '\.(js|jsx|mjs|css|ts)$')
+  [ ${#files[@]} -gt 0 ] || exit 0
+fi
+
+git diff --quiet HEAD -- . || echo "Checking the files as they are on disk, with your uncommitted changes." >&2
+
+failed=0
+bun run format:check "${files[@]}" || { failed=1; echo "Run: cd client && bun run format" >&2; }
+mapfile -t scripts < <(printf '%s\n' "${files[@]}" | grep -vE '\.css$')
+# With no files named, it checks them all.
+[ ${#files[@]} -gt 0 ] && [ -z "${scripts[*]}" ] || bun run lint "${scripts[@]}" || failed=1
+bun run typecheck || failed=1 # all of it: a change can break a file it isn't in
+exit $failed

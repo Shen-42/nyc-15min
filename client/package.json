@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "prepare": "git config core.hooksPath .githooks || true",
     "predev": "node scripts/fetch-grid.mjs",
     "dev": "vite",
     "prebuild": "node scripts/fetch-grid.mjs",

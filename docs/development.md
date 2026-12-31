@@ -172,7 +172,7 @@ cd client
 bun run test
 ```
 
-`bun run format` in `client/` formats the site's code (oxfmt, `client/.oxfmtrc.json`). The Tests workflow fails if it would change anything. `bun run lint` looks for mistakes (oxlint). Every rule is on except the ones listed in `client/.oxlintrc.json`. `bun run typecheck` checks the types that Bun can tell from the code and its JSDoc comments (`client/tsconfig.json`). Tests aren't checked yet.
+`bun run format` in `client/` formats the site's code (oxfmt, `client/.oxfmtrc.json`). The Tests workflow fails if it would change anything. `bun run lint` looks for mistakes (oxlint). Every rule is on except the ones listed in `client/.oxlintrc.json`. `bun run typecheck` checks the types that Bun can tell from the code and its JSDoc comments (`client/tsconfig.json`). Tests aren't checked yet. All three run on what you changed before each `git push` (`.githooks/pre-push`), once `bun install` has turned that on.
 
 The server tests cover:
 
