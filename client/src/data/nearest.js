@@ -5,12 +5,12 @@
 const FULL_MARKERS_PER_CATEGORY = 3;
 
 // The nearest few places in each category, as a set of keys (placeKey).
-export function nearestPlaces(places, perCategory = FULL_MARKERS_PER_CATEGORY) {
+export function nearestPlaces(places) {
   const counts = {};
   const nearest = new Set();
   for (const place of [...places].sort((a, b) => a.minutes - b.minutes)) {
     counts[place.category] = (counts[place.category] ?? 0) + 1;
-    if (counts[place.category] <= perCategory) nearest.add(placeKey(place));
+    if (counts[place.category] <= FULL_MARKERS_PER_CATEGORY) nearest.add(placeKey(place));
   }
   return nearest;
 }
