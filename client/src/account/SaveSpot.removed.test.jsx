@@ -1,8 +1,6 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { expect, it, vi } from "vitest";
 import SaveSpot from "./SaveSpot";
-
-afterEach(cleanup);
 
 it("can save the spot again once the saved place is removed", async () => {
   const place = { id: "p1", name: "Home" };

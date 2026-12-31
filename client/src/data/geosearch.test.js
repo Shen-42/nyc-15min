@@ -1,7 +1,5 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { expect, it, vi } from "vitest";
 import { MAX_SUGGESTIONS, findAddresses, tidyLabel } from "./geosearch";
-
-afterEach(() => vi.unstubAllGlobals());
 
 function answer(features, status = 200) {
   vi.stubGlobal(

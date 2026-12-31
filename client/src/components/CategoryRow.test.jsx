@@ -1,15 +1,11 @@
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import { beforeEach, expect, it, vi } from "vitest";
 import { CATEGORY_BY_ID } from "../data/categories";
 import CategoryRow from "./CategoryRow";
 
 beforeEach(() =>
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} })),
 );
-afterEach(() => {
-  cleanup();
-  vi.unstubAllGlobals();
-});
 
 const place = (id, status, category = "pharmacy") => ({ id, category, name: `Place ${id}`, minutes: id, status });
 const rowWith = (places) => {

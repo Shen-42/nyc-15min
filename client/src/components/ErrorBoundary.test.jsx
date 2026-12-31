@@ -1,5 +1,5 @@
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import { beforeEach, expect, it, vi } from "vitest";
 import ErrorBoundary from "./ErrorBoundary";
 
 function Broken() {
@@ -7,10 +7,6 @@ function Broken() {
 }
 
 beforeEach(() => vi.spyOn(console, "error").mockImplementation(() => {}));
-afterEach(() => {
-  cleanup();
-  vi.restoreAllMocks();
-});
 
 it("shows a message and a Reload button instead of a blank page", () => {
   render(

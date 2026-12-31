@@ -1,4 +1,3 @@
-// @vitest-environment node
 // Builds the site and checks what a crawler gets: the files themselves,
 // without running any JavaScript.
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";

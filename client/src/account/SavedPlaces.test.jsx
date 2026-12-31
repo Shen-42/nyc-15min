@@ -1,9 +1,7 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
-import { afterEach, expect, it } from "vitest";
+import { expect, it } from "vitest";
 import SavedPlaces from "./SavedPlaces";
-
-afterEach(cleanup);
 
 const PLACES = ["Home", "Work", "Gym"].map((name, i) => ({ id: name, name, created_at: `2026-12-0${i + 1}` }));
 

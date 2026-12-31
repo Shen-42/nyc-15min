@@ -1,11 +1,9 @@
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import { expect, it, vi } from "vitest";
 import PlaceMarkers from "./PlaceMarkers";
 
 // The real marker needs a map, which needs a graphics card.
 vi.mock("./MapMarker", () => ({ default: ({ tooltip }) => <p>{tooltip}</p> }));
-
-afterEach(cleanup);
 
 it("calls a place with no name what the panel calls it", () => {
   const park = { id: 1, category: "park", name: null, lat: 40.75, lng: -73.99, minutes: 7 };
