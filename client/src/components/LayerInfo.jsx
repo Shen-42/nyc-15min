@@ -66,7 +66,7 @@ export default function LayerInfo({
 function GapText({ grid, borough, categoryId, onCategory }) {
   const category = CATEGORY_BY_ID[categoryId];
   const gap = grid.gaps[categoryId];
-  const total = grid.meta.outside_park_count ?? grid.meta.cell_count;
+  const total = grid.meta.outside_park_count;
 
   return (
     <>
