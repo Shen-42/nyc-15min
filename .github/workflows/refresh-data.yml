@@ -113,10 +113,11 @@ jobs:
       - name: Check the new data
         run: python scripts/check_data.py --compare "$RUNNER_TEMP/before.json"
 
-      - name: Run tests
+      - name: Run the server's tests
         run: pytest
 
       - name: Publish the data and commit data-release.json
+        id: commit
         run: |
           TAG="data-$(date -u +%Y-%m-%d)-${{ github.run_number }}"
           python scripts/get_data.py --pin "$TAG"
@@ -143,8 +144,40 @@ jobs:
           # Someone may have pushed to main while this job ran. Put this
           # commit on top of theirs; it only touches server/data-release.json.
           git pull --rebase origin main
-          git push
-          echo "Published release $TAG and committed data-release.json. Render will redeploy the API." >> "$GITHUB_STEP_SUMMARY"
+          echo "Published release $TAG." >> "$GITHUB_STEP_SUMMARY"
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+
+      # The site is built from the new grid, and this commit goes to main without
+      # a pull request. So test all of it first, on top of what's on main now.
+      - uses: actions/setup-node@v7
+        if: steps.commit.outputs.publish
+        with:
+          node-version: "22"
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        if: steps.commit.outputs.publish
+        with:
+          bun-version-file: .bun-version
+      - name: Test the site and the server with the new data
+        if: steps.commit.outputs.publish
+        run: |
+          pip install -r requirements-test.txt
+          pytest -n auto
+          cd ../client
+          bun install --frozen-lockfile
+          bun run format:check
+          bun run lint
+          bun run typecheck
+          bun run test
+          bun run build
+
+      # Refused if someone pushed to main during the tests: then this data
+      # wasn't tested with their change. "Re-run failed jobs" reuses the downloads.
+      - name: Push data-release.json to main
+        if: steps.commit.outputs.publish
+        run: |
+          git push origin HEAD:main
+          echo "Committed data-release.json. Render will redeploy the API." >> "$GITHUB_STEP_SUMMARY"
 
       # Keep the three newest data releases (about 150 MB); older ones only
       # matter for going back, and git history still says what they were.
