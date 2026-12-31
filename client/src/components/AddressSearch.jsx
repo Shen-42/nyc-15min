@@ -25,6 +25,10 @@ const STATUS_TEXT = {
 // On phones the sheet moves up while the box is in use, so the suggestions
 // aren't behind the keyboard. onSearching(true or false) says when that starts
 // and ends, and searching, true meanwhile, adds a Cancel button.
+/**
+ * @param {{ onPick: (result: any) => void, point?: number[], recent?: any[], searching?: boolean,
+ *   onSearching?: (searching: boolean) => void }} props
+ */
 export default function AddressSearch({ onPick, point, recent = [], searching = false, onSearching = () => {} }) {
   const [text, setText] = useState("");
   const [results, setResults] = useState([]);

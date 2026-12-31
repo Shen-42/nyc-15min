@@ -143,7 +143,11 @@ export function useAccountData({ account, weights, mode, setWeights, setMode }) 
       if (!current) return;
       const failed = parts.filter((_, i) => results[i].status === "rejected");
       if (failed.includes(loadPlaces)) setPlacesError(true);
-      if (failed.length) timer = setTimeout(() => load(failed), Math.max(...results.map((r) => retryWait(r.reason))));
+      if (failed.length)
+        timer = setTimeout(
+          () => load(failed),
+          Math.max(...results.map((r) => retryWait(/** @type {PromiseRejectedResult} */ (r).reason))),
+        );
     }
     load([loadPlaces, loadProfile]);
     return () => {

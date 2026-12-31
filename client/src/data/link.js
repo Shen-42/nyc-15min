@@ -81,6 +81,7 @@ const shortDay = (weekday) => weekday.slice(0, 3).toLowerCase();
 // The parts that say what's on screen, for the address and for Share links.
 // Five decimals is about a meter: short links, and the same spot. The values
 // use only characters that need no escaping.
+/** @param {{ point?: number[], view?: string, gap?: string, map?: any }} place */
 function placeParts({ point, view, gap, map }) {
   const parts = [];
   if (point) parts.push(["lat", point[0].toFixed(5)], ["lng", point[1].toFixed(5)]);

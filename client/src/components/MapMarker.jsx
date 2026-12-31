@@ -25,6 +25,10 @@ export function useMapEvent(type, handler) {
 // where the map's edge would cut it off. Markers with a tooltip catch
 // their clicks, so clicking one doesn't search from there; the others let
 // clicks through to the map. With tooltipStays, the text shows from the start and stays.
+/**
+ * @param {{ position: number[], className: string, html: string, size: number, tooltip?: string,
+ *   tooltipOffset?: number, tooltipStays?: boolean, onTop?: boolean }} props
+ */
 export default function MapMarker({
   position,
   className,
@@ -42,7 +46,7 @@ export default function MapMarker({
     el.className = className;
     el.innerHTML = html;
     el.style.width = el.style.height = `${size}px`;
-    if (onTop) el.style.zIndex = 1;
+    if (onTop) el.style.zIndex = "1";
     const marker = new Marker({ element: el }).setLngLat([lng, lat]).addTo(map);
 
     let tip = null;

@@ -46,6 +46,7 @@ const STADIA_KEY = import.meta.env.VITE_STADIA_API_KEY;
 const STYLE_URL = "https://tiles.stadiamaps.com/styles/osm_bright.json" + (STADIA_KEY ? `?api_key=${STADIA_KEY}` : "");
 
 // MapLibre takes [lng, lat]; the app's points are [lat, lng].
+/** @type {(point: number[]) => [number, number]} */
 const lngLat = ([lat, lng]) => [lng, lat];
 
 // The gap finder's best spot: a star, a shape no other marker uses.
@@ -341,6 +342,10 @@ function Note({ note, onClose }) {
 }
 
 // Colors for the markers come from styles/map.css, by class name.
+/**
+ * @param {{ start?: { map?: any, bounds?: any, point?: number[] }, onNoteClose?: (key: any) => void,
+ *   onViewChange?: (view: any) => void, [prop: string]: any }} props
+ */
 export default function CityMap({
   selectedPoint,
   area,
@@ -387,7 +392,7 @@ export default function CityMap({
       zoom: start.point ? 14 : CITY_ZOOM,
       minZoom: MIN_ZOOM,
       maxZoom: MAX_ZOOM,
-      maxBounds: CITY_BOUNDS.map(lngLat),
+      maxBounds: /** @type {[[number, number], [number, number]]} */ (CITY_BOUNDS.map(lngLat)),
       // A flat map: no tilting or turning it with right-drag or two fingers.
       dragRotate: false,
       pitchWithRotate: false,

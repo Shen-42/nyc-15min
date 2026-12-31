@@ -28,6 +28,7 @@ export function comparable(result, recent) {
 
 // "Compare with a recent spot": the score on screen beside another spot's,
 // with the same settings.
+/** @param {{ open: boolean, onClose: () => void, result: any, recent: any[], settingsUsed: string[] }} props */
 export default function CompareSpots({ open, onClose, ...props }) {
   return (
     <Dialog open={open} onClose={onClose} title="Compare spots">
@@ -40,7 +41,8 @@ function Comparison({ result, recent, settingsUsed }) {
   const { here, others } = comparable(result, recent);
   const [picked, setPicked] = useState(0);
   const [tries, setTries] = useState(0);
-  const [answer, setAnswer] = useState({}); // { query, score } or { query, text, retry }
+  /** @typedef {{ query?: string, score?: any, text?: string, retry?: boolean }} Answer */
+  const [answer, setAnswer] = useState(/** @type {Answer} */ ({})); // { query, score } or { query, text, retry }
   const menu = useRef(null);
 
   // The same request as the score on screen, from the other spot. So the day
@@ -49,7 +51,7 @@ function Comparison({ result, recent, settingsUsed }) {
   query.set("lat", others[picked].lat);
   query.set("lng", others[picked].lng);
   const asked = query.toString();
-  const { score, text, retry } = answer.query === asked ? answer : {};
+  const { score, text, retry } = answer.query === asked ? answer : /** @type {Answer} */ ({});
 
   useEffect(() => {
     let current = true;

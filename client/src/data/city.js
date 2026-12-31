@@ -130,6 +130,7 @@ export function isInCityLimits(point) {
 }
 
 // Do two [[south, west], [north, east]] boxes overlap?
+/** @type {(a: number[][], b: number[][]) => boolean} */
 export function boxesOverlap([[s1, w1], [n1, e1]], [[s2, w2], [n2, e2]]) {
   return s1 <= n2 && s2 <= n1 && w1 <= e2 && w2 <= e1;
 }

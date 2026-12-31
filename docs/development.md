@@ -170,7 +170,7 @@ cd client
 bun run test
 ```
 
-`bun run format` in `client/` formats the site's code (oxfmt, `client/.oxfmtrc.json`). The Tests workflow fails if it would change anything. `bun run lint` looks for mistakes (oxlint). Every rule is on except the ones listed in `client/.oxlintrc.json`.
+`bun run format` in `client/` formats the site's code (oxfmt, `client/.oxfmtrc.json`). The Tests workflow fails if it would change anything. `bun run lint` looks for mistakes (oxlint). Every rule is on except the ones listed in `client/.oxlintrc.json`. `bun run typecheck` checks the types that Bun can tell from the code and its JSDoc comments (`client/tsconfig.json`). Tests aren't checked yet.
 
 The server tests cover:
 

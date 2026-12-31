@@ -9,7 +9,7 @@ export default function SaveSpot({ point, account, savedPlaces, onNeedSignIn, on
   const [error, setError] = useState(null);
   const [saved, setSaved] = useState(null);
   const [busy, setBusy] = useState(false);
-  const attempt = useRef({}); // the last save tried: { of, id }
+  const attempt = useRef(/** @type {{ of?: string, id?: string }} */ ({})); // the last save tried: { of, id }
   const after = useRef(null); // what takes the form's place
   const wasNaming = useRef(false);
 

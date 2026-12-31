@@ -26,7 +26,9 @@ export function pointAt(x, y) {
 // so the map starts sooner. vite.config.js names them in the built page. Not
 // <link rel="prefetch">, which Safari doesn't support as far as is known.
 function fetchMapScripts() {
-  for (const { content } of document.querySelectorAll('meta[name="map-script"]')) {
+  for (const { content } of /** @type {NodeListOf<HTMLMetaElement>} */ (
+    document.querySelectorAll('meta[name="map-script"]')
+  )) {
     fetch(content, { priority: "low" })
       .then((res) => res.arrayBuffer())
       .catch(() => {}); // the map downloads it itself when it starts

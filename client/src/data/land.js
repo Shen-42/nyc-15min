@@ -37,6 +37,7 @@ export function boroughAt(point, land) {
 // The same, or for water and anywhere outside, the borough whose box is closest.
 export function boroughNear(point, land) {
   const gap = (x, low, high) => Math.max(low - x, 0, x - high);
+  /** @type {(borough: { allBounds: number[][] }) => number} */
   const distance = ({ allBounds: [[s, w], [n, e]] }) => Math.hypot(gap(point[0], s, n), 0.76 * gap(point[1], w, e));
   return boroughAt(point, land) ?? [...BOROUGHS].sort((a, b) => distance(a) - distance(b))[0].name;
 }

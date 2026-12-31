@@ -148,7 +148,9 @@ export default function App() {
   }
   // True until the live map has drawn, "leaving" while the picture fades out
   // over it (map.css), then false. Never true for a link the picture doesn't show.
-  const [pictured, setPictured] = useState(!opened.point && !opened.map && opened.view === "walk");
+  const [pictured, setPictured] = useState(
+    /** @type {boolean | "leaving"} */ (!opened.point && !opened.map && opened.view === "walk"),
+  );
   useEffect(() => {
     if (pictured !== "leaving") return;
     const timer = setTimeout(() => setPictured(false), PICTURE_FADE_MS);
@@ -188,7 +190,8 @@ export default function App() {
   }, [mapStarted]);
   // The map's buttons are gone. If one had focus, on to the message's button.
   useEffect(() => {
-    if (mapFailed && document.activeElement === document.body) document.querySelector(".map-wrap button")?.focus();
+    if (mapFailed && document.activeElement === document.body)
+      /** @type {HTMLElement | null} */ (document.querySelector(".map-wrap button"))?.focus();
   }, [mapFailed]);
   const place = { point: selectedPoint, view: pickedView, gap: gapCategory, map: position };
   const placeRef = useRef(place);
@@ -477,6 +480,7 @@ export default function App() {
 
   // Draws the shaded area when it arrives, or says it couldn't be drawn.
   // The score and places are already showing, so this is only a warning.
+  /** @param {any} requestId @param {string} query @param {{ data?: any, failed?: boolean }} answer */
   function showArea(requestId, query, { data, failed }) {
     if (requestId !== latestRequest.current) return;
     setResult((current) => (current?.id === requestId ? { ...current, areaPending: !failed && !data } : current));
@@ -818,7 +822,7 @@ export default function App() {
                 flyTo={flyTo}
                 fitTo={fitTo}
                 onViewChange={handleMapMove}
-                onDrawn={() => setPictured((p) => p && "leaving")}
+                onDrawn={() => setPictured((p) => /** @type {boolean | "leaving"} */ (p && "leaving"))}
                 onMapClick={handleMapClick}
               />
             )}

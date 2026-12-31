@@ -19,7 +19,7 @@ export default function AuthDialog({ open, onClose, signedIn, recovering, onReco
   const [mode, setMode] = useState("signIn");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [errors, setErrors] = useState({});
+  const [errors, setErrors] = useState(/** @type {{ form?: string, email?: string, password?: string }} */ ({}));
   const [sentTo, setSentTo] = useState(null); // { email, what: "confirm" | "reset" }
   const [busy, setBusy] = useState(false);
   const [unconfirmed, setUnconfirmed] = useState(false);

@@ -32,6 +32,7 @@ const fetchInTime = (url, init) =>
 // "#" left behind is what Supabase would change the address to, so it then
 // adds no entry. If the sign-in fails, the link is put back for a reload.
 let emailLink = "";
+/** @type {(url: URL, params: Record<string, string>) => boolean} */
 function detectSessionInUrl(_, { access_token, error, error_code, error_description }) {
   if (access_token) {
     const { pathname, search, hash } = window.location;

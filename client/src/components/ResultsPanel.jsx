@@ -186,7 +186,7 @@ export default function ResultsPanel({
           aria-controls="panel-more"
           onClick={() => {
             // An iPhone leaves the focus in the box when a button is tapped.
-            if (searching) document.activeElement?.blur();
+            if (searching) /** @type {HTMLElement | null} */ (document.activeElement)?.blur();
             onSheetChange(open ? "peek" : "open");
           }}
         >
@@ -219,7 +219,8 @@ export default function ResultsPanel({
       // as an iPhone does. Otherwise the list of suggestions would close and move
       // the button away before the click.
       onMouseDown={(event) => {
-        if (sheet.mobile && searching && event.target.closest("button")) event.preventDefault();
+        if (sheet.mobile && searching && /** @type {Element} */ (event.target).closest("button"))
+          event.preventDefault();
       }}
     >
       {/* On phones, the top of the bottom sheet: swipe it up or down, or tap
@@ -276,7 +277,10 @@ export default function ResultsPanel({
             }}
           />
           {/* Every message goes here, in one style (card 14). None takes the focus from someone typing an address. */}
-          <div className="messages" onClick={(event) => event.target.closest("button") && focusTop()}>
+          <div
+            className="messages"
+            onClick={(event) => /** @type {Element} */ (event.target).closest("button") && focusTop()}
+          >
             {serverDown && (
               <Message
                 kind="error"
@@ -629,7 +633,7 @@ function useSheet(position, onChange, searching) {
           dragEndedAt.current = performance.now();
           setDragOffset(null);
           if (Math.abs(event.clientY - d.y) < SWIPE_START_PX) return; // back where it started
-          if (searching) document.activeElement?.blur(); // which ends the search
+          if (searching) /** @type {HTMLElement | null} */ (document.activeElement)?.blur(); // which ends the search
           onChange(next);
         },
         onPointerCancel(event) {
@@ -648,7 +652,7 @@ function useSheet(position, onChange, searching) {
     dragHandlers,
     onHandleClick() {
       if (performance.now() - dragEndedAt.current < 300) return;
-      if (searching) return document.activeElement?.blur();
+      if (searching) return /** @type {HTMLElement | null} */ (document.activeElement)?.blur();
       onChange(TAP_NEXT[position]);
     },
     className: [

@@ -6,6 +6,10 @@ import { useEffect, useRef } from "react";
 // ({ label, onClick }), it offers a way forward instead, such as "Use the
 // nearest street" after a click in a park. Keyboard focus moves to the
 // button when the message appears, unless takeFocus is false.
+/**
+ * @param {{ kind?: string, text: string, onRetry?: () => void,
+ *   action?: { label: string, onClick: () => void }, takeFocus?: boolean }} props
+ */
 export default function Message({ kind = "warn", text, onRetry, action, takeFocus = true }) {
   const button = useRef(null);
 
