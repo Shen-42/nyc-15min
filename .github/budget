@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Fails a job that has become slow, so that CI can't slow down unnoticed.
+#   budget SECONDS COMMAND...   runs the command. Fails if it does, or if it took longer.
+#   budget setup SECONDS        fails if the job has already run for longer than this.
+# Over budget? Find out why it got slower. Raising the number hides it.
+set -uo pipefail
+
+over() {
+  echo "::error::$1 took $2 s, over its budget of $3 s (.github/budget)."
+  exit 1
+}
+
+if [ "$1" = setup ]; then
+  # The process that runs the job's steps started with the job.
+  took=$(ps -o etimes= -C Runner.Worker | sort -n | tail -1 | tr -d ' ')
+  [ -n "$took" ] || { echo "::error::Can't tell when the job started."; exit 1; }
+  echo "Setup took $took s of $2 s."
+  [ "$took" -le "$2" ] || over "Setup" "$took" "$2"
+  exit 0
+fi
+
+limit=$1
+shift
+SECONDS=0
+"$@" || exit
+echo "\"$*\" took $SECONDS s of $limit s."
+[ "$SECONDS" -le "$limit" ] || over "\"$*\"" "$SECONDS" "$limit"

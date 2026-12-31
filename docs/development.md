@@ -154,6 +154,8 @@ The site is built in two parts, so that searching works before the map arrives: 
 
 ## Tests
 
+On GitHub, `.github/workflows/tests.yml` runs three jobs at once: the server's tests, the site's tests, and everything else for the site (format, lint, types, known holes in packages, and a build). Each part has a time budget (`.github/budget`): 30 s to set up a job, 60 s for each set of tests, and 5 s each for format, lint, and types. A job that goes over fails, even if its tests passed.
+
 ```bash
 cd server
 source .venv/bin/activate
