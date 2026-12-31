@@ -34,3 +34,32 @@ it("says only open when every place's hours are known", () => {
   const places = [place(1, "open"), place(2, "open"), place(3, "closed"), place(4, "unknown", "grocery")];
   expect(rowWith(places)).toContain("2 of 3 open at 3 am");
 });
+
+it("lists closed places by name and time, as the server sends them", () => {
+  const closed = [
+    { name: "Duane Reade", minutes: 4.4 },
+    { name: null, minutes: 0.2 },
+  ];
+  render(
+    <CategoryRow
+      category={CATEGORY_BY_ID.pharmacy}
+      result={{ score: 0, count: 0, closed_count: 2, nearest: [], closed }}
+      places={[]}
+      selection={{ category: "pharmacy", place: null }}
+      hourLabel="3 am"
+    />,
+  );
+  expect(
+    screen
+      .getAllByRole("listitem")
+      .slice(1)
+      .map((item) => item.textContent),
+  ).toEqual(["Duane Reade, 4 min", "A pharmacy, 1 min"]);
+});
+
+it.each([
+  [0.3, "1 min"],
+  [5.6, "6 min"],
+])("gives a nearest place %s minutes away as %s", (minutes, shown) => {
+  expect(rowWith([{ ...place(1, "open"), minutes }])).toContain(`Place 1 · ${shown}`);
+});

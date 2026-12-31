@@ -21,7 +21,7 @@ export default function CategoryRow({ category, result, places, selection, onSel
   const expands = !useMediaQuery("(max-width: 767px)");
   const counted = result?.counted !== false;
   // One line: "H Mart · 6 min". The full list opens with the row.
-  const time = first && `· ${Math.max(1, Math.round(first.minutes))} min`;
+  const time = first && `· ${formatMinutes(first.minutes)}`;
   const detail = first
     ? placeName(first, category)
     : hourLabel && closedCount
@@ -100,7 +100,7 @@ export default function CategoryRow({ category, result, places, selection, onSel
               <ul className="nearest-list">
                 {closed.map((p, i) => (
                   <li key={i}>
-                    {placeName({ ...p, status: null }, category)}, {formatMinutes(p.minutes)}
+                    {placeName(p, category)}, {formatMinutes(p.minutes)}
                   </li>
                 ))}
               </ul>
