@@ -214,14 +214,13 @@ class NearestName:
     CROSSING_DEGREES = 0.0005
 
     def __init__(self, items, land=None):
-        """items: (name, shape, kind). The kind of a line comes from its name
-        (line_kind), not the file. land: the land a line to a name mustn't
+        """items: (name, shape). land: the land a line to a name mustn't
         cross, or None to skip that check."""
         self.land = land
         if land is not None:
             shapely.prepare(land)
         self.names, self.shapes, self.kinds = [], [], []
-        for name, shape, _ in items:
+        for name, shape in items:
             self.names.append(name)
             self.shapes.append(shape)
             self.kinds.append("label" if shape.geom_type in ("Point", "MultiPoint") else line_kind(name))
@@ -266,12 +265,6 @@ def big_land(path=BOROUGHS_FILE, min_km2=BIG_LAND_KM2):
             if land.area * m2_per_sq_degree >= min_km2 * 1_000_000:
                 pieces.append(land)
     return unary_union(pieces)
-
-
-def load_waterways(path):
-    """data/waterways.json as (name, shape, kind); see NearestName for kinds."""
-    items = json.loads(Path(path).read_text())
-    return [(w["name"], shapely.make_valid(shape(w["geometry"])), w.get("kind")) for w in items]
 
 
 def in_open_ocean(lat, lng):

@@ -230,9 +230,9 @@ def test_nearest_name_finds_rivers_by_center_line_and_bays_by_label():
     from shapely.geometry import LineString
 
     names = NearestName([
-        ("Hudson River", LineString([(-74.02, 40.70), (-74.00, 40.80)]), "river"),
-        ("Jamaica Bay", Point(-73.83, 40.61), "label"),
-        ("Black Wall Channel", LineString([(-73.87, 40.59), (-73.85, 40.61)]), "channel"),
+        ("Hudson River", LineString([(-74.02, 40.70), (-74.00, 40.80)])),
+        ("Jamaica Bay", Point(-73.83, 40.61)),
+        ("Black Wall Channel", LineString([(-73.87, 40.59), (-73.85, 40.61)])),
     ])
     assert names.find(Point(-74.015, 40.75)) == "Hudson River"  # about 300 m off the line
     assert names.find(Point(-73.86, 40.60)) == "Jamaica Bay"  # about 2.7 km from the label, nearer the channel
@@ -248,10 +248,10 @@ def test_lines_are_wide_or_narrow_by_name():
     assert [line_kind(n) for n in ("Mill Basin", "Dutch Kills", "Newtown Creek", "Gowanus Canal")] == ["channel"] * 4
 
     names = NearestName([
-        ("Mill Basin", LineString([(-73.917, 40.614), (-73.885, 40.615)]), "river"),
-        ("Jamaica Bay", Point(-73.8354, 40.6040), "label"),
-        ("East River", LineString([(-73.975, 40.700), (-73.965, 40.730)]), "channel"),
-        ("Wallabout Bay", Point(-73.9749, 40.7051), "label"),
+        ("Mill Basin", LineString([(-73.917, 40.614), (-73.885, 40.615)])),
+        ("Jamaica Bay", Point(-73.8354, 40.6040)),
+        ("East River", LineString([(-73.975, 40.700), (-73.965, 40.730)])),
+        ("Wallabout Bay", Point(-73.9749, 40.7051)),
     ])
     assert names.find(Point(-73.88, 40.62)) == "Jamaica Bay"  # off Canarsie, near Mill Basin's line
     assert names.find(Point(-73.970, 40.713)) == "East River"  # off Williamsburg, 1 km from Wallabout Bay
@@ -262,9 +262,9 @@ def test_water_names_dont_reach_across_land():
     label is across Lower Manhattan. Small islands don't block a name."""
     from walk_area import big_land
 
-    names = NearestName([("Wallabout Bay", Point(-73.9749, 40.7051), "label")], land=big_land())
+    names = NearestName([("Wallabout Bay", Point(-73.9749, 40.7051))], land=big_land())
     assert names.find(Point(-74.018, 40.729)) is None  # the Hudson by Pier 40
     assert names.find(Point(-73.9765, 40.7060)) == "Wallabout Bay"  # in the bay itself
 
-    bay = NearestName([("Jamaica Bay", Point(-73.83, 40.61), "label")], land=big_land())
+    bay = NearestName([("Jamaica Bay", Point(-73.83, 40.61))], land=big_land())
     assert bay.find(Point(-73.86, 40.60)) == "Jamaica Bay"  # past the marsh islands
