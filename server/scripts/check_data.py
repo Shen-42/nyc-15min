@@ -58,8 +58,6 @@ def current_counts():
     grid_files = sorted(DATA.glob("grid-*.json"))  # one per borough (card 15)
     if grid_files:
         counts["grid cells"] = sum(json.loads(f.read_text())["meta"]["cell_count"] for f in grid_files)
-    elif (DATA / "grid.json").exists():  # the Manhattan-only grid, before card 15
-        counts["grid cells"] = json.loads((DATA / "grid.json").read_text())["meta"]["cell_count"]
     ramps_file = DATA / "ramps.json"
     if ramps_file.exists():
         meta = json.loads(ramps_file.read_text())["meta"]
