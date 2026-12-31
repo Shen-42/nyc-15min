@@ -13,6 +13,10 @@ const mapScripts = {
       .map((file) => ({ tag: "meta", attrs: { name: "map-script", content: `/${file}` }, injectTo: "head" })),
 };
 
+// Tests of code that changes the browser's own objects for good, as the page
+// needs it to. These can't share a page with other tests.
+const OWN_PAGE = ["src/translated.test.jsx", "src/oldBrowsers.test.js"];
+
 // During development, requests to /api go to the FastAPI server on port 8000.
 // This avoids CORS setup while both run on your machine.
 export default defineConfig({
@@ -27,7 +31,15 @@ export default defineConfig({
   // syntax and CSS for them, but not regular expressions.
   build: { target: ["chrome103", "safari15.4", "firefox100"] },
   // Tests (bun run test) run in Node with jsdom standing in for the browser.
+  // The files share one page, since making one for each took most of the time.
+  // src/testSetup.js puts it back after each test. They run in random order,
+  // so that a test that only passes after another one shows up.
   test: {
-    environment: "jsdom",
+    sequence: { shuffle: true },
+    projects: [
+      { extends: true, test: { name: "shared page", environment: "jsdom", isolate: false, setupFiles: "src/testSetup.js", include: ["src/**/*.test.{js,jsx}"], exclude: OWN_PAGE } },
+      { extends: true, test: { name: "own page", environment: "jsdom", include: OWN_PAGE } },
+      { extends: true, test: { name: "build", environment: "node", include: ["scripts/*.test.mjs"] } },
+    ],
   },
 });

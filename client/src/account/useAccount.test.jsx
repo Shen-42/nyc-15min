@@ -3,16 +3,15 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 // Supabase's client, as far as useAccount uses it.
 const auth = vi.hoisted(() => ({}));
-const page = vi.hoisted(() => ({ needed: true }));
-vi.mock("./supabase", () => {
-  const { promise, resolve } = Promise.withResolvers();
-  return {
-    authEnabled: true,
-    neededAtStart: () => page.needed,
-    loadSupabase: async () => (resolve({ auth }), { auth }),
-    supabaseReady: promise,
-  };
-});
+const page = vi.hoisted(() => ({}));
+vi.mock("./supabase", () => ({
+  authEnabled: true,
+  neededAtStart: () => page.needed,
+  loadSupabase: async () => (page.loaded({ auth }), { auth }),
+  get supabaseReady() {
+    return page.ready;
+  },
+}));
 const { useAccount } = await import("./useAccount");
 
 const SESSION = { access_token: "t1", user: { id: "u1" } };
@@ -20,6 +19,9 @@ let follow; // what Supabase calls when the session changes
 let answers; // status codes from the API, in turn; 200 once they run out
 
 beforeEach(() => {
+  // Supabase isn't loaded yet, as when the page opens.
+  ({ promise: page.ready, resolve: page.loaded } = Promise.withResolvers());
+  page.needed = true;
   answers = [];
   vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: answers.shift() ?? 200 })));
   Object.assign(auth, {

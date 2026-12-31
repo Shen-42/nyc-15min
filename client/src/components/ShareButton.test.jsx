@@ -14,6 +14,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  delete navigator.clipboard;
 });
 
 const getLink = (includeWheelchair) => (includeWheelchair ? "link+wheelchair" : "link");

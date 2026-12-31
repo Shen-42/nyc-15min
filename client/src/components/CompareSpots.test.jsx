@@ -6,6 +6,7 @@ import CompareSpots from "./CompareSpots";
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  delete HTMLDialogElement.prototype.showModal;
 });
 
 it("says when the other spot's score can't be read", async () => {
@@ -17,7 +18,7 @@ it("says when the other spot's score can't be read", async () => {
   ];
   const categories = CATEGORIES.map((c) => ({ category: c.id, score: 45, counted: true, nearest: [] }));
   const result = { asked: "lat=40.70000&lng=-73.90000", used: { hour: null }, score: { score: 45, categories } };
-  HTMLDialogElement.prototype.showModal ??= function () {
+  HTMLDialogElement.prototype.showModal = function () {
     this.open = true; // jsdom has none
   };
   render(<CompareSpots open onClose={() => {}} result={result} recent={spots} settingsUsed={[]} />);

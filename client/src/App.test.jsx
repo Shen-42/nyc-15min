@@ -69,6 +69,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.useRealTimers();
+  delete navigator.clipboard; // jsdom has none
   window.history.replaceState(null, "", "/");
 });
 
