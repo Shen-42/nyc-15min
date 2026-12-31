@@ -9,14 +9,12 @@ on:
   pull_request:
   push:
     branches: [main]
-  # A merge queue's last check before main. Does nothing until there is a queue.
-  merge_group:
 
 permissions:
   contents: read
 
 # A new commit on a pull request stops the run for the one before. Runs on main
-# and in a merge queue always finish.
+# always finish.
 concurrency:
   group: tests-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
@@ -29,11 +27,7 @@ jobs:
       run:
         working-directory: server
     steps:
-      # All of the history, but only the files that are needed.
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-          filter: blob:none
       - uses: actions/setup-python@v7
         with:
           python-version: "3.14"
@@ -64,9 +58,6 @@ jobs:
         working-directory: client
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-          filter: blob:none
       # Vitest runs in Node, which is what builds the site on Render.
       - uses: actions/setup-node@v7
         with:
@@ -88,9 +79,6 @@ jobs:
         working-directory: client
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-          filter: blob:none
       # Vite builds in Node, as on Render.
       - uses: actions/setup-node@v7
         with:

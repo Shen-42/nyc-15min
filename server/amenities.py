@@ -68,11 +68,3 @@ class PlaceIndex:
             })
         found.sort(key=lambda p: p["minutes"])  # stable: ties keep the file's order
         return found
-
-
-def reachable_amenities(amenities, times, offset=0.0):
-    """Every place the walk reaches, closest first. `amenities` is a
-    PlaceIndex, or a plain list of places (indexed on the spot, which is
-    fine for a few, slow for the whole city)."""
-    index = amenities if isinstance(amenities, PlaceIndex) else PlaceIndex(amenities)
-    return index.reachable(times, offset)

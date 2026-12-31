@@ -1,8 +1,8 @@
 """One OpenStreetMap download for every place and lake the data scripts need (card 15).
 
 build_amenities.py and build_water.py both call download(). For the whole
-city, one request per category would be about 25 pieces each (see
-overpass.py); asking for every tag at once needs 25 in all. The two scripts
+city, one request per category would be 40 pieces each (see
+overpass.py); asking for every tag at once needs 40 in all. The two scripts
 send the identical request, so the second one reads the first one's answer
 from ./cache.
 """

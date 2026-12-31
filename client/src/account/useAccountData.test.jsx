@@ -1,6 +1,6 @@
 import { act, cleanup, render, renderHook, screen } from "@testing-library/react";
 import { useState } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { loadWeights, PRESETS, saveWeights } from "../data/profiles";
 import SavedPlaces from "./SavedPlaces";
 import { useAccountData } from "./useAccountData";
@@ -31,11 +31,6 @@ beforeEach(() => {
   server = { places: [HOME], profile: { weights: weightsOf("parent"), mode: "walk", version: 1 } };
   fail = () => undefined;
   authFetch.mockClear();
-});
-
-afterEach(() => {
-  cleanup();
-  vi.useRealTimers();
 });
 
 const wait = (ms) => act(() => vi.advanceTimersByTimeAsync(ms));

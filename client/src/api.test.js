@@ -1,7 +1,5 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { expect, it, vi } from "vitest";
 import { apiFetch } from "./api";
-
-afterEach(() => vi.unstubAllGlobals());
 
 it("gives up on a request that takes too long", async () => {
   // A server that never answers: the request only ends when it's aborted.

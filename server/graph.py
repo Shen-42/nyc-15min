@@ -12,7 +12,6 @@ Node ids are OpenStreetMap ids everywhere outside this file, as before.
 
 import json
 import math
-from collections.abc import Mapping
 
 import numpy as np
 from scipy.sparse import csr_matrix
@@ -38,8 +37,8 @@ def distance_m(lat1, lng1, lat2, lng2):
     return 2 * EARTH_RADIUS_M * math.asin(math.sqrt(a))
 
 
-class Coords(Mapping):
-    """node id -> (lat, lng). Reads the arrays, and works like the dict it replaced."""
+class Coords:
+    """coords[node id] is (lat, lng), read from the arrays."""
 
     def __init__(self, graph):
         self._graph = graph
@@ -47,25 +46,6 @@ class Coords(Mapping):
     def __getitem__(self, node_id):
         i = self._graph._index(node_id)
         return (float(self._graph.lat[i]), float(self._graph.lng[i]))
-
-    def __iter__(self):
-        return iter(self._graph.ids.tolist())
-
-    def __len__(self):
-        return len(self._graph.ids)
-
-    def __contains__(self, node_id):
-        try:
-            self._graph._index(node_id)
-        except KeyError:
-            return False
-        return True
-
-    def values(self):
-        return list(zip(self._graph.lat.tolist(), self._graph.lng.tolist()))
-
-    def items(self):
-        return list(zip(self._graph.ids.tolist(), self.values()))
 
 
 class WalkGraph:

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import AccountDialog from "./AccountDialog";
 import AuthDialog from "./AuthDialog";
@@ -15,7 +15,6 @@ beforeEach(() => {
   };
 });
 afterEach(() => {
-  cleanup();
   delete HTMLDialogElement.prototype.showModal;
 });
 

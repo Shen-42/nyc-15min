@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { gridImage } from "./gridImage";
 
 const META = { origin: [40.5, -74.2], step: [0.001, 0.001] };
@@ -32,8 +32,6 @@ beforeEach(() => {
   for (const name of ["beginPath", "moveTo", "lineTo", "closePath", "clip", "drawImage", "fill"]) ctx[name] = () => {};
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(ctx);
 });
-afterEach(() => vi.restoreAllMocks());
-
 function draw(valueAt, options) {
   const image = gridImage({
     cells: city(valueAt),

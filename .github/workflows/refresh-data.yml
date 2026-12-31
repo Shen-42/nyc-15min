@@ -6,9 +6,9 @@
 # its build downloads the new data (server/scripts/get_data.py).
 # Run it by hand from the repo's Actions tab: "Refresh map data" > "Run workflow".
 # "What to rebuild" picks how much (the monthly run does everything):
-#   everything       streets, lakes, places, curb ramps, grid: about 4 hours
+#   everything       streets, lakes, places, curb ramps, grid: 1 to 4 hours
 #   places and grid  lakes, places, and the grid, keeping the release's
-#                    streets and curb ramps: under an hour
+#                    streets and curb ramps: 1 to 4 hours
 #   grid only        the grid, from the release's data: about 5 minutes
 name: Refresh map data
 
@@ -30,7 +30,7 @@ jobs:
   refresh:
     # Pinned so the move of ubuntu-latest to Ubuntu 26 can't change things unexpectedly.
     runs-on: ubuntu-24.04
-    # The city's walking graph takes about 2 hours from public Overpass
+    # The city's walking graph takes up to 2 hours from public Overpass
     # servers. GitHub stops a job at 6 hours.
     timeout-minutes: 330
     defaults:
@@ -54,7 +54,7 @@ jobs:
           cache-dependency-path: server/requirements*.txt
 
       - name: Install
-        run: pip install -r requirements.txt -r requirements-build.txt
+        run: pip install -r requirements-test.txt -r requirements-build.txt
 
       - name: Get the current data
         run: python scripts/get_data.py
@@ -137,8 +137,6 @@ jobs:
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # The data lives in releases now; stop tracking any copies still in git.
-          git rm -r --cached --quiet --ignore-unmatch data
           git add data-release.json
           git commit -m "Monthly data refresh $(date -u +%Y-%m-%d): use release $TAG"
           echo "Published release $TAG." >> "$GITHUB_STEP_SUMMARY"

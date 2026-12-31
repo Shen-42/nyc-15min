@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { errorText } from "./errors";
+import { errorText } from "../errors";
 
 const ROUTES = [
   ["/api/places", "Scores"],

@@ -93,7 +93,7 @@ def score_walk(reached, settings=CATEGORY_SETTINGS):
     """The overall score for one point.
 
     reached: places the walk reaches, each with "category", "name", and
-    "minutes" (the list amenities.reachable_amenities returns), and
+    "minutes" (the list PlaceIndex.reachable returns), and
     "status" ("open", "closed", "unknown") when a time was chosen.
     settings: weight and depth per category. A category with weight 0 is
     still described in the breakdown but left out of the score and of

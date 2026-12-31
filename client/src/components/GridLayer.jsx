@@ -39,9 +39,9 @@ const covers = (outer, inner) =>
 // an empty map while the new one is drawn.
 /**
  * @param {{ land: any, cells: any, meta: any, blank: any, fill?: boolean, valueFor: (cell: any) => number | null,
- *   colorFor: (value: number) => number[] | null, sigma: number, opacity?: number }} props
+ *   colorFor: (value: number) => number[] | null, sigma: number }} props
  */
-export default function GridLayer({ land, cells, meta, blank, fill, valueFor, colorFor, sigma, opacity = 0.8 }) {
+export default function GridLayer({ land, cells, meta, blank, fill, valueFor, colorFor, sigma }) {
   const map = useMap();
   // The area and zoom of the image on the map, or null before the first one.
   const [drawn, setDrawn] = useState(null);
@@ -80,13 +80,13 @@ export default function GridLayer({ land, cells, meta, blank, fill, valueFor, co
         ],
       });
       map.addLayer(
-        { id, type: "raster", source: id, paint: { "raster-opacity": opacity, "raster-fade-duration": 0 } },
+        { id, type: "raster", source: id, paint: { "raster-opacity": 0.8, "raster-fade-duration": 0 } },
         "outside-mask",
       );
       shown.current = id;
     }
     if (old) removeImage(map, old);
-  }, [map, drawn, land, cells, meta, blank, fill, valueFor, colorFor, sigma, opacity]);
+  }, [map, drawn, land, cells, meta, blank, fill, valueFor, colorFor, sigma]);
 
   // Take the image away when the layer goes.
   useEffect(

@@ -1,8 +1,6 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { expect, it, vi } from "vitest";
 import SaveSpot from "./SaveSpot";
-
-afterEach(cleanup);
 
 // Where the keyboard goes when the form closes.
 const open = () => {

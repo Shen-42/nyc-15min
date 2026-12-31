@@ -8,7 +8,7 @@ It writes data/walk_graph.npz, the graph as NumPy arrays (see graph.py).
 The server reads that file when it starts and does not need OSMnx itself.
 
 The five boroughs are downloaded as one area, water included, in pieces of
-50 km² (see overpass.py). About 2 hours on GitHub Actions, most of it
+50 km² (see overpass.py). Up to 2 hours on GitHub Actions, most of it
 waiting for the server. One area, not five: OSMnx simplifies a graph by
 dropping the points in the middle of a street, and two boroughs simplified
 separately can end up with no point in common where a street crosses the

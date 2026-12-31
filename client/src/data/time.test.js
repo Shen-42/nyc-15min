@@ -1,8 +1,7 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { atQuery, nycNow } from "./time";
 
 beforeEach(() => vi.useFakeTimers());
-afterEach(() => vi.useRealTimers());
 
 it("means today in New York without a weekday", () => {
   vi.setSystemTime(new Date("2026-12-30T03:00:00Z")); // 10 pm on Tuesday the 29th in New York

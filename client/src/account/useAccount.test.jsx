@@ -1,5 +1,5 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 
 // Supabase's client, as far as useAccount uses it.
 const auth = vi.hoisted(() => ({}));
@@ -40,11 +40,6 @@ beforeEach(() => {
       return { error: null };
     }),
   });
-});
-
-afterEach(() => {
-  cleanup();
-  vi.unstubAllGlobals();
 });
 
 it("follows a sign-in on another tab, also before Supabase was needed here", async () => {

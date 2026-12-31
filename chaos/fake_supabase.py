@@ -116,7 +116,7 @@ class Handler(BaseHTTPRequestHandler):
             time.sleep(fault.get("hang", 0))
             if "status" in fault:
                 text = fault.get("body", '{"message": "sandbox fault"}')
-                return self.reply(fault["status"], text.encode(), fault.get("headers"))
+                return self.reply(fault["status"], text.encode())
         answer = self.auth(url.path, query, body) if url.path.startswith("/auth/v1") else self.rest(url.path, query, body)
         if fault and fault.get("drop_after"):
             self.close_connection = True

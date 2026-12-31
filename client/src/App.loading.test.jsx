@@ -1,5 +1,5 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { beforeEach, expect, it, vi } from "vitest";
 import land from "./data/boroughs.json";
 
 // The map's code arrives, or fails to, when a test says so. Mocked afresh for
@@ -49,12 +49,6 @@ beforeEach(() => {
       return json({ files: { brooklyn: "x.json" } });
     }),
   );
-});
-afterEach(() => {
-  cleanup();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  window.history.replaceState(null, "", "/");
 });
 
 async function open() {

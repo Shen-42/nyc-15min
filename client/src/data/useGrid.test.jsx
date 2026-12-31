@@ -1,5 +1,5 @@
-import { act, cleanup, renderHook } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { act, renderHook } from "@testing-library/react";
+import { beforeEach, expect, it, vi } from "vitest";
 import { useGrid } from "./useGrid";
 
 // The map is over Newark, where no borough is in view. The closest is Staten Island.
@@ -30,11 +30,6 @@ beforeEach(() => {
       return works ? new Response(JSON.stringify(GRID)) : new Response("", { status: 503 });
     }),
   );
-});
-
-afterEach(() => {
-  cleanup();
-  vi.unstubAllGlobals();
 });
 
 const settle = () => act(() => new Promise((done) => setTimeout(done, 50)));

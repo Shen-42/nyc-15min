@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { errorText } from "./errors";
+import { errorText } from "../errors";
 
 // "Save spot", a button under the score it saves (card 13).
 // Signed out, it asks to sign in first.

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { clearArea, clearMiddle, sheetOffsets } from "./clearArea";
 
 // jsdom does no layout, so every size is given.
@@ -22,10 +22,6 @@ beforeEach(() => {
   sized(document.querySelector(".sheet-handle"), { offsetHeight: 28 });
   sized(document.querySelector(".panel__peek"), { offsetHeight: 200 });
   map = { getContainer: () => container };
-});
-afterEach(() => {
-  vi.unstubAllGlobals();
-  document.body.innerHTML = "";
 });
 
 it("works out where the sheet rests from the heights of its parts", () => {
