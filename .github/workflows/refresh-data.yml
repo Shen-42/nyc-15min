@@ -137,8 +137,6 @@ jobs:
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # The data lives in releases now; stop tracking any copies still in git.
-          git rm -r --cached --quiet --ignore-unmatch data
           git add data-release.json
           git commit -m "Monthly data refresh $(date -u +%Y-%m-%d): use release $TAG"
           echo "Published release $TAG." >> "$GITHUB_STEP_SUMMARY"
