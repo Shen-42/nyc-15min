@@ -102,7 +102,7 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: ../.github/budget setup 30
       - run: ../.github/budget 5 bun run format:check
-      - run: ../.github/budget 0 bash -c "sleep 1.5; bun run lint"
+      - run: ../.github/budget 5 bun run lint
       - run: ../.github/budget 5 bun run typecheck
       # Fails if a locked package, a development one included, has a known hole.
       - run: ../.github/budget 10 bun audit --audit-level=moderate
