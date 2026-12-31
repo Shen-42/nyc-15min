@@ -91,7 +91,7 @@ services:
   - type: web
     name: nyc-15min
     runtime: static
-    buildCommand: cd client && npm ci && npm run build
+    buildCommand: cd client && bun install --frozen-lockfile && bun run build
     staticPublishPath: client/dist
     # Listed so a Blueprint sync keeps them. Render adds nyc15min.com and
     # redirects it here.

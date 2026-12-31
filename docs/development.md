@@ -67,7 +67,7 @@ docs/                      these docs
 
 ## Run it locally
 
-Requirements: Node.js 20.19 or newer, and Python 3.11 or newer.
+Requirements: Node.js 20.19 or newer, [Bun](https://bun.com) (the version in `.bun-version`), and Python 3.11 or newer. Bun installs the site's packages and runs its scripts; Vite and the tests run in Node. Note that `bun test`, without `run`, starts Bun's own test runner instead of the site's tests.
 
 **1. API** (first terminal):
 
@@ -94,11 +94,11 @@ VITE_STADIA_API_KEY=your-key-here
 
 ```bash
 cd client
-npm install
-npm run dev
+bun install
+bun run dev
 ```
 
-Open http://localhost:5173. In development, Vite forwards requests that start with `/api` to `localhost:8000` (see `client/vite.config.js`). Before starting, `npm run dev` (and `npm run build`) copies the grid files for the score map into `client/public/grid/` (`client/scripts/fetch-grid.mjs`), from `server/data/` when they match the release, or else from the release itself.
+Open http://localhost:5173. In development, Vite forwards requests that start with `/api` to `localhost:8000` (see `client/vite.config.js`). Before starting, `bun run dev` (and `bun run build`) copies the grid files for the score map into `client/public/grid/` (`client/scripts/fetch-grid.mjs`), from `server/data/` when they match the release, or else from the release itself.
 
 **4. Accounts (optional).** Without these settings the site runs as before, with no sign-in.
 
@@ -167,7 +167,7 @@ For the site:
 
 ```bash
 cd client
-npm test
+bun run test
 ```
 
 The server tests cover:
@@ -185,7 +185,7 @@ The server tests cover:
 - accounts: missing, forged, expired, and wrong-project tokens; people only seeing and deleting their own places; the two-tab profile conflict; deleting an account; each admin route refused to users; and the exact requests sent to Supabase, with a fake server in place of it
 - unexpected errors: a crashing route answers with a plain message and a request id, keeps its security headers, and leaks nothing; bad input comes back as one sentence
 
-The site tests (Vitest, with jsdom standing in for the browser) cover the 70-second timeout, retrying the shaded area once, readable messages for every kind of failure, the **Try again** button and its focus, the crash screens, decoding the grid files, and finding the borough a spot is in. `App.test.jsx` runs the whole page with a mock in place of the map. It checks that a shared link's settings are never saved to the browser or the account, that old links still open with the visitor's own settings, and that wheelchair mode is in a link only when its box is ticked. `App.loading.test.jsx` checks that searching works while the map downloads and when it can't be downloaded. `scripts/site.test.mjs` builds the site and checks what a crawler gets: each page's title, description, and canonical address, and that the sitemap lists exactly the pages there are. It counts every square in the grid files again and compares that with each figure on the pages, and it compares the weights with `server/scoring.py`. It also checks that the structured data (JSON-LD) says only what each page shows. `npm test` copies the grid files in first, as the build does.
+The site tests (Vitest, with jsdom standing in for the browser) cover the 70-second timeout, retrying the shaded area once, readable messages for every kind of failure, the **Try again** button and its focus, the crash screens, decoding the grid files, and finding the borough a spot is in. `App.test.jsx` runs the whole page with a mock in place of the map. It checks that a shared link's settings are never saved to the browser or the account, that old links still open with the visitor's own settings, and that wheelchair mode is in a link only when its box is ticked. `App.loading.test.jsx` checks that searching works while the map downloads and when it can't be downloaded. `scripts/site.test.mjs` builds the site and checks what a crawler gets: each page's title, description, and canonical address, and that the sitemap lists exactly the pages there are. It counts every square in the grid files again and compares that with each figure on the pages, and it compares the weights with `server/scoring.py`. It also checks that the structured data (JSON-LD) says only what each page shows. `bun run test` copies the grid files in first, as the build does.
 
 `chaos/` tests what neither can: the whole site in Docker with its dependencies killed, slowed, or answering nonsense. It isn't part of the GitHub Actions tests. See [chaos/README.md](../chaos/README.md).
 

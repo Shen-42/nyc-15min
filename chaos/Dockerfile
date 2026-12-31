@@ -22,15 +22,16 @@ CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
 # from the data stage, so fetch-grid.mjs has nothing to download.
 FROM node:22-slim AS site-build
 WORKDIR /srv/client
-COPY client/package.json client/package-lock.json ./
-RUN npm ci
+COPY --from=oven/bun:1.5.0-slim /usr/local/bin/bun /usr/local/bin/bun
+COPY client/package.json client/bun.lock ./
+RUN bun install --frozen-lockfile
 COPY server/data-release.json /srv/server/
 COPY --from=data /srv/server/data /srv/server/data
 COPY client/ ./
 ENV VITE_API_URL=http://api:8000 \
     VITE_SUPABASE_URL=http://toxiproxy:9998 \
     VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_sandbox
-RUN npm run build
+RUN bun run build
 
 FROM caddy:2-alpine AS site
 COPY chaos/Caddyfile /etc/caddy/Caddyfile

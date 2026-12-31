@@ -5,7 +5,7 @@
 // OpenStreetMap's data, and the style is the open OSM Bright, adjusted in
 // map-picture-style.mjs.
 //
-// Run from the client folder, on a Mac with an Apple chip, after npm ci:
+// Run from the client folder, on a Mac with an Apple chip, after bun install:
 //     node scripts/make-map-picture.mjs
 // It needs Google Chrome (CHROME says where, if not in the usual place), and
 // cwebp (brew install webp). It downloads about 1.7 GB the first time, to

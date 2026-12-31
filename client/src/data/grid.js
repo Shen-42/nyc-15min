@@ -60,7 +60,7 @@ export async function loadGridIndex(fetchFn = fetch) {
   const res = await fetchFn(`${GRID_BASE}index.json`, { cache: "no-cache", signal: AbortSignal.timeout(FILE_TIMEOUT_MS) });
   if (!res.ok) throw new Error(`The map data index couldn't be loaded (${res.status}).`);
   // Without the index, Vite's dev server answers with the page itself.
-  const message = import.meta.env.DEV ? "The map data isn't set up here. Run npm run dev again to copy it in." : UNREADABLE;
+  const message = import.meta.env.DEV ? "The map data isn't set up here. Run bun run dev again to copy it in." : UNREADABLE;
   return readFile(res, checkIndex, message);
 }
 
