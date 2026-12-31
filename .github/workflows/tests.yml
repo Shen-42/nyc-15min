@@ -66,7 +66,7 @@ jobs:
         with:
           fetch-depth: 0
           filter: blob:none
-      # Vite and Vitest run in Node, as on Render.
+      # Vitest runs in Node, which is what builds the site on Render.
       - uses: actions/setup-node@v7
         with:
           node-version: "22"
@@ -76,10 +76,7 @@ jobs:
           bun-version-file: .bun-version
       # No cache: this takes about 0.3 s, and restoring node_modules took 1 to 2.
       - run: bun install --frozen-lockfile
-      # Fails if a locked package, a development one included, has a known hole.
-      - run: bun audit --audit-level=moderate
       - run: bun run test
-      - run: bun run build
 
   checks:
     runs-on: ubuntu-24.04
@@ -92,6 +89,11 @@ jobs:
         with:
           fetch-depth: 0
           filter: blob:none
+      # Vite builds in Node, as on Render.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          package-manager-cache: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
@@ -99,6 +101,9 @@ jobs:
       - run: bun run format:check
       - run: bun run lint
       - run: bun run typecheck
+      # Fails if a locked package, a development one included, has a known hole.
+      - run: bun audit --audit-level=moderate
+      - run: bun run build
 
   automerge:
     # Only Dependabot's PRs, and only after the other jobs passed.
