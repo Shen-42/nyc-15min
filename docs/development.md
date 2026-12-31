@@ -157,8 +157,11 @@ The site is built in two parts, so that searching works before the map arrives: 
 ```bash
 cd server
 source .venv/bin/activate
-pytest
+pip install -r requirements-test.txt
+pytest -n auto
 ```
+
+`-n auto` runs them on every core. They run in a new random order each time, so a test that only passes after another one fails sooner or later. The first lines of the output have the seed; `pytest --randomly-seed=1234` repeats that order.
 
 For the site:
 
