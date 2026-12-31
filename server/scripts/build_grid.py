@@ -23,12 +23,15 @@ from datetime import date
 from pathlib import Path
 
 import numpy as np
+import shapely
+from shapely.geometry import Polygon
 
 SERVER_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SERVER_DIR))
 from amenities import PlaceIndex, load_amenities  # noqa: E402
 from graph import WALK_SPEED_M_PER_MIN, WalkGraph, distance_m  # noqa: E402
 from scoring import CATEGORY_SETTINGS, score_walk  # noqa: E402
+from walk_area import load_boroughs as borough_shapes  # noqa: E402
 
 DATA = SERVER_DIR / "data"
 BOROUGHS_FILE = SERVER_DIR / "geo" / "boroughs.json"
@@ -137,6 +140,18 @@ def load_water():
         for rings in parts:
             shapes.append([[[lat, lng] for lng, lat in ring] for ring in rings])
     return shapes
+
+
+def lakes_by_borough(water):
+    """{borough name: its lakes}. A lake goes to the borough that holds most of
+    it, so each one is in one file. Its first point can't tell which: it can
+    lie just outside the simplified shoreline, or across a borough line."""
+    land = borough_shapes(BOROUGHS_FILE)
+    lakes = {name: [] for name in land}
+    for rings in water:
+        lake = shapely.make_valid(Polygon([(lng, lat) for lat, lng in rings[0]]))
+        lakes[max(land, key=lambda name: land[name].intersection(lake).area)].append(rings)
+    return lakes
 
 
 def load_parks():
@@ -313,6 +328,7 @@ def main():
     # One file per borough. Each square is 9 numbers in a flat list: its
     # column and row on the grid, its score in each category, and flags
     # (bit k: nothing of category k in reach; bit 6: mostly park).
+    lakes = lakes_by_borough(water)
     flags = (none_near * (1 << np.arange(len(CATEGORIES)))).sum(axis=1) + park * PARK_BIT
     for b, name in enumerate(names):
         mine = np.flatnonzero(borough == b)
@@ -348,7 +364,7 @@ def main():
             "gaps": gaps[name],
             # Outlines for the map to leave blank: parks (gap finder only) and lakes (both maps).
             "parks": [outline(ring) for rings in parks if here([rings[0]]) for ring in rings],
-            "water": [outline(shape[0]) for shape in water if here(shape)],
+            "water": [outline(rings[0]) for rings in lakes[name]],
         }, separators=(",", ":")))
         print(f"Saved {len(mine):,} squares to {out} ({out.stat().st_size / 1000:.0f} KB)")
     print(f"Done in {time.time() - started:.0f} s")
