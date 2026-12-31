@@ -141,14 +141,11 @@ jobs:
           git rm -r --cached --quiet --ignore-unmatch data
           git add data-release.json
           git commit -m "Monthly data refresh $(date -u +%Y-%m-%d): use release $TAG"
-          # Someone may have pushed to main while this job ran. Put this
-          # commit on top of theirs; it only touches server/data-release.json.
-          git pull --rebase origin main
           echo "Published release $TAG." >> "$GITHUB_STEP_SUMMARY"
           echo "publish=true" >> "$GITHUB_OUTPUT"
 
       # The site is built from the new grid, and this commit goes to main without
-      # a pull request. So test all of it first, on top of what's on main now.
+      # a pull request. So test all of it first.
       - uses: actions/setup-node@v7
         if: steps.commit.outputs.publish
         with:
@@ -158,24 +155,29 @@ jobs:
         if: steps.commit.outputs.publish
         with:
           bun-version-file: .bun-version
-      - name: Test the site and the server with the new data
+      - name: Test the site and the server with the new data, then push it to main
         if: steps.commit.outputs.publish
         run: |
-          pip install -r requirements-test.txt
-          pytest -n auto
-          cd ../client
-          bun install --frozen-lockfile
-          bun run format:check
-          bun run lint
-          bun run typecheck
-          bun run test
-          bun run build
-
-      # Refused if someone pushed to main during the tests: then this data
-      # wasn't tested with their change. "Re-run failed jobs" reuses the downloads.
-      - name: Push data-release.json to main
-        if: steps.commit.outputs.publish
-        run: |
+          # The commit goes on top of main, and only what was tested gets pushed.
+          # So if someone pushes to main during the tests, this tests theirs too.
+          tested=
+          git fetch origin main
+          while [ "$tested" != "$(git rev-parse origin/main)" ]; do
+            git rebase origin/main
+            tested=$(git rev-parse origin/main)
+            pip install -r requirements-test.txt
+            pytest -n auto
+            (
+              cd ../client
+              bun install --frozen-lockfile
+              bun run format:check
+              bun run lint
+              bun run typecheck
+              bun run test
+              bun run build
+            )
+            git fetch origin main
+          done
           git push origin HEAD:main
           echo "Committed data-release.json. Render will redeploy the API." >> "$GITHUB_STEP_SUMMARY"
 
