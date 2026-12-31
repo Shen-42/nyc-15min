@@ -1,8 +1,6 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { expect, it, vi } from "vitest";
 import AdminPanel from "./AdminPanel";
-
-afterEach(cleanup);
 
 it("says when a data refresh couldn't be asked for", async () => {
   // F24 in chaos/FAULTS.md: nothing was said.

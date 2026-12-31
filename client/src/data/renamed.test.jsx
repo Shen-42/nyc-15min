@@ -1,5 +1,5 @@
-import { act, cleanup, renderHook } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { act, renderHook } from "@testing-library/react";
+import { beforeEach, expect, it, vi } from "vitest";
 import { useGrid } from "./useGrid";
 import { useLand } from "./useLand";
 
@@ -33,11 +33,6 @@ beforeEach(() => {
       return url.includes("new.json") ? new Response(JSON.stringify(GRID)) : new Response("", { status: 404 });
     }),
   );
-});
-
-afterEach(() => {
-  cleanup();
-  vi.unstubAllGlobals();
 });
 
 const settle = () => act(() => new Promise((done) => setTimeout(done, 50)));

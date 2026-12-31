@@ -81,12 +81,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  cleanup();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
   delete navigator.clipboard; // jsdom has none
-  window.history.replaceState(null, "", "/");
 });
 
 const wait = (ms) => act(() => vi.advanceTimersByTimeAsync(ms));

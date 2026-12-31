@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
-import { act, cleanup, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { act, render, screen } from "@testing-library/react";
+import { beforeEach, expect, it, vi } from "vitest";
 import CityMap from "./CityMap";
 import ErrorBoundary from "./ErrorBoundary";
 
@@ -56,11 +56,6 @@ beforeEach(async () => {
     </ErrorBoundary>,
   );
   await send("style.load");
-});
-afterEach(() => {
-  cleanup();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
 });
 
 it("says the map couldn't load when its worker fails after the style is here", async () => {

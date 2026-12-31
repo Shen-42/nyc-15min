@@ -1,8 +1,6 @@
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, expect, it } from "vitest";
+import { expect, it } from "vitest";
 import LayerInfo, { LayerMore } from "./LayerInfo";
-
-afterEach(cleanup);
 
 const gridWith = (cells, best = null) => ({ meta: { outside_park_count: 8071 }, gaps: { school: { cells, best } } });
 const show = (borough, boroughGrid) =>

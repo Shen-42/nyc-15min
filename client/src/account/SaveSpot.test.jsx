@@ -1,8 +1,6 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { expect, it, vi } from "vitest";
 import SaveSpot from "./SaveSpot";
-
-afterEach(cleanup);
 
 it("asks to sign in when signed out while naming the spot", () => {
   const onNeedSignIn = vi.fn();

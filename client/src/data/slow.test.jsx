@@ -1,5 +1,5 @@
-import { act, cleanup, renderHook } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { act, renderHook } from "@testing-library/react";
+import { beforeEach, expect, it, vi } from "vitest";
 import { useGrid } from "./useGrid";
 import { useLand } from "./useLand";
 
@@ -28,13 +28,6 @@ beforeEach(() => {
       return new Response(JSON.stringify({ files: { queens: "queens.json" } }));
     }),
   );
-});
-
-afterEach(() => {
-  cleanup();
-  vi.useRealTimers();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
 });
 
 it.each([
