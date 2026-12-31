@@ -40,7 +40,7 @@ from scoring import parse_weights, score_walk, settings_with_weights
 from shared_cache import fingerprint, make_shared_cache
 from traffic import TrafficMonitor, Watchlist, alert_sender, email_sender, is_good_crawler, looks_like_bot, ntfy_sender
 from usage import make_usage
-from walk_area import BOROUGHS_FILE, NearestName, Outlines, big_land, empty_islands, in_open_ocean, load_waterways, water_phrase, load_boroughs, load_not_lived_on, load_parks, load_water, walking_area
+from walk_area import BOROUGHS_FILE, NearestName, Outlines, big_land, empty_islands, in_open_ocean, water_phrase, load_boroughs, load_not_lived_on, load_parks, load_water, walking_area
 
 GRAPH_FILE = Path(__file__).parent / "data" / "walk_graph.npz"
 WATER_FILE = Path(__file__).parent / "data" / "water.json"
@@ -140,9 +140,9 @@ async def lifespan(app):
         print(f"Loaded {len(water)} lakes and ponds")
     else:
         print(f"No water file at {WATER_FILE}. Run: python scripts/build_water.py")
-    if (named := read_data(WATERWAYS_FILE, load_waterways)) is not None:
+    if (named := read_data(WATERWAYS_FILE, load_water)) is not None:
         areas = ("Polygon", "MultiPolygon")
-        waterways = Outlines([(n, s) for n, s, _ in named if s.geom_type in areas])
+        waterways = Outlines([item for item in named if item[1].geom_type in areas])
         water_labels = NearestName([item for item in named if item[1].geom_type not in areas], land=big_land())
         print(f"Loaded {len(waterways)} named water areas and {len(water_labels)} river lines and bay labels")
     else:

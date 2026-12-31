@@ -121,8 +121,8 @@ def main():
         name = NAME_FIXES.get(name, name)
         if text(row.get("tunnel")) not in (None, "no"):
             continue  # a tunnel under the water, like the Gowanus flushing tunnel
-        # kind tells the server how to use it (walk_area.NearestName): an
-        # area to be inside, a river or channel line, or a bay's label point.
+        # An area to be inside, a river or channel line, or a bay's label
+        # point. The server doesn't read kind; it's counted below.
         shape_type = geom.geom_type
         if shape_type in ("Polygon", "MultiPolygon"):
             keep = has_tag(row, "natural", BAY_TYPES) or text(row.get("water")) in WATER_TYPES
