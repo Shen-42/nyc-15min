@@ -1,7 +1,7 @@
 import { useState } from "react";
 import AdminPanel from "./AdminPanel";
 import Dialog from "./Dialog";
-import { errorText } from "./errors";
+import { errorText } from "../errors";
 
 // The signed-in person's account (card 13): sign out, the admin panel for
 // admins, and deleting the account. Deleting takes a second step, where

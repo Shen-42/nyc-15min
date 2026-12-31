@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { CATEGORIES } from "../data/categories";
-import { worthRetrying } from "../errors";
-import { errorText } from "./errors";
+import { errorText, worthRetrying } from "../errors";
 
 // Wait this long after the last change to "Your needs" before saving it.
 const PROFILE_SAVE_DELAY_MS = 800;

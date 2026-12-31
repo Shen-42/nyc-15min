@@ -1,6 +1,3 @@
-// Shared with the rest of the site (src/errors.js).
-export { errorText } from "../errors";
-
 // Supabase Auth's messages, in the site's words.
 export function authMessage(error) {
   if (error?.name === "SignInDownloadError")
