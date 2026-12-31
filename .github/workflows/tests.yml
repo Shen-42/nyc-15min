@@ -9,14 +9,12 @@ on:
   pull_request:
   push:
     branches: [main]
-  # A merge queue's last check before main. Does nothing until there is a queue.
-  merge_group:
 
 permissions:
   contents: read
 
 # A new commit on a pull request stops the run for the one before. Runs on main
-# and in a merge queue always finish.
+# always finish.
 concurrency:
   group: tests-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
