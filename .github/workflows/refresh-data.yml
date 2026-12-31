@@ -74,23 +74,26 @@ jobs:
 
       # Public Overpass servers are often busy. Each request retries with
       # growing waits and alternates servers (see server/scripts/overpass.py).
-      - name: Download walking graph
-        if: env.SCOPE == 'everything'
-        run: python scripts/build_graph.py
-
-      # The step limits leave time before the job's 330 minutes run out, so
-      # "Save this run's downloads" still runs if the servers are slow, and
-      # "Re-run failed jobs" starts from what was saved. On Nov 9 the job
-      # ran out of time mid-download and the downloads were lost.
-      - name: Download lakes and ponds
+      #
+      # The two download steps' limits add up to 290 of the job's 330 minutes.
+      # The other steps take about 5. So "Save this run's downloads" still
+      # runs if the servers are slow, and "Re-run failed jobs" starts from
+      # what was saved. On Nov 9 the job ran out of time mid-download and the
+      # downloads were lost. The graph and the lakes share one limit, since
+      # either can be the slow one.
+      - name: Download the walking graph (if rebuilding everything), lakes and ponds
         if: env.SCOPE != 'grid only'
-        timeout-minutes: 240
-        run: python scripts/build_water.py
+        timeout-minutes: 260
+        run: |
+          if [ "$SCOPE" = everything ]; then
+            python scripts/build_graph.py
+          fi
+          python scripts/build_water.py
 
       # Same download as the lakes (scripts/osm_places.py), so mostly from the cache.
       - name: Download places
         if: env.SCOPE != 'grid only'
-        timeout-minutes: 60
+        timeout-minutes: 30
         run: python scripts/build_amenities.py
 
       - name: Save this run's downloads
