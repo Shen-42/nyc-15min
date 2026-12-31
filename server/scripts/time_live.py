@@ -14,13 +14,13 @@ import urllib.request
 
 API = "https://api.nyc15min.com"
 SITE = "https://www.nyc15min.com"
-# One spot per borough: Times Square, Crown Heights, Flushing, Parkchester, New Springville.
+# One spot per borough: Times Square, Crown Heights, Flushing, Parkchester, St. George.
 SPOTS = {
     "Manhattan": (40.7580, -73.9855),
     "Brooklyn": (40.6782, -73.9442),
     "Queens": (40.7590, -73.8303),
     "Bronx": (40.8448, -73.8648),
-    "Staten Island": (40.6437, -74.0764),  # St. George
+    "Staten Island": (40.6437, -74.0764),
 }
 
 

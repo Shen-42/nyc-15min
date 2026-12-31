@@ -1,7 +1,7 @@
 import Dialog from "../account/Dialog";
 
 // "About" (heuristic 10): what the site is for, where its data comes from,
-// and what it can't tell you, in one short dialog next to Sign in.
+// and what it can't tell you, in one short dialog opened from the panel's footer.
 export default function About({ open, onClose }) {
   return (
     <Dialog open={open} onClose={onClose} title="About this map">

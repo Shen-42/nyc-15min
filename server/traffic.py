@@ -6,11 +6,12 @@ the per-minute counting.
   treated as normal visitors so the site's search ranking isn't hurt. Anyone
   can claim to be Googlebot, but that only gets them the limit every
   browser gets.
-- Watchlist: addresses that hit the normal limit lately (they get the strict
-  limit), and addresses that went over the strict limit (blocked for a while).
-- TrafficMonitor: requests and 429s per minute. It sends a push notification
-  through ntfy when either goes over its threshold or an address is blocked,
-  at most once per alert type per cooldown.
+- Watchlist: addresses that lately went far past the normal limit (they get
+  the strict limit), and addresses that went over the strict limit (blocked
+  for a while).
+- TrafficMonitor: requests and 429s per minute. It sends an alert, by
+  email and through ntfy, when either goes over its threshold or an address
+  is blocked, at most once per alert type per cooldown.
 
 All kept in this process's memory: the API runs as one instance on Render,
 and losing it on a restart does no harm.

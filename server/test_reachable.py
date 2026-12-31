@@ -1,4 +1,4 @@
-"""Tests for WalkGraph.reachable_within (card 4). They fail until you write it."""
+"""Tests for WalkGraph.reachable_within (card 4)."""
 
 from pathlib import Path
 
