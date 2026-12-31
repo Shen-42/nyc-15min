@@ -28,7 +28,7 @@ export default function AdminPanel({ authFetch }) {
       const res = await authFetch("/api/admin/refresh", { method: "POST" });
       if (res.ok) {
         const body = await res.json();
-        setRefresh({ kind: "ok", text: "Data refresh started. It takes about 15 minutes.", link: body.runs });
+        setRefresh({ kind: "ok", text: "Data refresh started. It takes 1 to 4 hours.", link: body.runs });
       } else {
         setRefresh({ kind: "error", text: await errorText(res) });
       }
