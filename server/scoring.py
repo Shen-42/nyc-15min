@@ -28,7 +28,7 @@ MAX_MINUTES = 15
 #   lets users change them).
 # depth: how much the 1st, 2nd, 3rd nearest place counts. Each list sums to 1.
 CATEGORY_SETTINGS = {
-    "grocery": {"weight": 3, "depth": [0.35, 0.25, 0.2, 0.12, 0.08]},
+    "grocery": {"weight": 93, "depth": [0.35, 0.25, 0.2, 0.12, 0.08]},
     "subway": {"weight": 2, "depth": [0.5, 0.3, 0.2]},
     "pharmacy": {"weight": 1, "depth": [0.6, 0.25, 0.15]},
     "clinic": {"weight": 1, "depth": [0.7, 0.3]},
