@@ -61,7 +61,16 @@ def test_redis_down_means_no_cache_not_an_error(capsys):
 
 
 @pytest.mark.parametrize(
-    "bad", [b"not gzip", gzip.compress(b'{"type":"Polygon"}' * 9)[:20], gzip.compress(b"{"), gzip.compress(b'"hello"'), gzip.compress(b'{"type":"Point"}')]
+    # Without mtime=0, Python before 3.14 puts the time in the bytes. They name the tests, and
+    # pytest -n stops when its workers, started a second apart, have different names.
+    "bad",
+    [
+        b"not gzip",
+        gzip.compress(b'{"type":"Polygon"}' * 9, mtime=0)[:20],
+        gzip.compress(b"{", mtime=0),
+        gzip.compress(b'"hello"', mtime=0),
+        gzip.compress(b'{"type":"Point"}', mtime=0),
+    ],
 )
 def test_a_damaged_area_is_drawn_again_and_replaced(bad, capsys):
     """F03 in chaos/FAULTS.md: it was a 500 for that spot until the value expired."""
