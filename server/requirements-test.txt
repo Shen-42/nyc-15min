@@ -1,0 +1,5 @@
+# To run the tests as GitHub Actions does: at once on every core (pytest -n auto),
+# and in a new random order each time.
+-r requirements.txt
+pytest-xdist>=3.9.0
+pytest-randomly>=5.1.0

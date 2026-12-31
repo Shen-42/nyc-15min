@@ -35,7 +35,7 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
-      - run: uv pip install --system -r requirements.txt
+      - run: uv pip install --system -r requirements-test.txt
       # The map data is in a GitHub release, not in git (card 15). get_data.py
       # checks each file's fingerprint, also of files from the cache.
       - uses: actions/cache@v6
@@ -43,7 +43,9 @@ jobs:
           path: server/data
           key: map-data-${{ hashFiles('server/data-release.json') }}
       - run: python scripts/get_data.py
-      - run: pytest
+      # In a random order, so that a test that only passes after another shows
+      # up. To repeat an order: pytest --randomly-seed=<seed>.
+      - run: pytest -n auto
 
   client:
     runs-on: ubuntu-24.04
