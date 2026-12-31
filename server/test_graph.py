@@ -150,7 +150,7 @@ def test_save_and_load_keep_everything(tmp_path):
     )
     g.save(tmp_path / "g.npz")
     h = WalkGraph.from_file(tmp_path / "g.npz")
-    assert list(h.coords) == [10, 20, 30]
+    assert h.ids.tolist() == [10, 20, 30]
     assert h.edge_points(20, 10) == g.edge_points(20, 10) == [(40.751, -73.99), (40.7505, -73.9895), (40.75, -73.99)]
     assert h.neighbors(20) == g.neighbors(20)
     assert h.meta == {"built": "2026-11-03"} and h.curb_nodes == [20] and h.streets == {"20": ["Broadway", "W 42nd St"]}
