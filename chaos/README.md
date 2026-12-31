@@ -6,7 +6,7 @@ Nothing here touches the live site or any real service. The sandbox's Docker net
 
 ## Set up
 
-You need Docker on this computer (a remote `DOCKER_HOST` or context is refused), Python 3.10 or newer, and about 6 GB of disk. From the project's folder:
+You need Docker on this computer (a remote `DOCKER_HOST` or context is refused), Python 3.12 or newer, and about 6 GB of disk. From the project's folder:
 
 ```bash
 docker compose -f chaos/docker-compose.yml build

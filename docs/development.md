@@ -67,7 +67,7 @@ docs/                      these docs
 
 ## Run it locally
 
-Requirements: Node.js 20.19 or newer, [Bun](https://bun.com) (the version in `.bun-version`), and Python 3.11 or newer. Bun installs the site's packages and runs its scripts; Vite and the tests run in Node. Note that `bun test`, without `run`, starts Bun's own test runner instead of the site's tests.
+Requirements: Node.js 22.22 or newer, [Bun](https://bun.com) (the version in `.bun-version`), and Python 3.12 or newer. Bun installs the site's packages and runs its scripts; Vite and the tests run in Node. Note that `bun test`, without `run`, starts Bun's own test runner instead of the site's tests.
 
 **1. API** (first terminal):
 

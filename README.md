@@ -34,7 +34,7 @@ The full story, with the scoring formula and its sources, is in [How it works](d
 
 ## Run it locally
 
-You need Node.js 20.19+ and Python 3.11+.
+You need Node.js 22.22+, [Bun](https://bun.com), and Python 3.12+.
 
 ```bash
 # Terminal 1: the API
