@@ -1,12 +1,13 @@
 # Dependabot opens pull requests for outdated or vulnerable dependencies:
-# Python packages, npm packages, and the GitHub Actions the workflows use.
+# Python packages, the site's packages from npm, and the GitHub Actions the workflows use.
 # Weekly. Minor and patch updates are grouped into one PR per ecosystem and
 # merge themselves once the tests pass (tests.yml). Each major update gets
 # its own PR and waits for a person, since a breaking change can pass the
 # tests and still break the site.
 # cooldown: a new version is only offered once it's 7 days old, so a
 # hijacked release is usually caught and pulled before it can merge itself
-# (security updates don't wait).
+# (security updates don't wait). There are no security updates for bun: a known
+# hole in the site's packages fails `bun audit` in tests.yml instead.
 version: 2
 updates:
   - package-ecosystem: pip
@@ -18,7 +19,7 @@ updates:
     groups:
       python-minor-and-patch:
         update-types: ["minor", "patch"]
-  - package-ecosystem: npm
+  - package-ecosystem: bun
     directory: /client
     schedule:
       interval: weekly
@@ -30,7 +31,7 @@ updates:
       # first takes the packages it matches.
       vite:
         patterns: ["vite", "@vitejs/*", "vitest", "@vitest/*"]
-      npm-minor-and-patch:
+      site-minor-and-patch:
         update-types: ["minor", "patch"]
   - package-ecosystem: github-actions
     directory: /

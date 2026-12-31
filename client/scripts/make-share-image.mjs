@@ -4,7 +4,7 @@
 // Not a screenshot of the live map, whose provider allows stored images only
 // with a paid plan.
 //
-// Run from the client folder, on a Mac, after npm run dev or npm run build has fetched the grid:
+// Run from the client folder, on a Mac, after bun run dev or bun run build has fetched the grid:
 //     node scripts/make-share-image.mjs
 // It needs Google Chrome (CHROME says where, if not in the usual place). The
 // picture is committed. Run this again to catch up with new data.

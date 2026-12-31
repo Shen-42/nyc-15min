@@ -46,8 +46,8 @@ uvicorn main:app --reload --port 8000
 
 # Terminal 2: the site
 cd client
-npm install
-npm run dev
+bun install
+bun run dev
 ```
 
 Open http://localhost:5173. For the map key, accounts, tests, and deploying, see [Development](docs/development.md).

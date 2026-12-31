@@ -1,6 +1,6 @@
 // Puts the city grid (card 15) into public/grid/, where the site serves it
 // itself, so the score map and gap finder work even while the API sleeps.
-// Runs before `npm run dev` and `npm run build` (see package.json).
+// Runs before `bun run dev` and `bun run build` (see package.json).
 //
 // The grid files are part of the map data release named in
 // server/data-release.json (see server/scripts/get_data.py). For each
