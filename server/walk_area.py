@@ -10,8 +10,7 @@ shapely (card 15): mark the squares the reached streets pass through, grow
 the marks by BUFFER_M, fill the holes, and turn the marked squares into one
 shape. Widening each street with shapely and joining the results took about
 100 ms of CPU, which is over a second on Render's free plan (a tenth of a
-CPU). On the grid it takes about a sixth of that. scripts/time_area.py
-compares the two.
+CPU). On the grid it takes about a sixth of that.
 """
 
 import json
@@ -34,7 +33,7 @@ SIMPLIFY_M = 5
 
 M_PER_DEG_LAT = 110_540
 
-# The grid the shape is drawn on. Measured on Nov 4 (scripts/time_area.py),
+# The grid the shape is drawn on. Measured on Nov 4,
 # for five spots on a laptop: 10 m squares took 65 ms in all against 427 ms
 # for widening each street, and moved the outline by 1-1.4% of the area,
 # a few meters along its edge. 5 m squares took 181 ms and moved it 0.6-1.1%.

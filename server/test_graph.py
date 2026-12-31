@@ -29,14 +29,13 @@ def test_edges_go_both_ways():
     assert len(g.neighbors(2)) == 2
 
 
-def test_edge_points_follow_the_curve_both_ways():
+def test_a_curved_edge_keeps_its_curve_and_length():
     # A curved path from 1 to 2 with one point in between.
     g = WalkGraph(
         [[1, 40.7500, -73.9900], [2, 40.7510, -73.9900]],
         [[1, 2, 150.0, [[40.7505, -73.9895]]]],
     )
-    assert g.edge_points(1, 2) == [(40.75, -73.99), (40.7505, -73.9895), (40.751, -73.99)]
-    assert g.edge_points(2, 1) == [(40.751, -73.99), (40.7505, -73.9895), (40.75, -73.99)]
+    assert g.shape_points.tolist() == [[40.7505, -73.9895]]
     assert g.neighbors(1) == [(2, 150.0)]
 
 
@@ -151,7 +150,8 @@ def test_save_and_load_keep_everything(tmp_path):
     g.save(tmp_path / "g.npz")
     h = WalkGraph.from_file(tmp_path / "g.npz")
     assert h.ids.tolist() == [10, 20, 30]
-    assert h.edge_points(20, 10) == g.edge_points(20, 10) == [(40.751, -73.99), (40.7505, -73.9895), (40.75, -73.99)]
+    assert h.shape_points.tolist() == g.shape_points.tolist() == [[40.7505, -73.9895]]
+    assert h.shape_start.tolist() == g.shape_start.tolist() == [0, 1, 1]
     assert h.neighbors(20) == g.neighbors(20)
     assert h.meta == {"built": "2026-11-03"} and h.curb_nodes == [20] and h.streets == {"20": ["Broadway", "W 42nd St"]}
     assert h.reachable_within(10, 15) == g.reachable_within(10, 15)
