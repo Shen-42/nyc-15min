@@ -32,9 +32,8 @@ def require_local_docker():
 
 
 class Sandbox:
-    def __init__(self, project="nyc15min-chaos", **env):
+    def __init__(self, project="nyc15min-chaos"):
         self.project = project
-        self.env = {**os.environ, **{k: str(v) for k, v in env.items()}}
         self.waiting = {}
         self.ids = itertools.count()
         self.agent = None
@@ -42,7 +41,7 @@ class Sandbox:
     # ---- Containers ----
 
     def compose(self, *args, check=True):
-        return docker("compose", "-p", self.project, "-f", str(HERE / "docker-compose.yml"), *args, check=check, env=self.env)
+        return docker("compose", "-p", self.project, "-f", str(HERE / "docker-compose.yml"), *args, check=check)
 
     def name(self, service):
         return f"{self.project}-{service}-1"
@@ -51,7 +50,7 @@ class Sandbox:
         self.compose("up", "-d", "--no-build")
         self.agent = subprocess.Popen(
             ["docker", "exec", "-i", self.name("driver"), "python3", "agent.py"],
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=self.env,
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
         )
         threading.Thread(target=self._listen, daemon=True).start()
         self.wait_healthy()
