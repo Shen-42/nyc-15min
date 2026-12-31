@@ -265,7 +265,7 @@ def _(box, spots, see):
     flush(box)
 
 
-def bad_value(value, fresh_value=True):
+def bad_value(value):
     def run(box, spots, see):
         spot = spots.next()
         flush(box)
