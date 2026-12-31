@@ -41,18 +41,8 @@ async function download(url) {
 
 async function main() {
   mkdirSync(FILES, { recursive: true });
-  if (!existsSync(RELEASE_FILE)) {
-    console.log("No server/data-release.json, so no grid for the score map.");
-    writeFileSync(join(OUT, "index.json"), JSON.stringify({ files: {} }));
-    return;
-  }
   const release = JSON.parse(readFileSync(RELEASE_FILE, "utf8"));
   const grids = Object.entries(release.files).filter(([name]) => /^grid-[a-z-]+\.json$/.test(name));
-  if (!grids.length) {
-    console.log(`Release ${release.tag} has no grid files yet, so no grid for the score map.`);
-    writeFileSync(join(OUT, "index.json"), JSON.stringify({ tag: release.tag, files: {} }));
-    return;
-  }
 
   const index = { tag: release.tag, files: {} };
   for (const [name, { sha256: want }] of grids) {
