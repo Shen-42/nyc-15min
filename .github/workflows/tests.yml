@@ -73,9 +73,26 @@ jobs:
       - run: bun run test
       - run: bun run build
 
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - run: bun run format:check
+
   automerge:
-    # Only Dependabot's PRs, and only after both test jobs passed.
-    needs: [server, client]
+    # Only Dependabot's PRs, and only after the other jobs passed.
+    needs: [server, client, checks]
     if: github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-24.04
     timeout-minutes: 5

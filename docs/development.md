@@ -170,6 +170,8 @@ cd client
 bun run test
 ```
 
+`bun run format` in `client/` formats the site's code (oxfmt, `client/.oxfmtrc.json`). The Tests workflow fails if it would change anything.
+
 The server tests cover:
 
 - Dijkstra on small made-up graphs, including the slower wheelchair speed and the extra minutes at corners without ramps
