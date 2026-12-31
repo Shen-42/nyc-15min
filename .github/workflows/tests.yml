@@ -117,7 +117,12 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+    # One at a time. Updates that pass together used to get in each other's way.
+    concurrency:
+      group: dependabot-merge
+      queue: max
     env:
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
       PR_URL: ${{ github.event.pull_request.html_url }}
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
@@ -151,14 +156,14 @@ jobs:
               ;;
           esac
 
-          # Several updates often pass at the same moment; GitHub refuses
-          # all but the first ("Base branch was modified"). Wait and retry.
-          for attempt in 1 2 3 4 5; do
-            if gh pr merge --squash --delete-branch "$PR_URL"; then
-              echo "Merged: $NAMES" >> "$GITHUB_STEP_SUMMARY"
-              exit 0
-            fi
-            echo "Merge attempt $attempt didn't go through; trying again shortly."
-            sleep $((attempt * 20))
-          done
-          exit 1
+          # Merge only what the tests ran on: this update on top of main as it
+          # is now. GitHub has no merge queue for a repo without an organization.
+          tested=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA" --jq '.parents[0].sha')
+          main=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [ "$tested" != "$main" ]; then
+            gh pr comment "$PR_URL" --body "Tests pass, but main has changed since they started, so this update ($NAMES) wasn't merged. Press **Update branch**: the tests run again, and then it merges itself."
+            echo "Not merged: main has changed." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          gh pr merge --squash --delete-branch --match-head-commit "$HEAD_SHA" "$PR_URL"
+          echo "Merged: $NAMES" >> "$GITHUB_STEP_SUMMARY"
