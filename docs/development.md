@@ -112,14 +112,14 @@ Open http://localhost:5173. In development, Vite forwards requests that start wi
 
 The map data for the five boroughs is about 50 MB and replaced every month, so it isn't kept in git. It's in the repo's GitHub releases, and `server/data-release.json`, which is in git, names the release in use and each file's SHA-256 fingerprint. `server/scripts/get_data.py` downloads the files that are missing or different and checks each one; Render's build, the test job, and local setup all run it.
 
-A GitHub Actions job (`.github/workflows/refresh-data.yml`) rebuilds the data on the 1st of every month: it downloads everything again (OpenStreetMap from Overpass, curb ramps from NYC Open Data), checks that no count dropped by more than 15% (`server/scripts/check_data.py`), runs the tests, and scores the city grid again. Then it uploads the files as a new release (`data-YYYY-MM-DD-N`), commits `data-release.json` naming it, which makes Render redeploy both the API and the site, and deletes all but the three newest data releases. It takes about 4 hours, mostly waiting for Overpass. If it fails partway, **Re-run failed jobs** reuses the pieces it already downloaded. Its results table is on the run's summary page.
+A GitHub Actions job (`.github/workflows/refresh-data.yml`) rebuilds the data on the 1st of every month: it downloads everything again (OpenStreetMap from Overpass, curb ramps from NYC Open Data), checks that no count dropped by more than 15% (`server/scripts/check_data.py`), runs the tests, and scores the city grid again. Then it uploads the files as a new release (`data-YYYY-MM-DD-N`), commits `data-release.json` naming it, which makes Render redeploy both the API and the site, and deletes all but the three newest data releases. It takes 1 to 4 hours, mostly waiting for Overpass. If it fails partway, **Re-run failed jobs** reuses the pieces it already downloaded. Its results table is on the run's summary page.
 
 Run it by hand from the repo's **Actions** tab under **Refresh map data**, choosing **What to rebuild**:
 
 | Choice | Rebuilds | Keeps from the current release | Time |
 | --- | --- | --- | --- |
-| everything | streets, lakes, places, curb ramps, grid | nothing | about 4 hours |
-| places and grid | lakes, places, park and other outlines, grid | streets, curb ramps | under 1.5 hours |
+| everything | streets, lakes, places, curb ramps, grid | nothing | 1 to 4 hours |
+| places and grid | lakes, places, park and other outlines, grid | streets, curb ramps | 1 to 4 hours |
 | grid only | grid | everything else | about 5 minutes |
 
 **Grid only** is for changes to `build_grid.py`; **places and grid** for changes to what counts as a place or as land where nobody lives (`osm_places.py`, `build_amenities.py`).
@@ -130,14 +130,14 @@ To rebuild by hand:
 cd server
 source .venv/bin/activate
 pip install -r requirements-build.txt
-python scripts/build_graph.py      # walking network (about 2 hours)
+python scripts/build_graph.py      # walking network (up to 2 hours)
 python scripts/build_water.py      # lakes and ponds
 python scripts/build_amenities.py  # places and park outlines
 python scripts/build_ramps.py      # curb ramps from NYC Open Data (after build_graph.py)
 python scripts/build_grid.py       # score every 100 m of the city (after all the others, about 3 minutes)
 ```
 
-The city is downloaded in pieces of at most 50 km², about 40 requests for the streets and 40 for places and lakes, which `build_water.py` and `build_amenities.py` share (`server/scripts/osm_places.py`). Public Overpass servers are often busy. Each download retries up to 20 times with growing waits (30 s to 5 minutes), alternating between servers (`server/scripts/overpass.py`). Finished pieces are cached in `server/cache/`, whichever server sent them, so a script that fails partway can be run again. Running this on a slow or unsteady connection can take many hours; the GitHub Actions job is the easier way. If the default servers are blocked where you are, choose another:
+The city is downloaded in pieces of at most 50 km², 48 requests for the streets and 40 for places and lakes, which `build_water.py` and `build_amenities.py` share (`server/scripts/osm_places.py`). Public Overpass servers are often busy. Each download retries up to 20 times with growing waits (30 s to 5 minutes), alternating between servers (`server/scripts/overpass.py`). Finished pieces are cached in `server/cache/`, whichever server sent them, so a script that fails partway can be run again. Running this on a slow or unsteady connection can take many hours; the GitHub Actions job is the easier way. If the default servers are blocked where you are, choose another:
 
 ```bash
 OVERPASS_URL=https://overpass.kumi.systems/api python scripts/build_water.py

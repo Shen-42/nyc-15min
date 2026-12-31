@@ -35,7 +35,7 @@ RETRIES = 20
 # OSMnx's default is 2,500 km², which puts a whole borough in one request.
 # Requests that big time out on busy servers; 50 km² ones finish.
 MAX_PIECE_M2 = 50_000_000
-# For downloads with small answers: about 4 pieces for the whole city.
+# For downloads with small answers: 8 or 9 pieces for the whole city.
 LIGHT_PIECE_M2 = 500_000_000
 
 # The boroughs as OpenStreetMap knows them, water included, so the bridges
