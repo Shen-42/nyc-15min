@@ -1,5 +1,5 @@
 {
-  "tag": "data-2026-12-31-18",
+  "tag": "data-2026-12-31-19",
   "built": "2026-12-31",
   "files": {
     "walk_graph.npz": {
@@ -27,24 +27,24 @@
       "bytes": 7168979
     },
     "grid-bronx.json": {
-      "sha256": "9287d0e2b8d318fa5a47a3850b37e44ec532c66544232d92d479016d22656a98",
-      "bytes": 422359
+      "sha256": "74dfb93d9bbf4ff55f187575124649ca1b4bd5e1edc222f9d4f45795be3c4b1d",
+      "bytes": 423462
     },
     "grid-brooklyn.json": {
-      "sha256": "a79ae247a8f6377b09988a8433da81b61c42b87d4f21ad0909c717aa1098fe97",
-      "bytes": 598703
+      "sha256": "b64b8f10cba42c5e233ba7522431ecf8edae26fc65e6eeb963fcd24cc66b67c9",
+      "bytes": 601614
     },
     "grid-manhattan.json": {
       "sha256": "e4d8e24133a8db64a5c609679d2f157cf45c3bbbe98507a89ba4ba7e453a18a8",
       "bytes": 238167
     },
     "grid-queens.json": {
-      "sha256": "cc87882e9be472620967fe8de28b76a618b9e26178f8b7587d397c80dc90bb02",
-      "bytes": 981153
+      "sha256": "3e0dc12baa4c038ed255ad7585367c76484fb1727daeff90c9f9e79d1a0e908c",
+      "bytes": 988356
     },
     "grid-staten-island.json": {
-      "sha256": "2864786735b39861b1b71040631ab854b62dc412b665ad7b79407a22786427b1",
-      "bytes": 815830
+      "sha256": "9531679ea40edf0045616df6e3351e4c9d3c440d497b9dd13413a0ca30602c5f",
+      "bytes": 818467
     }
   }
 }
