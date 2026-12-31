@@ -101,7 +101,6 @@ class WalkGraph:
         # 64-bit on purpose: given 32-bit, scipy copies the whole graph to
         # 64-bit on every search, which made each one about 10x slower.
         self.weight = np.concatenate([edge_length, edge_length])[order]
-        self.edge_of = np.concatenate([np.arange(len(edge_a)), np.arange(len(edge_a))])[order].astype(np.int32)
         # The search runs on a copy of the graph in minutes. Walking's is made
         # now; the last other speed and penalty table (in practice, the
         # wheelchair's) is kept in _other. Each is about 8 MB for the city.
@@ -170,19 +169,6 @@ class WalkGraph:
         i = self._index(node_id)
         lo, hi = self.indptr[i], self.indptr[i + 1]
         return list(zip(self.ids[self.col[lo:hi]].tolist(), self.weight[lo:hi].tolist()))
-
-    def edge_points(self, a, b):
-        """The path from node a to node b as (lat, lng) points, both ends included."""
-        i, j = self._index(a), self._index(b)
-        lo, hi = self.indptr[i], self.indptr[i + 1]
-        found = np.flatnonzero(self.col[lo:hi] == j)
-        between = []
-        if len(found):
-            k = self.edge_of[lo + found[0]]
-            between = [tuple(p) for p in self.shape_points[self.shape_start[k]:self.shape_start[k + 1]].tolist()]
-            if self.edge_a[k] != i:
-                between.reverse()
-        return [self.coords[a], *between, self.coords[b]]
 
     def nearest_node(self, lat, lng):
         """Return (node id, distance in meters) of the node closest to a point."""
