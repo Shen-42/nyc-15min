@@ -89,6 +89,7 @@ jobs:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
       - run: bun run format:check
+      - run: bun run lint
 
   automerge:
     # Only Dependabot's PRs, and only after the other jobs passed.

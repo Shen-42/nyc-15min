@@ -265,7 +265,7 @@ export default function App() {
     if (!pointRef.current) return;
     rescoreTimer.current = setTimeout(rescore, RESCORE_DELAY_MS);
     return () => clearTimeout(rescoreTimer.current);
-  }, [weights, hour, weekday]);
+  }, [weights, hour, weekday]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function handleMapMove(next) {
     setMapView(next);
@@ -309,7 +309,7 @@ export default function App() {
   // A new way of getting around changes the shaded area too, so search again in full.
   useEffect(() => {
     if (pointRef.current) findWalkingArea(pointRef.current);
-  }, [mode]);
+  }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // lat, lng, minutes, and the mode: what both requests share.
   function baseQuery(point) {

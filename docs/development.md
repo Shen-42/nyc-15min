@@ -170,7 +170,7 @@ cd client
 bun run test
 ```
 
-`bun run format` in `client/` formats the site's code (oxfmt, `client/.oxfmtrc.json`). The Tests workflow fails if it would change anything.
+`bun run format` in `client/` formats the site's code (oxfmt, `client/.oxfmtrc.json`). The Tests workflow fails if it would change anything. `bun run lint` looks for mistakes (oxlint). Every rule is on except the ones listed in `client/.oxlintrc.json`.
 
 The server tests cover:
 
