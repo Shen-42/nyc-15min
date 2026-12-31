@@ -5,7 +5,9 @@ const response = (status, body) => new Response(body === undefined ? "" : JSON.s
 
 describe("errorText", () => {
   it("uses the API's message", async () => {
-    expect(await errorText(response(422, { detail: "That spot is in Central Park." }))).toBe("That spot is in Central Park.");
+    expect(await errorText(response(422, { detail: "That spot is in Central Park." }))).toBe(
+      "That spot is in Central Park.",
+    );
   });
 
   it("falls back to a sentence when there's no readable body", async () => {
@@ -48,7 +50,10 @@ describe("worthRetrying", () => {
 
 describe("a wait after too many requests", () => {
   const blocked = (seconds) =>
-    new Response(JSON.stringify({ detail: "The server's text." }), { status: 429, headers: seconds ? { "Retry-After": seconds } : {} });
+    new Response(JSON.stringify({ detail: "The server's text." }), {
+      status: 429,
+      headers: seconds ? { "Retry-After": seconds } : {},
+    });
 
   it("is in minutes when it's over a minute", async () => {
     expect(await errorText(blocked("852"))).toBe("Too many requests. Try again in about 15 minutes.");
@@ -69,6 +74,6 @@ describe("readScore (F10 in chaos/FAULTS.md)", () => {
     async (body) => {
       const err = await readScore(new Response(body)).catch((e) => e);
       expect(failureText(err)).toMatch(/our side/);
-    }
+    },
   );
 });

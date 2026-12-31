@@ -4,7 +4,14 @@ import { DEFAULT_WEIGHTS } from "./data/profiles";
 
 vi.mock("./components/CityMap", () => ({ default: () => null }));
 vi.mock("./account/useAccount", () => ({
-  useAccount: () => ({ enabled: false, session: null, notice: null, authFetch: vi.fn(), setNotice() {}, endRecovery() {} }),
+  useAccount: () => ({
+    enabled: false,
+    session: null,
+    notice: null,
+    authFetch: vi.fn(),
+    setNotice() {},
+    endRecovery() {},
+  }),
 }));
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -21,12 +28,22 @@ const score = (time) => ({
 beforeEach(() => {
   vi.useFakeTimers();
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
-  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
-  vi.stubGlobal("fetch", vi.fn(async (url) => {
-    if (url.includes("/api/places")) return json({ amenities: [], score: score(url.includes("&at=")), mode: "walk", borough: "Queens" });
-    if (url.includes("/api/area")) return json({ area: { type: "Polygon", coordinates: [] } });
-    return new Promise(() => {}); // the grids never arrive
-  }));
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url) => {
+      if (url.includes("/api/places"))
+        return json({ amenities: [], score: score(url.includes("&at=")), mode: "walk", borough: "Queens" });
+      if (url.includes("/api/area")) return json({ area: { type: "Polygon", coordinates: [] } });
+      return new Promise(() => {}); // the grids never arrive
+    }),
+  );
   window.history.replaceState(null, "", "/?lat=40.72820&lng=-73.79490");
   document.body.innerHTML = '<div id="root"></div>';
 });

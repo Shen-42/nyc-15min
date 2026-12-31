@@ -64,7 +64,10 @@ function table(caption, { rows, city }, cell) {
           </thead>
           <tbody>
             ${[...rows, city]
-              .map((row) => `<tr><th scope="row">${row.name}</th>${CATEGORIES.map((c) => `<td>${cell(row, c.id)}</td>`).join("")}</tr>`)
+              .map(
+                (row) =>
+                  `<tr><th scope="row">${row.name}</th>${CATEGORIES.map((c) => `<td>${cell(row, c.id)}</td>`).join("")}</tr>`,
+              )
               .join("\n            ")}
           </tbody>
         </table>
@@ -165,7 +168,7 @@ function boroughGaps({ gaps, files }) {
       <p>
         ${finding(counts, category)}
         <a href="/?view=gaps&amp;gap=${category.id}">See where on the map: no ${category.one} in reach</a>.
-      </p>`
+      </p>`,
       ).join("\n      ")}
 
       <h2>What these numbers can't tell you</h2>
@@ -290,7 +293,8 @@ export const sitePages = {
   },
   transformIndexHtml: (html) => html.replace("<!-- FINDINGS -->", () => findings(readGrid().gaps)),
   generateBundle() {
-    for (const [fileName, make] of Object.entries(pages)) this.emitFile({ type: "asset", fileName, source: make(readGrid()) });
+    for (const [fileName, make] of Object.entries(pages))
+      this.emitFile({ type: "asset", fileName, source: make(readGrid()) });
   },
   // In development there is no build, so they're made when asked for.
   configureServer(server) {

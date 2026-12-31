@@ -1,16 +1,21 @@
 {
   "name": "nyc-15min-client",
-  "private": true,
   "version": "0.1.0",
+  "private": true,
   "type": "module",
   "scripts": {
+    "prepare": "git config core.hooksPath .githooks || true",
     "predev": "node scripts/fetch-grid.mjs",
     "dev": "vite",
     "prebuild": "node scripts/fetch-grid.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "pretest": "node scripts/fetch-grid.mjs",
-    "test": "vitest run"
+    "test": "vitest run",
+    "lint": "oxlint --deny-warnings --report-unused-disable-directives",
+    "typecheck": "bun check",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check"
   },
   "dependencies": {
     "@fontsource/atkinson-hyperlegible": "^5.3.1",
@@ -22,8 +27,14 @@
   "devDependencies": {
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
+    "@types/geojson": "^7946.0.16",
+    "@types/node": "22",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
     "jsdom": "^31.3.0",
+    "oxfmt": "0.85.0",
+    "oxlint": "1.100.0",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"
   }

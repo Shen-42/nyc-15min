@@ -21,7 +21,8 @@ export async function fetchArea(query, { wait = AREA_RETRY_DELAY_MS } = {}) {
       if (res.ok) {
         const data = await res.json();
         // The map would crash on anything that isn't an area.
-        if (!AREA_TYPES.includes(data?.area?.type) || !Array.isArray(data.area.coordinates)) throw new Error("There's no area in the answer.");
+        if (!AREA_TYPES.includes(data?.area?.type) || !Array.isArray(data.area.coordinates))
+          throw new Error("There's no area in the answer.");
         return data;
       }
       if (res.status === 422) return null;

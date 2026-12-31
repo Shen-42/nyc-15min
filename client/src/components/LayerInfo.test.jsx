@@ -9,7 +9,7 @@ const show = (borough, boroughGrid) =>
   render(
     <LayerInfo view="gaps" borough={borough} boroughGrid={boroughGrid} gapCategory="school">
       <LayerMore view="gaps" borough={borough} boroughGrid={boroughGrid} gapCategory="school" />
-    </LayerInfo>
+    </LayerInfo>,
   ).container.textContent;
 
 it("says the Bronx in sentences, and Bronx in the heading", () => {

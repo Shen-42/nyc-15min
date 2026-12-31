@@ -57,10 +57,15 @@ const GRID_BASE = `${import.meta.env.BASE_URL}grid/`;
 // Which file holds each borough's grid. The names change with the contents,
 // so browsers may keep the files; the index itself is checked every time.
 export async function loadGridIndex(fetchFn = fetch) {
-  const res = await fetchFn(`${GRID_BASE}index.json`, { cache: "no-cache", signal: AbortSignal.timeout(FILE_TIMEOUT_MS) });
+  const res = await fetchFn(`${GRID_BASE}index.json`, {
+    cache: "no-cache",
+    signal: AbortSignal.timeout(FILE_TIMEOUT_MS),
+  });
   if (!res.ok) throw new Error(`The map data index couldn't be loaded (${res.status}).`);
   // Without the index, Vite's dev server answers with the page itself.
-  const message = import.meta.env.DEV ? "The map data isn't set up here. Run bun run dev again to copy it in." : UNREADABLE;
+  const message = import.meta.env.DEV
+    ? "The map data isn't set up here. Run bun run dev again to copy it in."
+    : UNREADABLE;
   return readFile(res, checkIndex, message);
 }
 
@@ -94,7 +99,7 @@ export function combineGrids(grids) {
       categories.map((c) => [
         c,
         loaded.filter((g) => g.gaps[c].best).map((g) => ({ borough: g.meta.borough, spot: g.gaps[c].best })),
-      ])
+      ]),
     ),
   };
 }
@@ -110,6 +115,7 @@ export function inPark(cell, categories) {
 // The heat map's colors: viridis, a palette that stays in order for
 // color-blind viewers and in grayscale. Scores between two stops blend.
 // Canvas can't read CSS variables, so the colors live here.
+/** @type {[number, number[]][]} */
 const HEAT_STOPS = [
   [0, [68, 1, 84]], // #440154
   [25, [59, 82, 139]], // #3b528b
@@ -141,7 +147,7 @@ export function heatColor(score) {
 
 // The same colors as a CSS gradient, for the legend bar.
 export const HEAT_GRADIENT = `linear-gradient(to right, ${HEAT_STOPS.map(
-  ([s, [r, g, b]]) => `rgb(${r} ${g} ${b}) ${s}%`
+  ([s, [r, g, b]]) => `rgb(${r} ${g} ${b}) ${s}%`,
 ).join(", ")})`;
 
 // "#b84a00" -> [184, 74, 0]

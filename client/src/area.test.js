@@ -21,7 +21,9 @@ it("gives up after the second failure", async () => {
 });
 
 it("doesn't retry a spot the server turned away", async () => {
-  apiFetch.mockResolvedValue(new Response(JSON.stringify({ detail: "That spot is in the Reservoir." }), { status: 422 }));
+  apiFetch.mockResolvedValue(
+    new Response(JSON.stringify({ detail: "That spot is in the Reservoir." }), { status: 422 }),
+  );
   expect(await fetchArea("lat=1&lng=2", { wait: 0 })).toBeNull();
   expect(apiFetch).toHaveBeenCalledTimes(1);
 });
@@ -38,5 +40,5 @@ it.each(["<html>", "null", '{"area": null}', '{"area": "hello"}', '{"area": {"ty
     apiFetch.mockImplementation(async () => new Response(body));
     await expect(fetchArea("lat=1&lng=2", { wait: 0 })).rejects.toThrow();
     expect(apiFetch).toHaveBeenCalledTimes(2);
-  }
+  },
 );

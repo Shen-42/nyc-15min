@@ -22,7 +22,7 @@ describe("the city grid (card 15)", () => {
       [3, 2, 90, 80, 70, 60, 50, 40, 0], // everything in reach
       [4, 2, 0, 80, 70, 60, 50, 0, 1 | 32], // no grocery (bit 0) and no subway (bit 5)
       [5, 2, 100, 100, 100, 100, 100, 100, PARK], // a park
-    ])
+    ]),
   );
 
   it("puts each square at its column and row", () => {
@@ -63,15 +63,22 @@ describe("a file that can't be read (F25 in chaos/FAULTS.md)", () => {
   const answering = (body) => async () => new Response(body);
   const text = (promise) => promise.then(() => null, mapDataText);
 
-  it.each(["<html>", "{}", "null", '{"cut sho', JSON.stringify({ ...file("Queens", []), gaps: null })])("says so for %s in place of a grid", async (body) => {
-    expect(await text(loadBoroughGrid("queens.json", answering(body)))).toBe("The map data couldn't be read. Try again in a minute.");
-  });
+  it.each(["<html>", "{}", "null", '{"cut sho', JSON.stringify({ ...file("Queens", []), gaps: null })])(
+    "says so for %s in place of a grid",
+    async (body) => {
+      expect(await text(loadBoroughGrid("queens.json", answering(body)))).toBe(
+        "The map data couldn't be read. Try again in a minute.",
+      );
+    },
+  );
 
   it("says so for an index with nothing in it", async () => {
     expect(await text(loadGridIndex(answering("null")))).toMatch(/isn't set up here|couldn't be read/);
   });
 
   it("leaves a good file alone", async () => {
-    expect((await loadBoroughGrid("queens.json", answering(JSON.stringify(file("Queens", []))))).meta.borough).toBe("Queens");
+    expect((await loadBoroughGrid("queens.json", answering(JSON.stringify(file("Queens", []))))).meta.borough).toBe(
+      "Queens",
+    );
   });
 });

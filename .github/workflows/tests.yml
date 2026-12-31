@@ -9,14 +9,22 @@ on:
   pull_request:
   push:
     branches: [main]
+  # A merge queue's last check before main. Does nothing until there is a queue.
+  merge_group:
 
 permissions:
   contents: read
 
+# A new commit on a pull request stops the run for the one before. Runs on main
+# and in a merge queue always finish.
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   server:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 3
     defaults:
       run:
         working-directory: server
@@ -43,13 +51,14 @@ jobs:
           path: server/data
           key: map-data-${{ hashFiles('server/data-release.json') }}
       - run: python scripts/get_data.py
+      - run: ../.github/budget setup 30
       # In a random order, so that a test that only passes after another shows
       # up. To repeat an order: pytest --randomly-seed=<seed>.
-      - run: pytest -n auto
+      - run: ../.github/budget 60 pytest -n auto
 
   client:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 3
     defaults:
       run:
         working-directory: client
@@ -58,7 +67,7 @@ jobs:
         with:
           fetch-depth: 0
           filter: blob:none
-      # Vite and Vitest run in Node, as on Render.
+      # Vitest runs in Node, which is what builds the site on Render.
       - uses: actions/setup-node@v7
         with:
           node-version: "22"
@@ -68,21 +77,52 @@ jobs:
           bun-version-file: .bun-version
       # No cache: this takes about 0.3 s, and restoring node_modules took 1 to 2.
       - run: bun install --frozen-lockfile
+      - run: ../.github/budget setup 30
+      - run: ../.github/budget 60 bun run test
+
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      # Vite builds in Node, as on Render.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - run: ../.github/budget setup 30
+      - run: ../.github/budget 5 bun run format:check
+      - run: ../.github/budget 5 bun run lint
+      - run: ../.github/budget 5 bun run typecheck
       # Fails if a locked package, a development one included, has a known hole.
-      - run: bun audit --audit-level=moderate
-      - run: bun run test
-      - run: bun run build
+      - run: ../.github/budget 10 bun audit --audit-level=moderate
+      - run: ../.github/budget 15 bun run build
 
   automerge:
-    # Only Dependabot's PRs, and only after both test jobs passed.
-    needs: [server, client]
+    # Only Dependabot's PRs, and only after the other jobs passed.
+    needs: [server, client, checks]
     if: github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: write
       pull-requests: write
+    # One at a time. Updates that pass together used to get in each other's way.
+    concurrency:
+      group: dependabot-merge
+      queue: max
     env:
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
       PR_URL: ${{ github.event.pull_request.html_url }}
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
@@ -116,14 +156,14 @@ jobs:
               ;;
           esac
 
-          # Several updates often pass at the same moment; GitHub refuses
-          # all but the first ("Base branch was modified"). Wait and retry.
-          for attempt in 1 2 3 4 5; do
-            if gh pr merge --squash --delete-branch "$PR_URL"; then
-              echo "Merged: $NAMES" >> "$GITHUB_STEP_SUMMARY"
-              exit 0
-            fi
-            echo "Merge attempt $attempt didn't go through; trying again shortly."
-            sleep $((attempt * 20))
-          done
-          exit 1
+          # Merge only what the tests ran on: this update on top of main as it
+          # is now. GitHub has no merge queue for a repo without an organization.
+          tested=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA" --jq '.parents[0].sha')
+          main=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [ "$tested" != "$main" ]; then
+            gh pr comment "$PR_URL" --body "Tests pass, but main has changed since they started, so this update ($NAMES) wasn't merged. Press **Update branch**: the tests run again, and then it merges itself."
+            echo "Not merged: main has changed." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          gh pr merge --squash --delete-branch --match-head-commit "$HEAD_SHA" "$PR_URL"
+          echo "Merged: $NAMES" >> "$GITHUB_STEP_SUMMARY"

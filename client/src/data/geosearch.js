@@ -9,6 +9,7 @@ export const MAX_SUGGESTIONS = 6;
 
 // Suggestions for what's typed so far, as [{ label, lat, lng }].
 // signal: an AbortSignal, so a newer keystroke can cancel an older request.
+/** @param {string} text @param {{ signal?: AbortSignal }} [options] */
 export async function findAddresses(text, { signal } = {}) {
   const res = await fetch(`${GEOSEARCH_URL}/autocomplete?text=${encodeURIComponent(text)}`, { signal });
   if (!res.ok) throw new Error(`Address search answered ${res.status}`);

@@ -69,7 +69,9 @@ function blur(source, cols, rows, { radius, weights }) {
     const middle = row(y);
     for (let x = 0; x < cols; x++) sums[x] = middle[x] * weights[radius];
     for (let i = 1; i <= radius; i++) {
-      const above = row(y - i), below = row(y + i), weight = weights[radius + i];
+      const above = row(y - i),
+        below = row(y + i),
+        weight = weights[radius + i];
       for (let x = 0; x < cols; x++) sums[x] += (above[x] + below[x]) * weight;
     }
   }
@@ -154,7 +156,8 @@ export function gridImage({ cells, meta, view, valueFor, colorFor, sigma, land, 
   const values = new Float32Array(cols * rows);
   const hasData = new Float32Array(cols * rows);
   const isLand = new Float32Array(cols * rows);
-  let low = Infinity, high = -Infinity;
+  let low = Infinity,
+    high = -Infinity;
   for (const cell of inView) {
     const x = cell[4] - c0;
     const y = cell[5] - r0;
@@ -172,11 +175,14 @@ export function gridImage({ cells, meta, view, valueFor, colorFor, sigma, land, 
   const wideValueSum = fill ? blur(values, cols, rows, wide) : null;
   const wideWeightSum = fill ? blur(hasData, cols, rows, wide) : null;
 
-  const south = lat0, north = lat0 + (rows - 1) * stepLat;
-  const west = lng0, east = lng0 + (cols - 1) * stepLng;
+  const south = lat0,
+    north = lat0 + (rows - 1) * stepLat;
+  const west = lng0,
+    east = lng0 + (cols - 1) * stepLng;
   const width = (cols - 1) * pixelsPerCell;
   const height = (rows - 1) * pixelsPerCell;
-  const yNorth = mercY(north), ySouth = mercY(south);
+  const yNorth = mercY(north),
+    ySouth = mercY(south);
 
   const canvas = document.createElement("canvas");
   canvas.width = width;
@@ -205,13 +211,17 @@ export function gridImage({ cells, meta, view, valueFor, colorFor, sigma, land, 
     // Between two columns every field runs in a straight line, so a pixel is
     // its start plus a share of its rise.
     for (let x = 0; x < cols - 1; x++) {
-      const weight0 = weightRow[x], weightRise = weightRow[x + 1] - weight0;
-      const value0 = valueRow[x], valueRise = valueRow[x + 1] - value0;
+      const weight0 = weightRow[x],
+        weightRise = weightRow[x + 1] - weight0;
+      const value0 = valueRow[x],
+        valueRise = valueRow[x + 1] - value0;
       const at = py * width + x * pixelsPerCell;
       if (fill) {
-        const wideWeight0 = wideWeightRow[x], wideWeightRise = wideWeightRow[x + 1] - wideWeight0;
+        const wideWeight0 = wideWeightRow[x],
+          wideWeightRise = wideWeightRow[x + 1] - wideWeight0;
         if (wideWeight0 < 1e-4 && wideWeight0 + wideWeightRise < 1e-4) continue;
-        const wideValue0 = wideValueRow[x], wideValueRise = wideValueRow[x + 1] - wideValue0;
+        const wideValue0 = wideValueRow[x],
+          wideValueRise = wideValueRow[x + 1] - wideValue0;
         for (let k = 0; k < pixelsPerCell; k++) {
           const tx = (k + 0.5) / pixelsPerCell;
           const weight = weight0 + weightRise * tx;
@@ -256,7 +266,10 @@ export function gridImage({ cells, meta, view, valueFor, colorFor, sigma, land, 
   // thousands. (Checking for a corner inside the image isn't enough: zoomed
   // into the middle of Queens, none of its outline's corners are in view.)
   const near = (ring) => {
-    let s = Infinity, n = -Infinity, w = Infinity, e = -Infinity;
+    let s = Infinity,
+      n = -Infinity,
+      w = Infinity,
+      e = -Infinity;
     for (const [lat, lng] of ring) {
       if (lat < s) s = lat;
       if (lat > n) n = lat;

@@ -154,6 +154,8 @@ The site is built in two parts, so that searching works before the map arrives: 
 
 ## Tests
 
+On GitHub, `.github/workflows/tests.yml` runs three jobs at once: the server's tests, the site's tests, and everything else for the site (format, lint, types, known holes in packages, and a build). Each part has a time budget (`.github/budget`): 30 s to set up a job, 60 s for each set of tests, and 5 s each for format, lint, and types. A job that goes over fails, even if its tests passed.
+
 ```bash
 cd server
 source .venv/bin/activate
@@ -170,6 +172,8 @@ cd client
 bun run test
 ```
 
+`bun run format` in `client/` formats the site's code (oxfmt, `client/.oxfmtrc.json`). The Tests workflow fails if it would change anything. `bun run lint` looks for mistakes (oxlint). Every rule is on except the ones listed in `client/.oxlintrc.json`. `bun run typecheck` checks the types that Bun can tell from the code and its JSDoc comments (`client/tsconfig.json`). Tests aren't checked yet. All three run on what you changed before each `git push` (`.githooks/pre-push`), once `bun install` has turned that on.
+
 The server tests cover:
 
 - Dijkstra on small made-up graphs, including the slower wheelchair speed and the extra minutes at corners without ramps
@@ -184,6 +188,8 @@ The server tests cover:
 - `get_data.py`, with a local server standing in for GitHub: missing and changed files are downloaded, and a file that doesn't match its fingerprint is refused
 - accounts: missing, forged, expired, and wrong-project tokens; people only seeing and deleting their own places; the two-tab profile conflict; deleting an account; each admin route refused to users; and the exact requests sent to Supabase, with a fake server in place of it
 - unexpected errors: a crashing route answers with a plain message and a request id, keeps its security headers, and leaks nothing; bad input comes back as one sentence
+
+The site tests share one page and run in random order; [AGENTS.md](../AGENTS.md) says what that asks of a test. `bun run test --sequence.seed=<seed>`, with the seed from the output, repeats an order.
 
 The site tests (Vitest, with jsdom standing in for the browser) cover the 70-second timeout, retrying the shaded area once, readable messages for every kind of failure, the **Try again** button and its focus, the crash screens, decoding the grid files, and finding the borough a spot is in. `App.test.jsx` runs the whole page with a mock in place of the map. It checks that a shared link's settings are never saved to the browser or the account, that old links still open with the visitor's own settings, and that wheelchair mode is in a link only when its box is ticked. `App.loading.test.jsx` checks that searching works while the map downloads and when it can't be downloaded. `scripts/site.test.mjs` builds the site and checks what a crawler gets: each page's title, description, and canonical address, and that the sitemap lists exactly the pages there are. It counts every square in the grid files again and compares that with each figure on the pages, and it compares the weights with `server/scoring.py`. It also checks that the structured data (JSON-LD) says only what each page shows. `bun run test` copies the grid files in first, as the build does.
 

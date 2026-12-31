@@ -24,8 +24,18 @@ const server = await createServer({ server: { port: 5199, strictPort: true } });
 await server.listen();
 // Not execFileSync, which would stop the server from answering.
 await new Promise((resolve, reject) => {
-  const args = ["--headless=new", "--no-first-run", `--user-data-dir=${temporary}/profile`, "--window-size=1200,630", "--hide-scrollbars", "--virtual-time-budget=20000", `--screenshot=${png}`];
-  spawn(CHROME, [...args, "http://localhost:5199/scripts/share-image.html"], { stdio: "ignore" }).on("error", reject).on("exit", resolve);
+  const args = [
+    "--headless=new",
+    "--no-first-run",
+    `--user-data-dir=${temporary}/profile`,
+    "--window-size=1200,630",
+    "--hide-scrollbars",
+    "--virtual-time-budget=20000",
+    `--screenshot=${png}`,
+  ];
+  spawn(CHROME, [...args, "http://localhost:5199/scripts/share-image.html"], { stdio: "ignore" })
+    .on("error", reject)
+    .on("exit", resolve);
 });
 await server.close();
 execFileSync("sips", ["-s", "format", "jpeg", "-s", "formatOptions", "82", png, "--out", out], { stdio: "ignore" });

@@ -28,6 +28,7 @@ export function comparable(result, recent) {
 
 // "Compare with a recent spot": the score on screen beside another spot's,
 // with the same settings.
+/** @param {{ open: boolean, onClose: () => void, result: any, recent: any[], settingsUsed: string[] }} props */
 export default function CompareSpots({ open, onClose, ...props }) {
   return (
     <Dialog open={open} onClose={onClose} title="Compare spots">
@@ -40,7 +41,8 @@ function Comparison({ result, recent, settingsUsed }) {
   const { here, others } = comparable(result, recent);
   const [picked, setPicked] = useState(0);
   const [tries, setTries] = useState(0);
-  const [answer, setAnswer] = useState({}); // { query, score } or { query, text, retry }
+  /** @typedef {{ query?: string, score?: any, text?: string, retry?: boolean }} Answer */
+  const [answer, setAnswer] = useState(/** @type {Answer} */ ({})); // { query, score } or { query, text, retry }
   const menu = useRef(null);
 
   // The same request as the score on screen, from the other spot. So the day
@@ -49,14 +51,18 @@ function Comparison({ result, recent, settingsUsed }) {
   query.set("lat", others[picked].lat);
   query.set("lng", others[picked].lng);
   const asked = query.toString();
-  const { score, text, retry } = answer.query === asked ? answer : {};
+  const { score, text, retry } = answer.query === asked ? answer : /** @type {Answer} */ ({});
 
   useEffect(() => {
     let current = true;
     const show = (next) => current && setAnswer({ query: asked, ...next });
     apiFetch(`/api/places?${asked}`)
       .then(async (res) =>
-        show(res.ok ? { score: (await readScore(res)).score } : { text: await errorText(res), retry: worthRetrying(res.status) })
+        show(
+          res.ok
+            ? { score: (await readScore(res)).score }
+            : { text: await errorText(res), retry: worthRetrying(res.status) },
+        ),
       )
       .catch((err) => show({ text: failureText(err), retry: true }));
     return () => {
@@ -79,12 +85,7 @@ function Comparison({ result, recent, settingsUsed }) {
       )}
       <label className="field">
         Compare with
-        <select
-          ref={menu}
-          className="menu"
-          value={picked}
-          onChange={(e) => setPicked(Number(e.target.value))}
-        >
+        <select ref={menu} className="menu" value={picked} onChange={(e) => setPicked(Number(e.target.value))}>
           {others.map((spot, i) => (
             <option key={i} value={i}>
               {spot.name}

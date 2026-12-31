@@ -1,0 +1,20 @@
+{
+  // The site is plain JavaScript. `bun check` reads its types from the code and
+  // from JSDoc comments, and builds nothing.
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "strict": false,
+    "skipLibCheck": true,
+    "jsx": "react-jsx",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "target": "es2024",
+    "lib": ["es2024", "dom", "dom.iterable"],
+    "types": ["vite/client", "node"]
+  },
+  "include": ["src", "scripts"],
+  // Not checked yet: the tests, and the two picture makers that are run by hand.
+  "exclude": ["**/*.test.*", "scripts/make-*.mjs", "scripts/map-picture-style.mjs", "scripts/share-image-page.js"]
+}

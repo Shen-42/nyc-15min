@@ -17,7 +17,8 @@ import url from "./boroughs.json?url";
 export async function loadLand() {
   const res = await fetch(url, { signal: AbortSignal.timeout(FILE_TIMEOUT_MS) });
   // Its name changes when the site is updated, and this page only knows the old one.
-  if (res.status === 404) throw Object.assign(new Error("The map data has been updated. Reload the page to see it."), { reload: true });
+  if (res.status === 404)
+    throw Object.assign(new Error("The map data has been updated. Reload the page to see it."), { reload: true });
   if (!res.ok) throw new Error(`The map data couldn't be loaded (${res.status}).`);
   return readFile(res, landFrom);
 }
@@ -36,6 +37,7 @@ export function boroughAt(point, land) {
 // The same, or for water and anywhere outside, the borough whose box is closest.
 export function boroughNear(point, land) {
   const gap = (x, low, high) => Math.max(low - x, 0, x - high);
+  /** @type {(borough: { allBounds: number[][] }) => number} */
   const distance = ({ allBounds: [[s, w], [n, e]] }) => Math.hypot(gap(point[0], s, n), 0.76 * gap(point[1], w, e));
   return boroughAt(point, land) ?? [...BOROUGHS].sort((a, b) => distance(a) - distance(b))[0].name;
 }

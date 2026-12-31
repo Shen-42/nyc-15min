@@ -4,7 +4,14 @@ import { gridImage } from "./gridImage";
 const META = { origin: [40.5, -74.2], step: [0.001, 0.001] };
 const SIZE = 40;
 const VIEW = { south: 40.5, west: -74.2, north: 40.54, east: -74.16 };
-const LAND = [[[40.5, -74.2], [40.54, -74.2], [40.54, -74.16], [40.5, -74.16]]];
+const LAND = [
+  [
+    [40.5, -74.2],
+    [40.54, -74.2],
+    [40.54, -74.16],
+    [40.5, -74.16],
+  ],
+];
 
 // A square of the city, 40 by 40 grid squares, each with the value valueAt(col, row).
 function city(valueAt) {

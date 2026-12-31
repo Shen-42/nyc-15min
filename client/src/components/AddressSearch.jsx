@@ -25,6 +25,10 @@ const STATUS_TEXT = {
 // On phones the sheet moves up while the box is in use, so the suggestions
 // aren't behind the keyboard. onSearching(true or false) says when that starts
 // and ends, and searching, true meanwhile, adds a Cancel button.
+/**
+ * @param {{ onPick: (result: any) => void, point?: number[], recent?: any[], searching?: boolean,
+ *   onSearching?: (searching: boolean) => void }} props
+ */
 export default function AddressSearch({ onPick, point, recent = [], searching = false, onSearching = () => {} }) {
   const [text, setText] = useState("");
   const [results, setResults] = useState([]);
@@ -72,7 +76,10 @@ export default function AddressSearch({ onPick, point, recent = [], searching = 
     let giveUp = null;
     const timer = setTimeout(async () => {
       setStatus("loading");
-      giveUp = setTimeout(() => controller.abort(new DOMException("Address search took too long", "TimeoutError")), GIVE_UP_MS);
+      giveUp = setTimeout(
+        () => controller.abort(new DOMException("Address search took too long", "TimeoutError")),
+        GIVE_UP_MS,
+      );
       try {
         const found = await findAddresses(query, { signal: controller.signal });
         setResults(found);
@@ -155,67 +162,72 @@ export default function AddressSearch({ onPick, point, recent = [], searching = 
       </label>
       {/* The box, with an ✕ to clear it: phones don't all show one. */}
       <div className="search__row">
-      <div className="search__field">
-      <input
-        ref={input}
-        id={`${id}-input`}
-        className="field__input search__input"
-        type="search"
-        role="combobox"
-        aria-autocomplete="list"
-        aria-expanded={showList}
-        aria-controls={listId}
-        aria-activedescendant={showList && active >= 0 ? `${listId}-${active}` : undefined}
-        aria-keyshortcuts="/"
-        placeholder="Search an address"
-        autoComplete="off"
-        enterKeyHint="search"
-        value={text}
-        onChange={(event) => {
-          pickedPoint.current = null;
-          setText(event.target.value);
-          setOpen(true);
-          setActive(-1);
-          onSearching(true); // again, if an address was just picked
-        }}
-        onFocus={() => setOpen(true)}
-        onBlur={() => setOpen(false)}
-        onKeyDown={onKeyDown}
-      />
-      {text && (
-        <button
-          type="button"
-          className="icon-button search__clear"
-          aria-label="Clear the search"
-          // The box keeps the focus, so the sheet and keyboard stay put.
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={() => {
-            setText("");
-            setResults([]);
-            setActive(-1);
-            input.current?.focus();
-          }}
-        >
-          <Icon name="close" />
-        </button>
-      )}
-      </div>
-      {searching && (
-        <button
-          type="button"
-          className="button button--quiet"
-          onClick={(event) => {
-            setOpen(false);
-            input.current?.blur();
-            event.currentTarget.blur();
-          }}
-        >
-          Cancel
-        </button>
-      )}
+        <div className="search__field">
+          <input
+            ref={input}
+            id={`${id}-input`}
+            className="field__input search__input"
+            type="search"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={showList}
+            aria-controls={listId}
+            aria-activedescendant={showList && active >= 0 ? `${listId}-${active}` : undefined}
+            aria-keyshortcuts="/"
+            placeholder="Search an address"
+            autoComplete="off"
+            enterKeyHint="search"
+            value={text}
+            onChange={(event) => {
+              pickedPoint.current = null;
+              setText(event.target.value);
+              setOpen(true);
+              setActive(-1);
+              onSearching(true); // again, if an address was just picked
+            }}
+            onFocus={() => setOpen(true)}
+            onBlur={() => setOpen(false)}
+            onKeyDown={onKeyDown}
+          />
+          {text && (
+            <button
+              type="button"
+              className="icon-button search__clear"
+              aria-label="Clear the search"
+              // The box keeps the focus, so the sheet and keyboard stay put.
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => {
+                setText("");
+                setResults([]);
+                setActive(-1);
+                input.current?.focus();
+              }}
+            >
+              <Icon name="close" />
+            </button>
+          )}
+        </div>
+        {searching && (
+          <button
+            type="button"
+            className="button button--quiet"
+            onClick={(event) => {
+              setOpen(false);
+              input.current?.blur();
+              event.currentTarget.blur();
+            }}
+          >
+            Cancel
+          </button>
+        )}
       </div>
       {showList && (
-        <ul id={listId} role="listbox" className="search__list" aria-label={showingRecent ? "Recent spots" : "Addresses"}>
+        <ul
+          id={listId}
+          role="listbox"
+          className="search__list"
+          aria-label={showingRecent ? "Recent spots" : "Addresses"}
+        >
           {showingRecent && (
             <li role="presentation" className="search__heading">
               Recent

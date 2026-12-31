@@ -16,7 +16,7 @@ it("shows a message and a Reload button instead of a blank page", () => {
   render(
     <ErrorBoundary name="map">
       <Broken />
-    </ErrorBoundary>
+    </ErrorBoundary>,
   );
   expect(screen.getByRole("alert").textContent).toContain("The map stopped working");
   expect(document.activeElement).toBe(screen.getByRole("button", { name: "Reload the page" }));
@@ -31,7 +31,7 @@ it("says when the map couldn't be downloaded, without taking focus from someone 
   render(
     <ErrorBoundary name="map">
       <NoMap />
-    </ErrorBoundary>
+    </ErrorBoundary>,
   );
   expect(screen.getByRole("alert").textContent).toContain("Search still works.");
   expect(document.activeElement).toBe(screen.getByLabelText("Search"));
@@ -46,7 +46,7 @@ it("keeps the rest of the page working", () => {
       <ErrorBoundary name="panel">
         <p>Score 78</p>
       </ErrorBoundary>
-    </>
+    </>,
   );
   expect(screen.getByText("Score 78")).toBeTruthy();
 });
@@ -55,7 +55,7 @@ it("renders its children when nothing goes wrong", () => {
   render(
     <ErrorBoundary name="panel">
       <p>All good</p>
-    </ErrorBoundary>
+    </ErrorBoundary>,
   );
   expect(screen.queryByRole("alert")).toBeNull();
 });
@@ -68,7 +68,7 @@ it("offers no reload when the browser can't draw maps", () => {
   render(
     <ErrorBoundary name="map" onError={onError}>
       <NoWebGL />
-    </ErrorBoundary>
+    </ErrorBoundary>,
   );
   expect(screen.getByRole("alert").textContent).toContain("This browser can't draw the map");
   expect(screen.queryByRole("button")).toBeNull();

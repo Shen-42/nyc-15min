@@ -65,7 +65,9 @@ export function useAccount() {
     supabaseReady.then((supabase) => {
       if (!current) return;
       supabase.auth.getSession().then(({ data }) => setSession(data.session));
-      ({ data: { subscription } } = supabase.auth.onAuthStateChange((event, next) => {
+      ({
+        data: { subscription },
+      } = supabase.auth.onAuthStateChange((event, next) => {
         setSession(next);
         // Supabase tells every open tab.
         if (event === "PASSWORD_RECOVERY" && resetLink.current) {
@@ -112,7 +114,8 @@ export function useAccount() {
     if (res.status === 401) {
       const refreshed = await supabase.auth.refreshSession();
       // The session may be fine, so stay signed in. Callers show this like any answer from the API.
-      if (refreshed.error && isOutage(refreshed.error)) return Response.json({ detail: COULDNT_CHECK }, { status: 503 });
+      if (refreshed.error && isOutage(refreshed.error))
+        return Response.json({ detail: COULDNT_CHECK }, { status: 503 });
       if (refreshed.data.session) {
         checkUser(refreshed.data.session);
         res = await send(refreshed.data.session.access_token);
@@ -142,7 +145,10 @@ export function useAccount() {
 
   async function signOut() {
     if (await endSession(await loadSupabase())) return;
-    setNotice({ kind: "warn", text: "You're signed out here, but the sign-in service didn't answer, so other devices may still be signed in." });
+    setNotice({
+      kind: "warn",
+      text: "You're signed out here, but the sign-in service didn't answer, so other devices may still be signed in.",
+    });
   }
 
   return {

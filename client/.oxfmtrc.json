@@ -1,0 +1,4 @@
+{
+  "printWidth": 120,
+  "ignorePatterns": ["dist", "public", "src/data/*.json", "**/*.html", "**/*.md"]
+}

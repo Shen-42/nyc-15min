@@ -3,7 +3,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 // it, and handles dragging and zooming. It zooms smoothly and continuously,
 // drawing each frame on the graphics card, instead of stretching a picture
 // and redrawing once the zoom ends.
-import { AttributionControl, LngLatBounds, Map as MapLibreMap, NavigationControl, Popup, setWorkerUrl } from "maplibre-gl";
+import {
+  AttributionControl,
+  LngLatBounds,
+  Map as MapLibreMap,
+  NavigationControl,
+  Popup,
+  setWorkerUrl,
+} from "maplibre-gl";
 // MapLibre parses tiles in a web worker, which it looks for next to its own
 // file. Vite bundles that file elsewhere, so give it the worker's address.
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
@@ -36,10 +43,10 @@ import PlaceMarkers from "./PlaceMarkers";
 // client/.env.local (VITE_STADIA_API_KEY=...) is added when present.
 // .env.local is not committed, so the key stays off GitHub.
 const STADIA_KEY = import.meta.env.VITE_STADIA_API_KEY;
-const STYLE_URL =
-  "https://tiles.stadiamaps.com/styles/osm_bright.json" + (STADIA_KEY ? `?api_key=${STADIA_KEY}` : "");
+const STYLE_URL = "https://tiles.stadiamaps.com/styles/osm_bright.json" + (STADIA_KEY ? `?api_key=${STADIA_KEY}` : "");
 
 // MapLibre takes [lng, lat]; the app's points are [lat, lng].
+/** @type {(point: number[]) => [number, number]} */
 const lngLat = ([lat, lng]) => [lng, lat];
 
 // The gap finder's best spot: a star, a shape no other marker uses.
@@ -106,7 +113,7 @@ function FitArea({ area, areaKey, skipKey, point, sheet, pinned }) {
     const bounds = boundsOf(area);
     const visible = new LngLatBounds(
       map.unproject([padding.left, height - padding.bottom]),
-      map.unproject([width - padding.right, padding.top])
+      map.unproject([width - padding.right, padding.top]),
     );
     if (visible.contains(bounds.getSouthWest()) && visible.contains(bounds.getNorthEast())) return;
     map.fitBounds(bounds, { padding, maxZoom: 15, duration: 600 });
@@ -275,8 +282,18 @@ function WalkShapes({ area, point }) {
   useEffect(() => {
     const color = walkColor();
     map.addSource("walk-area", { type: "geojson", data: EMPTY });
-    map.addLayer({ id: "walk-area", type: "fill", source: "walk-area", paint: { "fill-color": color, "fill-opacity": 0.12 } });
-    map.addLayer({ id: "walk-area-edge", type: "line", source: "walk-area", paint: { "line-color": color, "line-width": 2 } });
+    map.addLayer({
+      id: "walk-area",
+      type: "fill",
+      source: "walk-area",
+      paint: { "fill-color": color, "fill-opacity": 0.12 },
+    });
+    map.addLayer({
+      id: "walk-area-edge",
+      type: "line",
+      source: "walk-area",
+      paint: { "line-color": color, "line-width": 2 },
+    });
     map.addSource("start-point", { type: "geojson", data: EMPTY });
     map.addLayer({
       id: "start-point",
@@ -325,6 +342,10 @@ function Note({ note, onClose }) {
 }
 
 // Colors for the markers come from styles/map.css, by class name.
+/**
+ * @param {{ start?: { map?: any, bounds?: any, point?: number[] }, onNoteClose?: (key: any) => void,
+ *   onViewChange?: (view: any) => void, [prop: string]: any }} props
+ */
 export default function CityMap({
   selectedPoint,
   area,
@@ -371,7 +392,7 @@ export default function CityMap({
       zoom: start.point ? 14 : CITY_ZOOM,
       minZoom: MIN_ZOOM,
       maxZoom: MAX_ZOOM,
-      maxBounds: CITY_BOUNDS.map(lngLat),
+      maxBounds: /** @type {[[number, number], [number, number]]} */ (CITY_BOUNDS.map(lngLat)),
       // A flat map: no tilting or turning it with right-drag or two fingers.
       dragRotate: false,
       pitchWithRotate: false,
@@ -418,8 +439,18 @@ export default function CityMap({
       clearTimeout(timer);
       drawnTimer = setTimeout(() => onDrawn(), STYLE_TIMEOUT_MS);
       m.addSource("outside-mask", { type: "geojson", data: MASK });
-      m.addLayer({ id: "outside-mask", type: "fill", source: "outside-mask", paint: { "fill-color": "#333", "fill-opacity": 0.35 } });
-      m.addLayer({ id: "outside-mask-edge", type: "line", source: "outside-mask", paint: { "line-color": "#666", "line-width": 1 } });
+      m.addLayer({
+        id: "outside-mask",
+        type: "fill",
+        source: "outside-mask",
+        paint: { "fill-color": "#333", "fill-opacity": 0.35 },
+      });
+      m.addLayer({
+        id: "outside-mask-edge",
+        type: "line",
+        source: "outside-mask",
+        paint: { "line-color": "#666", "line-width": 1 },
+      });
       setMap(m);
     });
     return () => {

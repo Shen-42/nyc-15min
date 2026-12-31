@@ -21,13 +21,20 @@ export default function TimeOfDay({ hour, weekday = null, onChange }) {
     <details className="disclosure">
       <summary className="disclosure__summary">
         Opening hours
-        <span className="disclosure__value">{hour === null ? "Any time" : `at ${formatHour(hour)}${today ? "" : ` on ${weekday}`}`}</span>
+        <span className="disclosure__value">
+          {hour === null ? "Any time" : `at ${formatHour(hour)}${today ? "" : ` on ${weekday}`}`}
+        </span>
         <Icon name="chevron" />
       </summary>
 
       <div className="disclosure__body">
         <div className="pick" role="group" aria-label="Count places open at">
-          <button type="button" className="pick__option" aria-pressed={hour === null} onClick={() => choose(false, null)}>
+          <button
+            type="button"
+            className="pick__option"
+            aria-pressed={hour === null}
+            onClick={() => choose(false, null)}
+          >
             Any time
           </button>
           <button
@@ -69,11 +76,7 @@ export default function TimeOfDay({ hour, weekday = null, onChange }) {
           </div>
         )}
 
-        {hour !== null && (
-          <p className="hint">
-            NYC time. Places with unknown hours (?) count as open.
-          </p>
-        )}
+        {hour !== null && <p className="hint">NYC time. Places with unknown hours (?) count as open.</p>}
       </div>
     </details>
   );

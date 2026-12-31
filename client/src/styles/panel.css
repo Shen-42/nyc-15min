@@ -501,12 +501,24 @@
 
 /* ---- Category glyphs (shared with the map markers) ---- */
 
-.cat-grocery { --cat: var(--cat-grocery); }
-.cat-subway { --cat: var(--cat-subway); }
-.cat-pharmacy { --cat: var(--cat-pharmacy); }
-.cat-clinic { --cat: var(--cat-clinic); }
-.cat-park { --cat: var(--cat-park); }
-.cat-school { --cat: var(--cat-school); }
+.cat-grocery {
+  --cat: var(--cat-grocery);
+}
+.cat-subway {
+  --cat: var(--cat-subway);
+}
+.cat-pharmacy {
+  --cat: var(--cat-pharmacy);
+}
+.cat-clinic {
+  --cat: var(--cat-clinic);
+}
+.cat-park {
+  --cat: var(--cat-park);
+}
+.cat-school {
+  --cat: var(--cat-school);
+}
 
 .glyph {
   display: inline-grid;

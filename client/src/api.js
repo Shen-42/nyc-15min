@@ -11,6 +11,7 @@ const REQUEST_TIMEOUT_MS = 70_000;
 
 // fetch() with a timeout. When time runs out the promise rejects, and
 // errors.js turns the error into a readable message.
+/** @param {string} path @param {RequestInit & { timeoutMs?: number }} [options] */
 export function apiFetch(path, options = {}) {
   const { timeoutMs = REQUEST_TIMEOUT_MS, ...init } = options;
   const signal = init.signal ?? AbortSignal.timeout(timeoutMs);

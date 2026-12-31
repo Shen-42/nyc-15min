@@ -19,7 +19,7 @@ export default function AuthDialog({ open, onClose, signedIn, recovering, onReco
   const [mode, setMode] = useState("signIn");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [errors, setErrors] = useState({});
+  const [errors, setErrors] = useState(/** @type {{ form?: string, email?: string, password?: string }} */ ({}));
   const [sentTo, setSentTo] = useState(null); // { email, what: "confirm" | "reset" }
   const [busy, setBusy] = useState(false);
   const [unconfirmed, setUnconfirmed] = useState(false);
@@ -62,7 +62,8 @@ export default function AuthDialog({ open, onClose, signedIn, recovering, onReco
   async function submit(event) {
     event.preventDefault();
     const found = {};
-    if (mode !== "newPassword" && !/^\S+@\S+\.\S+$/.test(email)) found.email = "Enter an email address like name@example.com.";
+    if (mode !== "newPassword" && !/^\S+@\S+\.\S+$/.test(email))
+      found.email = "Enter an email address like name@example.com.";
     if ((mode === "signUp" || mode === "newPassword") && password.length < MIN_PASSWORD)
       found.password = `Use at least ${MIN_PASSWORD} characters.`;
     if (mode === "signIn" && !password) found.password = "Enter your password.";
@@ -81,7 +82,11 @@ export default function AuthDialog({ open, onClose, signedIn, recovering, onReco
         setPassword("");
         onClose();
       } else if (mode === "signUp") {
-        const { data, error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: redirectTo } });
+        const { data, error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: { emailRedirectTo: redirectTo },
+        });
         if (error) return setErrors({ form: authMessage(error) });
         // Signing up with an email that already has an account returns a
         // user with no identities, and no email is sent.
@@ -190,7 +195,14 @@ export default function AuthDialog({ open, onClose, signedIn, recovering, onReco
           )}
 
           <button type="submit" className="button button--primary" disabled={busy}>
-            {busy ? "Please wait…" : { signIn: "Sign in", signUp: "Create account", forgot: "Send reset link", newPassword: "Save password" }[mode]}
+            {busy
+              ? "Please wait…"
+              : {
+                  signIn: "Sign in",
+                  signUp: "Create account",
+                  forgot: "Send reset link",
+                  newPassword: "Save password",
+                }[mode]}
           </button>
 
           {mode === "signIn" && (

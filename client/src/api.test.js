@@ -7,7 +7,10 @@ it("gives up on a request that takes too long", async () => {
   // A server that never answers: the request only ends when it's aborted.
   vi.stubGlobal(
     "fetch",
-    vi.fn((url, init) => new Promise((_, reject) => init.signal.addEventListener("abort", () => reject(init.signal.reason))))
+    vi.fn(
+      (url, init) =>
+        new Promise((_, reject) => init.signal.addEventListener("abort", () => reject(init.signal.reason))),
+    ),
   );
   await expect(apiFetch("/api/places", { timeoutMs: 20 })).rejects.toMatchObject({ name: "TimeoutError" });
 });

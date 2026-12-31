@@ -72,8 +72,8 @@ export default function AdminPanel({ authFetch }) {
             </tbody>
           </table>
           <p className="hint">
-            {usage.totals.profiles.toLocaleString()} saved needs profiles,{" "}
-            {usage.totals.saved_places.toLocaleString()} saved places.
+            {usage.totals.profiles.toLocaleString()} saved needs profiles, {usage.totals.saved_places.toLocaleString()}{" "}
+            saved places.
           </p>
         </>
       )}

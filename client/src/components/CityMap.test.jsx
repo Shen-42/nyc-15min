@@ -8,7 +8,8 @@ import ErrorBoundary from "./ErrorBoundary";
 const fake = vi.hoisted(() => ({ map: null }));
 vi.mock("maplibre-gl", async () => {
   const { EventEmitter } = await import("node:events");
-  const nothing = () => new Proxy(() => {}, { get: (_, key) => (key === Symbol.toPrimitive ? () => 0 : nothing()), apply: nothing });
+  const nothing = () =>
+    new Proxy(() => {}, { get: (_, key) => (key === Symbol.toPrimitive ? () => 0 : nothing()), apply: nothing });
   class FakeMap extends EventEmitter {
     constructor() {
       super();
@@ -17,14 +18,24 @@ vi.mock("maplibre-gl", async () => {
     }
   }
   class Part {}
-  return { Map: FakeMap, AttributionControl: Part, NavigationControl: Part, Popup: Part, Marker: Part, LngLatBounds: Part, setWorkerUrl() {} };
+  return {
+    Map: FakeMap,
+    AttributionControl: Part,
+    NavigationControl: Part,
+    Popup: Part,
+    Marker: Part,
+    LngLatBounds: Part,
+    setWorkerUrl() {},
+  };
 });
 
 // jsdom has no layout to measure.
 vi.mock("./clearArea", () => ({ clearArea: () => null, clearMiddle: () => [0, 0] }));
 
 // What MapLibre says, from its own file, so that an update that rewords it fails here.
-const [WORKER_FAILED] = readFileSync("node_modules/maplibre-gl/dist/maplibre-gl.mjs", "utf8").match(/Worker failed to load[^`"']*/);
+const [WORKER_FAILED] = readFileSync("node_modules/maplibre-gl/dist/maplibre-gl.mjs", "utf8").match(
+  /Worker failed to load[^`"']*/,
+);
 
 const send = (type, event) => act(async () => fake.map.emit(type, event));
 const fails = (text) => send("error", { error: new Error(text) });
@@ -32,11 +43,17 @@ const fails = (text) => send("error", { error: new Error(text) });
 beforeEach(async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
-  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
   render(
     <ErrorBoundary name="map">
       <CityMap places={[]} onMapClick={() => {}} />
-    </ErrorBoundary>
+    </ErrorBoundary>,
   );
   await send("style.load");
 });

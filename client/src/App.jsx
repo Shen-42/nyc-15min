@@ -28,7 +28,7 @@ const CityMap = lazy(() =>
   import("./components/CityMap").catch((cause) => {
     // Shown by the map's ErrorBoundary.
     throw Object.assign(new Error("The map couldn't be downloaded.", { cause }), { name: "MapDownloadError" });
-  })
+  }),
 );
 
 // What counts as the visitor's first action, which starts the live map.
@@ -148,7 +148,9 @@ export default function App() {
   }
   // True until the live map has drawn, "leaving" while the picture fades out
   // over it (map.css), then false. Never true for a link the picture doesn't show.
-  const [pictured, setPictured] = useState(!opened.point && !opened.map && opened.view === "walk");
+  const [pictured, setPictured] = useState(
+    /** @type {boolean | "leaving"} */ (!opened.point && !opened.map && opened.view === "walk"),
+  );
   useEffect(() => {
     if (pictured !== "leaving") return;
     const timer = setTimeout(() => setPictured(false), PICTURE_FADE_MS);
@@ -188,7 +190,8 @@ export default function App() {
   }, [mapStarted]);
   // The map's buttons are gone. If one had focus, on to the message's button.
   useEffect(() => {
-    if (mapFailed && document.activeElement === document.body) document.querySelector(".map-wrap button")?.focus();
+    if (mapFailed && document.activeElement === document.body)
+      /** @type {HTMLElement | null} */ (document.querySelector(".map-wrap button"))?.focus();
   }, [mapFailed]);
   const place = { point: selectedPoint, view: pickedView, gap: gapCategory, map: position };
   const placeRef = useRef(place);
@@ -230,7 +233,7 @@ export default function App() {
   useEffect(() => {
     checkHealth();
     return () => clearTimeout(healthTimer.current);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
 
   // Remember the visitor's own needs and way of getting around. Apart from
   // the re-scoring below, so changing a shared link's settings saves nothing.
@@ -265,7 +268,7 @@ export default function App() {
     if (!pointRef.current) return;
     rescoreTimer.current = setTimeout(rescore, RESCORE_DELAY_MS);
     return () => clearTimeout(rescoreTimer.current);
-  }, [weights, hour, weekday]);
+  }, [weights, hour, weekday]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function handleMapMove(next) {
     setMapView(next);
@@ -309,7 +312,7 @@ export default function App() {
   // A new way of getting around changes the shaded area too, so search again in full.
   useEffect(() => {
     if (pointRef.current) findWalkingArea(pointRef.current);
-  }, [mode]);
+  }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // lat, lng, minutes, and the mode: what both requests share.
   function baseQuery(point) {
@@ -374,7 +377,9 @@ export default function App() {
       }
       setMessage(null);
       setResult((r) =>
-        r?.id === searchId ? { ...r, used, asked, places: data.amenities, score: data.score, barriers: data.barriers ?? [] } : r
+        r?.id === searchId
+          ? { ...r, used, asked, places: data.amenities, score: data.score, barriers: data.barriers ?? [] }
+          : r,
       );
     } catch (err) {
       if (current()) setMessage({ kind: "error", text: failureText(err), retry: tryRescoreAgain });
@@ -402,7 +407,7 @@ export default function App() {
     // fetchArea tries the area twice before giving up (card 14).
     const areaRequest = fetchArea(query).then(
       (data) => ({ data }),
-      () => ({ failed: true })
+      () => ({ failed: true }),
     );
 
     try {
@@ -454,7 +459,7 @@ export default function App() {
             label: spotLabel.current ?? describeSpot(data.amenities, data.borough),
             lat: point[0],
             lng: point[1],
-          })
+          }),
         );
       }
     } catch (err) {
@@ -475,6 +480,7 @@ export default function App() {
 
   // Draws the shaded area when it arrives, or says it couldn't be drawn.
   // The score and places are already showing, so this is only a warning.
+  /** @param {any} requestId @param {string} query @param {{ data?: any, failed?: boolean }} answer */
   function showArea(requestId, query, { data, failed }) {
     if (requestId !== latestRequest.current) return;
     setResult((current) => (current?.id === requestId ? { ...current, areaPending: !failed && !data } : current));
@@ -486,7 +492,7 @@ export default function App() {
           setMessage(null);
           fetchArea(query).then(
             (again) => showArea(requestId, query, { data: again }),
-            () => showArea(requestId, query, { failed: true })
+            () => showArea(requestId, query, { failed: true }),
           );
         },
       });
@@ -496,7 +502,7 @@ export default function App() {
     setResult((current) =>
       current?.id === requestId
         ? { ...current, area: { type: "Feature", properties: {}, geometry: data.area }, areaPending: false }
-        : current
+        : current,
     );
   }
 
@@ -653,7 +659,7 @@ export default function App() {
     return shareLink(
       window.location.origin + window.location.pathname,
       { ...settings, weekday: weekday ?? scored ?? nycNow().weekday, ...place, map: position ?? mapView },
-      { includeWheelchair }
+      { includeWheelchair },
     );
   }
 
@@ -684,7 +690,7 @@ export default function App() {
               : "Couldn't find your location. Search an address instead.",
         });
       },
-      { enableHighAccuracy: true, timeout: 10_000, maximumAge: 60_000 }
+      { enableHighAccuracy: true, timeout: 10_000, maximumAge: 60_000 },
     );
   }
 
@@ -709,60 +715,60 @@ export default function App() {
   return (
     <div className="app">
       <ErrorBoundary name="panel" className="panel">
-      <ResultsPanel
-        status={status}
-        result={result}
-        areaLabel={areaLabel}
-        message={message}
-        serverDown={serverDown && status !== "loading" && !message?.retry} // else the search speaks for itself
-        onRetryHealth={() => checkHealth()}
-        waking={waking}
-        places={result?.places ?? []}
-        selection={selection}
-        onSelect={select}
-        sheet={sheet}
-        onSheetChange={setSheet}
-        weights={weights}
-        onWeightsChange={(next) => changeSettings({ weights: next })}
-        hour={hour}
-        weekday={weekday}
-        onTimeChange={(nextHour, nextWeekday) => changeSettings({ hour: nextHour, weekday: nextWeekday })}
-        used={used}
-        timeLabel={used.hour === null ? null : `${formatHour(used.hour)} on ${used.weekday}`}
-        mode={mode}
-        onModeChange={(next) => changeSettings({ mode: next })}
-        shared={
-          shared && {
-            changed: sharedChanged,
-            damaged: opened.damaged,
-            walkingOnly: ownMode === "wheelchair" && mode !== "wheelchair",
+        <ResultsPanel
+          status={status}
+          result={result}
+          areaLabel={areaLabel}
+          message={message}
+          serverDown={serverDown && status !== "loading" && !message?.retry} // else the search speaks for itself
+          onRetryHealth={() => checkHealth()}
+          waking={waking}
+          places={result?.places ?? []}
+          selection={selection}
+          onSelect={select}
+          sheet={sheet}
+          onSheetChange={setSheet}
+          weights={weights}
+          onWeightsChange={(next) => changeSettings({ weights: next })}
+          hour={hour}
+          weekday={weekday}
+          onTimeChange={(nextHour, nextWeekday) => changeSettings({ hour: nextHour, weekday: nextWeekday })}
+          used={used}
+          timeLabel={used.hour === null ? null : `${formatHour(used.hour)} on ${used.weekday}`}
+          mode={mode}
+          onModeChange={(next) => changeSettings({ mode: next })}
+          shared={
+            shared && {
+              changed: sharedChanged,
+              damaged: opened.damaged,
+              walkingOnly: ownMode === "wheelchair" && mode !== "wheelchair",
+            }
           }
-        }
-        onUseMine={useMine}
-        getLink={getLink}
-        view={view}
-        grid={grid}
-        borough={borough}
-        boroughGrid={boroughGrid}
-        gapCounts={gapCounts}
-        gridError={mapDataError}
-        gapCategory={gapCategory}
-        onGapCategory={setGapCategory}
-        onShowGaps={mapFailed ? undefined : showGaps}
-        selectedPoint={selectedPoint}
-        account={account}
-        savedPlaces={saved.places}
-        savedPlacesError={saved.placesError}
-        onSignIn={openSignIn}
-        onOpenAccount={() => setAccountOpen(true)}
-        onPlaceSaved={saved.addPlace}
-        onGoToPlace={goToPlace}
-        onRemovePlace={saved.removePlace}
-        onPickAddress={goToPlace}
-        onUseLocation={locateMe}
-        locating={locating}
-        recent={recent}
-      />
+          onUseMine={useMine}
+          getLink={getLink}
+          view={view}
+          grid={grid}
+          borough={borough}
+          boroughGrid={boroughGrid}
+          gapCounts={gapCounts}
+          gridError={mapDataError}
+          gapCategory={gapCategory}
+          onGapCategory={setGapCategory}
+          onShowGaps={mapFailed ? undefined : showGaps}
+          selectedPoint={selectedPoint}
+          account={account}
+          savedPlaces={saved.places}
+          savedPlacesError={saved.placesError}
+          onSignIn={openSignIn}
+          onOpenAccount={() => setAccountOpen(true)}
+          onPlaceSaved={saved.addPlace}
+          onGoToPlace={goToPlace}
+          onRemovePlace={saved.removePlace}
+          onPickAddress={goToPlace}
+          onUseLocation={locateMe}
+          locating={locating}
+          recent={recent}
+        />
       </ErrorBoundary>
       {account.enabled && (
         <>
@@ -788,42 +794,40 @@ export default function App() {
       <main className="map-wrap" data-focus={selection?.category}>
         {!mapFailed && <MapView view={view} onChange={changeView} onPickBorough={pickBorough} />}
         <ErrorBoundary name="map" onError={() => setMapFailed(true)}>
-        {/* The map's code is downloaded once the map has started. Until it arrives, a
+          {/* The map's code is downloaded once the map has started. Until it arrives, a
             blank map of the same size and color, behind the picture if there is one,
             which says itself that the map is loading. */}
-        <Suspense fallback={<div className="map">{!pictured && <MapLoading />}</div>}>
-          {mapStarted && (
-            <CityMap
-              selectedPoint={selectedPoint}
-              area={result?.area}
-              areaKey={result?.id}
-              // A pulsing ring at the spot until the shaded area is drawn.
-              pending={status === "loading" || Boolean(result?.areaPending)}
-              areaLabel={areaLabel}
-              note={mapNote}
-              onNoteClose={(key) => setMapNote((n) => (n?.key === key ? null : n))}
-              places={openPlaces}
-              selection={selection}
-              barriers={result?.barriers ?? []}
-              view={view}
-              grid={grid}
-              land={land}
-              weights={weights}
-              gapCategory={gapCategory}
-              sheet={sheet}
-              start={start}
-              restore={restoreTo}
-              flyTo={flyTo}
-              fitTo={fitTo}
-              onViewChange={handleMapMove}
-              onDrawn={() => setPictured((p) => p && "leaving")}
-              onMapClick={handleMapClick}
-            />
-          )}
-        </Suspense>
-        {pictured && (
-          <MapPicture onPick={handlePictureClick} loading={mapStarted} leaving={pictured === "leaving"} />
-        )}
+          <Suspense fallback={<div className="map">{!pictured && <MapLoading />}</div>}>
+            {mapStarted && (
+              <CityMap
+                selectedPoint={selectedPoint}
+                area={result?.area}
+                areaKey={result?.id}
+                // A pulsing ring at the spot until the shaded area is drawn.
+                pending={status === "loading" || Boolean(result?.areaPending)}
+                areaLabel={areaLabel}
+                note={mapNote}
+                onNoteClose={(key) => setMapNote((n) => (n?.key === key ? null : n))}
+                places={openPlaces}
+                selection={selection}
+                barriers={result?.barriers ?? []}
+                view={view}
+                grid={grid}
+                land={land}
+                weights={weights}
+                gapCategory={gapCategory}
+                sheet={sheet}
+                start={start}
+                restore={restoreTo}
+                flyTo={flyTo}
+                fitTo={fitTo}
+                onViewChange={handleMapMove}
+                onDrawn={() => setPictured((p) => /** @type {boolean | "leaving"} */ (p && "leaving"))}
+                onMapClick={handleMapClick}
+              />
+            )}
+          </Suspense>
+          {pictured && <MapPicture onPick={handlePictureClick} loading={mapStarted} leaving={pictured === "leaving"} />}
         </ErrorBoundary>
       </main>
     </div>

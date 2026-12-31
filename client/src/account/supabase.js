@@ -23,7 +23,8 @@ let loading = null;
 // Supabase's client waits for an answer for as long as it takes. When this
 // runs out, it reports it like any request that failed.
 const REQUEST_TIMEOUT_MS = 15_000;
-const fetchInTime = (url, init) => fetch(url, { ...init, signal: init?.signal ?? AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+const fetchInTime = (url, init) =>
+  fetch(url, { ...init, signal: init?.signal ?? AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
 
 // An email link's sign-in is in the address. Supabase takes it out by adding
 // an entry to the tab's history, so Back would lead to the token again. This
@@ -31,6 +32,7 @@ const fetchInTime = (url, init) => fetch(url, { ...init, signal: init?.signal ??
 // "#" left behind is what Supabase would change the address to, so it then
 // adds no entry. If the sign-in fails, the link is put back for a reload.
 let emailLink = "";
+/** @type {(url: URL, params: Record<string, string>) => boolean} */
 function detectSessionInUrl(_, { access_token, error, error_code, error_description }) {
   if (access_token) {
     const { pathname, search, hash } = window.location;

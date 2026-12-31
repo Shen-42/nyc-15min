@@ -18,7 +18,17 @@
 // downloads/NewYork.osm.pbf in that cache folder first.
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -31,7 +41,8 @@ import { PbfReader } from "pbf";
 import { isShown, pictureStyle } from "./map-picture-style.mjs";
 
 const here = (path) => fileURLToPath(new URL(path, import.meta.url));
-const option = (name) => process.argv.find((a) => a.startsWith(`--${name}`))?.split("=")[1] ?? (process.argv.includes(`--${name}`) || null);
+const option = (name) =>
+  process.argv.find((a) => a.startsWith(`--${name}`))?.split("=")[1] ?? (process.argv.includes(`--${name}`) || null);
 const CACHE = here("../node_modules/.cache/map-picture");
 const OUT = resolve(option("out") ?? here("../src/assets"));
 const CHROME = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
@@ -62,8 +73,21 @@ const ROBOTO_SHA256 = "d46077283a3cb59a489a1693d073c872b9a2dfb67ae4b0d8c996ab225
 // this can't be pinned; the script says which one it used.
 const OSM_DATA = "https://download.bbbike.org/osm/bbbike/NewYork/NewYork.osm.pbf";
 const BOUNDS = "-74.36,40.48,-73.67,40.96";
-const BRIGHT = "https://raw.githubusercontent.com/openmaptiles/osm-bright-gl-style/563b249f7ae71528b1f1e327cb9c019d0dda4c50";
-const ICONS = ["airport_11", "wave", "road_5", "road_6", "us-highway_1", "us-highway_2", "us-interstate_2", "us-interstate_3", "us-state_1", "us-state_2", "us-state_3"];
+const BRIGHT =
+  "https://raw.githubusercontent.com/openmaptiles/osm-bright-gl-style/563b249f7ae71528b1f1e327cb9c019d0dda4c50";
+const ICONS = [
+  "airport_11",
+  "wave",
+  "road_5",
+  "road_6",
+  "us-highway_1",
+  "us-highway_2",
+  "us-interstate_2",
+  "us-interstate_3",
+  "us-state_1",
+  "us-state_2",
+  "us-state_3",
+];
 
 const sha256 = (path) => createHash("sha256").update(readFileSync(path)).digest("hex");
 const run = (command, args) => execFileSync(command, args, { stdio: ["ignore", "ignore", "inherit"], cwd: CACHE });
@@ -95,7 +119,17 @@ if (!existsSync(join(CACHE, "nyc.mbtiles"))) {
   run("tar", ["xzf", planetiler, "-C", "planetiler"]);
   const data = download(OSM_DATA, "downloads/NewYork.osm.pbf");
   console.log("Making the tiles from", data, sha256(data), statSync(data).mtime.toISOString());
-  run("./planetiler/planetiler", ["-Xmx3g", "--download", "--download-dir=downloads", `--osm-path=${data}`, `--bounds=${BOUNDS}`, "--minzoom=11", "--maxzoom=14", "--output=part.mbtiles", "--force"]);
+  run("./planetiler/planetiler", [
+    "-Xmx3g",
+    "--download",
+    "--download-dir=downloads",
+    `--osm-path=${data}`,
+    `--bounds=${BOUNDS}`,
+    "--minzoom=11",
+    "--maxzoom=14",
+    "--output=part.mbtiles",
+    "--force",
+  ]);
   renameSync(join(CACHE, "part.mbtiles"), join(CACHE, "nyc.mbtiles"));
 }
 
@@ -104,8 +138,17 @@ if (!existsSync(join(CACHE, "nyc.mbtiles"))) {
 const lngLat = ([lat, lng]) => [lng, lat];
 const outline = JSON.parse(readFileSync(here("../src/data/city-outline.json"))).rings;
 // The same as in CityMap.jsx: everything outside the city, greyed out.
-const WORLD = [[-85, -180], [-85, 180], [85, 180], [85, -180]];
-const outside = { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [WORLD, ...outline].map((ring) => ring.map(lngLat)) } };
+const WORLD = [
+  [-85, -180],
+  [-85, 180],
+  [85, 180],
+  [85, -180],
+];
+const outside = {
+  type: "Feature",
+  properties: {},
+  geometry: { type: "Polygon", coordinates: [WORLD, ...outline].map((ring) => ring.map(lngLat)) },
+};
 
 const mercator = (lat) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
 // Pixels right of and below the picture's middle, to a position.
@@ -121,12 +164,15 @@ const readTile = tiles.prepare("select tile_data from tiles where zoom_level = ?
 // The names, from the tiles for zoom 14: those for 12 have no neighborhoods.
 function readPlaces() {
   const places = new Map();
-  for (const { x, row, data } of tiles.prepare("select tile_column x, tile_row row, tile_data data from tiles where zoom_level = 14").all()) {
+  for (const { x, row, data } of tiles
+    .prepare("select tile_column x, tile_row row, tile_data data from tiles where zoom_level = 14")
+    .all()) {
     const layer = new VectorTile(new PbfReader(gunzipSync(data))).layers.place;
     for (let i = 0; i < (layer?.length ?? 0); i++) {
       const place = layer.feature(i).toGeoJSON(x, 2 ** 14 - 1 - row, 14);
       // Near a tile's edge, a place is in both tiles.
-      if (isShown(place.properties, place.geometry.coordinates)) places.set(JSON.stringify([place.properties.name, place.geometry.coordinates.map((c) => c.toFixed(3))]), place);
+      if (isShown(place.properties, place.geometry.coordinates))
+        places.set(JSON.stringify([place.properties.name, place.geometry.coordinates.map((c) => c.toFixed(3))]), place);
     }
   }
   return { type: "FeatureCollection", features: [...places.values()] };
@@ -183,11 +229,13 @@ function draw(picture) {
       const send = (body, type, headers) => res.writeHead(200, { "Content-Type": type, ...headers }).end(body);
       if (req.method === "POST") {
         const parts = [];
-        req.on("data", (part) => parts.push(part)).on("end", () => {
-          res.end();
-          const body = Buffer.concat(parts);
-          done(folder === "picture" ? null : new Error(body.toString()), body);
-        });
+        req
+          .on("data", (part) => parts.push(part))
+          .on("end", () => {
+            res.end();
+            const body = Buffer.concat(parts);
+            done(folder === "picture" ? null : new Error(body.toString()), body);
+          });
       } else if (pathname === "/") send(drawPage(picture), "text/html");
       else if (pathname === "/style.json") {
         const origin = `http://127.0.0.1:${server.address().port}`;
@@ -197,7 +245,8 @@ function draw(picture) {
         const tile = readTile.get(z, x, 2 ** z - 1 - y);
         if (tile) send(tile.tile_data, "application/x-protobuf", { "Content-Encoding": "gzip" });
         else res.writeHead(204).end();
-      } else if (folder === "maplibre") send(readFileSync(here(`../node_modules/maplibre-gl/dist/${rest[0]}`)), TYPES[rest[0].split(".").pop()]);
+      } else if (folder === "maplibre")
+        send(readFileSync(here(`../node_modules/maplibre-gl/dist/${rest[0]}`)), TYPES[rest[0].split(".").pop()]);
       else if (folder === "fonts") send(readFileSync(join(CACHE, `roboto/package/files/${rest[0]}`)), TYPES.woff2);
       else res.writeHead(404).end();
     });
@@ -211,7 +260,12 @@ function draw(picture) {
       else drawn(png);
     }
     server.listen(0, "127.0.0.1", () => {
-      const args = ["--headless=new", "--no-first-run", `--user-data-dir=${profile}`, `--window-size=${picture.width},${picture.height}`];
+      const args = [
+        "--headless=new",
+        "--no-first-run",
+        `--user-data-dir=${profile}`,
+        `--window-size=${picture.width},${picture.height}`,
+      ];
       chrome = spawn(CHROME, [...args, `http://127.0.0.1:${server.address().port}/`], { stdio: "ignore" });
     });
   });
@@ -230,7 +284,20 @@ for (const picture of PICTURES.filter((p) => !only || p.name === only)) {
   }
   const files = [join(OUT, `${picture.name}.avif`)];
   // 444 keeps color at full resolution, without which thin orange lines go olive.
-  run("./libavif/avifenc", ["-s", "1", "-y", "444", "-d", "8", "-a", "tune=iq", "-q", `${picture.avif}`, png, files[0]]);
+  run("./libavif/avifenc", [
+    "-s",
+    "1",
+    "-y",
+    "444",
+    "-d",
+    "8",
+    "-a",
+    "tune=iq",
+    "-q",
+    `${picture.avif}`,
+    png,
+    files[0],
+  ]);
   if (picture.webp) {
     files.push(join(OUT, `${picture.name}.webp`));
     run("cwebp", ["-quiet", "-m", "6", "-sharp_yuv", "-q", `${picture.webp}`, png, "-o", files[1]]);

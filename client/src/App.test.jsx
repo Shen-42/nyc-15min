@@ -47,21 +47,37 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-12-23T17:00:00Z")); // noon on a Wednesday in New York
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
-  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
   map.props = null;
   requests = [];
   amenities = [];
   listNearest = () => [];
-  vi.stubGlobal("fetch", vi.fn(async (url) => {
-    requests.push(String(url));
-    if (url.includes("/api/places")) return json({ amenities, score: score(), mode: "walk", borough: "Queens" });
-    if (url.includes("/api/area")) return json({ area: { type: "Polygon", coordinates: [] } });
-    if (url.includes("boroughs")) return json(land);
-    return json({ files: {} });
-  }));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url) => {
+      requests.push(String(url));
+      if (url.includes("/api/places")) return json({ amenities, score: score(), mode: "walk", borough: "Queens" });
+      if (url.includes("/api/area")) return json({ area: { type: "Polygon", coordinates: [] } });
+      if (url.includes("boroughs")) return json(land);
+      return json({ files: {} });
+    }),
+  );
   localStorage.clear();
   writes = [];
-  account.current = { enabled: false, session: null, notice: null, authFetch: vi.fn(), setNotice() {}, endRecovery() {} };
+  account.current = {
+    enabled: false,
+    session: null,
+    notice: null,
+    authFetch: vi.fn(),
+    setNotice() {},
+    endRecovery() {},
+  };
 });
 
 afterEach(() => {
@@ -69,6 +85,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.useRealTimers();
+  delete navigator.clipboard; // jsdom has none
   window.history.replaceState(null, "", "/");
 });
 
@@ -107,7 +124,17 @@ const back = async () => {
   await wait(1000);
 };
 const moveMap = (center, zoom) =>
-  act(async () => map.props.onViewChange({ bounds: [[40.5, -74.2], [40.6, -74.1]], center, zoom, first: false }));
+  act(async () =>
+    map.props.onViewChange({
+      bounds: [
+        [40.5, -74.2],
+        [40.6, -74.1],
+      ],
+      center,
+      zoom,
+      first: false,
+    }),
+  );
 
 const mapClick = async (point) => {
   await act(async () => map.props.onMapClick(point));
@@ -118,7 +145,12 @@ const answer = (other) => {
   const usual = fetch.getMockImplementation();
   fetch.mockImplementation(async (url) => (await other(String(url))) ?? usual(url));
 };
-const failure = (status, body, headers) => ({ ok: false, status, headers: new Headers(headers), json: async () => body });
+const failure = (status, body, headers) => ({
+  ok: false,
+  status,
+  headers: new Headers(headers),
+  json: async () => body,
+});
 const failPlaces = () => answer((url) => (url.includes("/api/places") ? failure(503, {}) : undefined));
 const inPark = () => failure(422, { detail: "That's in Central Park." }, { "X-Suggest": "nearest-street" });
 const oldScore = () => screen.queryByText(/^Score 45 out of 100/);
@@ -206,7 +238,9 @@ describe("a shared link's settings", () => {
     requests = [];
     await open(); // a reload: same address, same history entry
     expect(notice()).toBe("Showing shared settings.");
-    expect(placesRequests()[0]).toContain("lat=40.7&lng=-73.9&minutes=15&mode=wheelchair&weights=grocery:3,subway:2,pharmacy:3");
+    expect(placesRequests()[0]).toContain(
+      "lat=40.7&lng=-73.9&minutes=15&mode=wheelchair&weights=grocery:3,subway:2,pharmacy:3",
+    );
   });
 
   it("stay gone after Use mine, also when going back to an older entry", async () => {
@@ -272,7 +306,10 @@ describe("Focus", () => {
       };
     };
     beforeEach(() =>
-      localStorage.setItem("nyc15min.recentSpots", JSON.stringify([{ lat: 40.7081, lng: -74.0109, label: "120 Broadway" }]))
+      localStorage.setItem(
+        "nyc15min.recentSpots",
+        JSON.stringify([{ lat: 40.7081, lng: -74.0109, label: "120 Broadway" }]),
+      ),
     );
 
     it("stays in the box when the server can't be reached", async () => {
@@ -315,7 +352,10 @@ describe("Landmarks", () => {
 describe("Share after midnight", () => {
   it("names the day the score on screen is for", async () => {
     const copied = [];
-    Object.defineProperty(navigator, "clipboard", { value: { writeText: async (t) => copied.push(t) }, configurable: true });
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: async (t) => copied.push(t) },
+      configurable: true,
+    });
     vi.setSystemTime(new Date("2026-12-24T04:58:00Z")); // 11:58 pm on Wednesday in New York
     await open("/?" + SPOT);
     await press("Now");
@@ -420,7 +460,10 @@ describe("wheelchair mode", () => {
 
   it("is in a link only if its box is ticked", async () => {
     const copied = [];
-    Object.defineProperty(navigator, "clipboard", { value: { writeText: async (t) => copied.push(t) }, configurable: true });
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: async (t) => copied.push(t) },
+      configurable: true,
+    });
     own(weightsOf("retiree"), "wheelchair");
     await open(`/?${SPOT}`);
     await press("Share");
@@ -595,9 +638,18 @@ describe("Compare boroughs", () => {
     "staten-island": { blocks: 9847, grocery: 4254, pharmacy: 3800, park: 818 },
   };
   const borough = {
-    meta: { origin: [40.5, -74.2], step: [0.0009, 0.0012], categories: ["grocery", "pharmacy", "park"], outside_park_count: 9847 },
+    meta: {
+      origin: [40.5, -74.2],
+      step: [0.0009, 0.0012],
+      categories: ["grocery", "pharmacy", "park"],
+      outside_park_count: 9847,
+    },
     cells: [],
-    gaps: { grocery: { cells: 4254, best: null }, pharmacy: { cells: 3800, best: null }, park: { cells: 818, best: null } },
+    gaps: {
+      grocery: { cells: 4254, best: null },
+      pharmacy: { cells: 3800, best: null },
+      park: { cells: 818, best: null },
+    },
     parks: [],
     water: [],
   };
@@ -612,12 +664,18 @@ describe("Compare boroughs", () => {
     await wait(1000);
   };
   const rows = () =>
-    [...screen.getByRole("table").querySelectorAll("tbody tr")].map((tr) => [...tr.children].map((td) => td.textContent));
+    [...screen.getByRole("table").querySelectorAll("tbody tr")].map((tr) =>
+      [...tr.children].map((td) => td.textContent),
+    );
 
   // jsdom doesn't open dialogs.
   beforeEach(() => {
-    HTMLDialogElement.prototype.showModal = function () { this.open = true; };
-    HTMLDialogElement.prototype.close = function () { this.open = false; };
+    HTMLDialogElement.prototype.showModal = function () {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close = function () {
+      this.open = false;
+    };
   });
   afterEach(() => {
     delete HTMLDialogElement.prototype.showModal;
@@ -690,7 +748,9 @@ describe("The first screen", () => {
 describe("Compare with a recent spot", () => {
   const LINK = "Compare with a recent spot";
   const table = () =>
-    [...screen.getByRole("table").querySelectorAll("tbody tr")].map((tr) => [...tr.children].map((td) => td.textContent));
+    [...screen.getByRole("table").querySelectorAll("tbody tr")].map((tr) =>
+      [...tr.children].map((td) => td.textContent),
+    );
   const other = () => table()[0][2];
   const compare = () => placesRequests().slice(2); // after the two searches
   const twoSpots = async () => {
@@ -702,8 +762,12 @@ describe("Compare with a recent spot", () => {
 
   // jsdom doesn't open dialogs.
   beforeEach(() => {
-    HTMLDialogElement.prototype.showModal = function () { this.open = true; };
-    HTMLDialogElement.prototype.close = function () { this.open = false; };
+    HTMLDialogElement.prototype.showModal = function () {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close = function () {
+      this.open = false;
+    };
   });
   afterEach(() => {
     delete HTMLDialogElement.prototype.showModal;
@@ -733,7 +797,10 @@ describe("Compare with a recent spot", () => {
     expect(now.get("lat")).toBe("40.75");
     expect(now.get("lng")).toBe("-73.98");
     for (const key of ["minutes", "weights", "at"]) expect(now.get(key)).toBe(was.get(key));
-    expect(table().slice(0, 2)).toEqual([["Score", "45", "45"], ["Groceries", "None · 45", "6\u00a0min · 45"]]);
+    expect(table().slice(0, 2)).toEqual([
+      ["Score", "45", "45"],
+      ["Groceries", "None · 45", "6\u00a0min · 45"],
+    ]);
     expect(screen.getByText("Other spot: 45 out of 100.")).toBeTruthy();
     expect(screen.getAllByText(/^Using: Student needs · Open at 12 pm on Wednesday$/)).toHaveLength(2);
     expect({ address: window.location.href, stored: writes.length, props: map.props.places }).toEqual(before);
@@ -891,7 +958,9 @@ describe("a category with nothing in reach", () => {
     await press("Open settings and categories");
     expect(map.props.sheet).toBe("open");
     await row();
-    expect(screen.getByText("We found no pharmacy within a 15-minute walk, but OpenStreetMap misses some.")).toBeTruthy();
+    expect(
+      screen.getByText("We found no pharmacy within a 15-minute walk, but OpenStreetMap misses some."),
+    ).toBeTruthy();
     await press(BUTTON);
     expect(map.props).toMatchObject({ view: "gaps", gapCategory: "pharmacy", sheet: "peek" });
     expect(map.props.restore.map.center).toEqual([40.7282, -73.7949]);
@@ -909,7 +978,9 @@ describe("a category with nothing in reach", () => {
     cleanup();
     listNearest = () => [{ name: "A place", minutes: 5, status: null }];
     fetch.mockImplementation(async (url) =>
-      json(url.includes("/api/places") ? { amenities, score: score(), mode: "walk", borough: "Queens" } : { files: {} })
+      json(
+        url.includes("/api/places") ? { amenities, score: score(), mode: "walk", borough: "Queens" } : { files: {} },
+      ),
     );
     await open(`/?${SPOT}`);
     await row();
@@ -923,7 +994,9 @@ describe("a category with nothing in reach", () => {
     expect(button()).toBeNull();
     await press("Any time");
     expect(button()).toBeTruthy();
-    answer((url) => (url.includes("/api/places") ? json({ amenities, score: score(), mode: "wheelchair" }) : undefined));
+    answer((url) =>
+      url.includes("/api/places") ? json({ amenities, score: score(), mode: "wheelchair" }) : undefined,
+    );
     await press("Wheelchair");
     expect(button()).toBeNull();
   });
@@ -1258,7 +1331,10 @@ describe("The sheet on a phone", () => {
   });
 
   it("goes back down once an address is picked", async () => {
-    localStorage.setItem("nyc15min.recentSpots", JSON.stringify([{ lat: 40.7081, lng: -74.0109, label: "120 Broadway" }]));
+    localStorage.setItem(
+      "nyc15min.recentSpots",
+      JSON.stringify([{ lat: 40.7081, lng: -74.0109, label: "120 Broadway" }]),
+    );
     await open("/");
     await act(async () => box().focus());
     expect(offset()).toBe("0px");
@@ -1357,7 +1433,7 @@ describe("The still picture of the map", () => {
       fireEvent(document.body, new Event(type, { bubbles: true }));
       await wait(0);
       expect(map.props).not.toBeNull();
-    }
+    },
   );
 
   it("starts the live map on Back", async () => {
@@ -1383,7 +1459,7 @@ describe("The still picture of the map", () => {
       await open(address);
       expect(picture()).toBeNull();
       expect(map.props).not.toBeNull();
-    }
+    },
   );
 
   it("is there for a link with only shared settings", async () => {
@@ -1467,7 +1543,9 @@ describe("an answer that can't be read (F10 in chaos/FAULTS.md)", () => {
     await wait(1000);
     expect(screen.queryByText("The panel stopped working")).toBeNull();
     expect(screen.getByRole("alert").textContent).toMatch(/our side/);
-    answer((url) => (url.includes("/api/places") ? json({ amenities, score: score(), mode: "walk", borough: "Queens" }) : undefined));
+    answer((url) =>
+      url.includes("/api/places") ? json({ amenities, score: score(), mode: "walk", borough: "Queens" }) : undefined,
+    );
     await press("Try again");
     expect(oldScore()).not.toBeNull();
   });

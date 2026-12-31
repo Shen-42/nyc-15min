@@ -25,7 +25,20 @@ export function useMapEvent(type, handler) {
 // where the map's edge would cut it off. Markers with a tooltip catch
 // their clicks, so clicking one doesn't search from there; the others let
 // clicks through to the map. With tooltipStays, the text shows from the start and stays.
-export default function MapMarker({ position, className, html, size, tooltip, tooltipOffset = 12, tooltipStays = false, onTop = false }) {
+/**
+ * @param {{ position: number[], className: string, html: string, size: number, tooltip?: string,
+ *   tooltipOffset?: number, tooltipStays?: boolean, onTop?: boolean }} props
+ */
+export default function MapMarker({
+  position,
+  className,
+  html,
+  size,
+  tooltip,
+  tooltipOffset = 12,
+  tooltipStays = false,
+  onTop = false,
+}) {
   const map = useMap();
   const [lat, lng] = position;
   useEffect(() => {
@@ -33,7 +46,7 @@ export default function MapMarker({ position, className, html, size, tooltip, to
     el.className = className;
     el.innerHTML = html;
     el.style.width = el.style.height = `${size}px`;
-    if (onTop) el.style.zIndex = 1;
+    if (onTop) el.style.zIndex = "1";
     const marker = new Marker({ element: el }).setLngLat([lng, lat]).addTo(map);
 
     let tip = null;
@@ -45,8 +58,16 @@ export default function MapMarker({ position, className, html, size, tooltip, to
       const box = map.getContainer().getBoundingClientRect();
       const corner = map.getContainer().querySelector(".maplibregl-ctrl-top-left").getBoundingClientRect();
       const phone = window.matchMedia("(max-width: 767px)").matches;
-      const padding = phone ? { top: corner.bottom - box.top } : { top: corner.top - box.top, left: corner.right - box.left };
-      tip = new Popup({ closeButton: false, closeOnClick: false, offset: tooltipOffset, padding, className: "place-tooltip" })
+      const padding = phone
+        ? { top: corner.bottom - box.top }
+        : { top: corner.top - box.top, left: corner.right - box.left };
+      tip = new Popup({
+        closeButton: false,
+        closeOnClick: false,
+        offset: tooltipOffset,
+        padding,
+        className: "place-tooltip",
+      })
         .setLngLat([lng, lat])
         .setText(tooltip)
         .addTo(map);

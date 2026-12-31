@@ -37,6 +37,10 @@ const covers = (outer, inner) =>
 // it or zooms in two levels or more (when it would start to look soft).
 // During a zoom the map stretches the image that's there, so there's never
 // an empty map while the new one is drawn.
+/**
+ * @param {{ land: any, cells: any, meta: any, blank: any, fill?: boolean, valueFor: (cell: any) => number | null,
+ *   colorFor: (value: number) => number[] | null, sigma: number, opacity?: number }} props
+ */
 export default function GridLayer({ land, cells, meta, blank, fill, valueFor, colorFor, sigma, opacity = 0.8 }) {
   const map = useMap();
   // The area and zoom of the image on the map, or null before the first one.
@@ -50,7 +54,7 @@ export default function GridLayer({ land, cells, meta, blank, fill, valueFor, co
   useMapEvent("moveend", () => {
     const view = viewOf(map);
     setDrawn((current) =>
-      current && covers(current, view) && view.zoom < current.zoom + 2 ? current : { ...padded(view), zoom: view.zoom }
+      current && covers(current, view) && view.zoom < current.zoom + 2 ? current : { ...padded(view), zoom: view.zoom },
     );
   });
 
@@ -77,7 +81,7 @@ export default function GridLayer({ land, cells, meta, blank, fill, valueFor, co
       });
       map.addLayer(
         { id, type: "raster", source: id, paint: { "raster-opacity": opacity, "raster-fade-duration": 0 } },
-        "outside-mask"
+        "outside-mask",
       );
       shown.current = id;
     }
@@ -90,7 +94,7 @@ export default function GridLayer({ land, cells, meta, blank, fill, valueFor, co
       if (shown.current) removeImage(map, shown.current);
       shown.current = null;
     },
-    [map]
+    [map],
   );
 
   return null;
