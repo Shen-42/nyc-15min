@@ -28,7 +28,7 @@ from shapely.geometry import Point
 from shapely.ops import unary_union
 
 import accounts
-from amenities import PlaceIndex, load_amenities, reachable_amenities
+from amenities import PlaceIndex, load_amenities
 from body_limit import BodyLimit
 from graph import WalkGraph
 from grid import Grid
@@ -664,7 +664,7 @@ def places(
         raise HTTPException(status_code=422, detail=str(err))
     timer = StepTimer()
     start, gap_m, budget, times = plan_walk(request, "places", lat, lng, minutes, timer, mode)
-    reached = reachable_amenities(places_index, times, minutes - budget)
+    reached = places_index.reachable(times, minutes - budget)
     if at_time:
         for place in reached:
             place["status"] = status_at(amenity_by_id[place["id"]], at_time)

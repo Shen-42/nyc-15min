@@ -138,13 +138,13 @@ needs_data = pytest.mark.skipif(
 
 
 def score_at(lat, lng):
-    from amenities import load_amenities, reachable_amenities
+    from amenities import PlaceIndex, load_amenities
     from graph import WalkGraph
 
     graph = WalkGraph.from_file(DATA / "walk_graph.npz")
     places = load_amenities(DATA / "amenities.json")
     start, _ = graph.nearest_node(lat, lng)
-    return score_walk(reachable_amenities(places, graph.reachable_within(start, 15)))
+    return score_walk(PlaceIndex(places).reachable(graph.reachable_within(start, 15)))
 
 
 @needs_data
