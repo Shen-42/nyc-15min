@@ -51,8 +51,7 @@ AMENITIES_FILE = Path(__file__).parent / "data" / "amenities.json"
 RAMPS_FILE = Path(__file__).parent / "data" / "ramps.json"
 DATA_DIR = Path(__file__).parent / "data"
 PARKS_FILE = Path(__file__).parent / "data" / "parks.json"
-# Names the map data release in use (scripts/get_data.py). Missing when
-# running on data built locally.
+# Names the map data release in use (scripts/get_data.py).
 RELEASE_FILE = Path(__file__).parent / "data-release.json"
 DATA_RELEASE = json.loads(RELEASE_FILE.read_text())["tag"] if RELEASE_FILE.exists() else None
 

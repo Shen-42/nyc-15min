@@ -388,7 +388,6 @@ export default function CityMap({
       style: STYLE_URL,
       // Where a link or an early search says, or Manhattan. Only read once.
       center: lngLat(start.point ?? CITY_CENTER),
-      // MapLibre's zoom levels are one less than Leaflet's for the same view.
       zoom: start.point ? 14 : CITY_ZOOM,
       minZoom: MIN_ZOOM,
       maxZoom: MAX_ZOOM,

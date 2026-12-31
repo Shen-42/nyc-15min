@@ -6,8 +6,8 @@ key. Row-level security is on with no policies, so only this server can read
 or write them; the browser's public key can't. Ownership is enforced here:
 every query is filtered by the signed-in user's id.
 
-MemoryStore keeps the same data in dicts, for tests and for running the
-site locally without a Supabase project.
+MemoryStore keeps the same data in dicts, for tests. Without a Supabase
+project, the account routes answer 503 (accounts.py).
 """
 
 import uuid

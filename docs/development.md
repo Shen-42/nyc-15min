@@ -150,7 +150,7 @@ Two outlines of the city are in git, since they barely change, with copies for t
 
 If you change one, the script writes the site's copy too; check that both changed. After changing `boroughs.json`, also update the boroughs' boxes in `client/src/data/city.js`; a site test fails until they match.
 
-The site is built in two parts, so that searching works before the map arrives: the main script, and the map (`CityMap.jsx` and MapLibre), which starts downloading at once but separately. Nothing that `App.jsx` or the panel imports may import `maplibre-gl`, or it all goes back into the main script. `boroughs.json` is downloaded only when the score map or gap finder first opens.
+The site is built in two parts, so that searching works before the map arrives: the main script, and the map (`CityMap.jsx` and MapLibre), a separate download. The browser fetches it once the still picture of the map has loaded, and runs it from the visitor's first action, or at once for a link that needs the live map. Nothing that `App.jsx` or the panel imports may import `maplibre-gl`, or it all goes back into the main script. `boroughs.json` is downloaded only when the score map or gap finder first opens.
 
 ## Tests
 
