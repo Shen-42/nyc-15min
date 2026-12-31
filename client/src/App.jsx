@@ -230,7 +230,7 @@ export default function App() {
   useEffect(() => {
     checkHealth();
     return () => clearTimeout(healthTimer.current);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
 
   // Remember the visitor's own needs and way of getting around. Apart from
   // the re-scoring below, so changing a shared link's settings saves nothing.
