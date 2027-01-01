@@ -4,3 +4,5 @@
 pytest>=9.2.0
 pytest-xdist>=3.9.0
 pytest-randomly>=5.1.0
+# To test how osm_source.py cuts out its part of the extract.
+osmium>=4.4.0

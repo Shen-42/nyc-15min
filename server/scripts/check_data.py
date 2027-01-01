@@ -6,7 +6,11 @@
 --compare fails (exit code 1) if any count shrank by more than MAX_DROP, or
 fell below its floor. A sharp drop usually means a download came back
 incomplete, and committing it would quietly break the live site.
-It also writes a results table to the GitHub Actions run summary.
+It also fails if a river or bay mapped as an area is gone or lost that much of
+it. One big bay covers a large share of the city's water, and no count shows
+that it's missing. The Hudson, the East River, and Jamaica Bay are mapped only
+as a line or a point, so for those it fails if the name is gone.
+It writes a results table to the GitHub Actions run summary.
 """
 
 import argparse
@@ -29,6 +33,16 @@ FLOORS = {
     "lakes and ponds": 30,
     "grid cells": 60_000,  # about 71,000 squares of 100 m on land, near a street
 }
+
+# Named water smaller than this can go: renaming a cove in a park shouldn't
+# stop the refresh.
+MIN_WATER_KM2 = 0.1
+# About 111 km per degree of latitude and 84 km per degree of longitude in New York.
+KM2_PER_SQ_DEGREE = 111 * 84
+
+# Big waters without an outline, only a line or a label point. They must be
+# there, whatever was there before.
+MUST_BE_NAMED = ["Hudson River", "East River", "Jamaica Bay"]
 
 LABELS = {
     "grocery": "groceries",
@@ -65,6 +79,24 @@ def current_counts():
     return counts
 
 
+def named_water():
+    """{name: km²} of the rivers, bays, and straits mapped as areas, which the
+    site names a click on the water after."""
+    from shapely.geometry import shape
+
+    sizes = Counter()
+    for item in json.loads((DATA / "waterways.json").read_text()):
+        if item["kind"] == "area":
+            sizes[item["name"]] += shape(item["geometry"]).area * KM2_PER_SQ_DEGREE
+    return dict(sizes)
+
+
+def missing_names():
+    """The waters in MUST_BE_NAMED that the site no longer knows."""
+    names = {item["name"] for item in json.loads((DATA / "waterways.json").read_text())}
+    return [name for name in MUST_BE_NAMED if name not in names]
+
+
 def write_summary(lines):
     print("\n".join(lines))
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
@@ -73,7 +105,7 @@ def write_summary(lines):
             f.write("\n".join(lines) + "\n")
 
 
-def compare(before):
+def compare(before, water_before):
     after = current_counts()
     problems = []
     lines = ["## Data refresh check", "", "| Data | Before | After | Change | |", "| --- | ---: | ---: | ---: | --- |"]
@@ -88,6 +120,20 @@ def compare(before):
             problems.append(f"{name} is {new}, below the floor of {FLOORS[name]}")
             ok = False
         lines.append(f"| {name} | {old if old is not None else '–'} | {new} | {change} | {'ok' if ok else 'FAILED'} |")
+
+    water = named_water()
+    shrunk = [name for name, km2 in water_before.items()
+              if km2 >= MIN_WATER_KM2 and water.get(name, 0) < km2 * (1 - MAX_DROP)]
+    for name in shrunk:
+        problems.append(f"{name} went from {water_before[name]:.1f} to {water.get(name, 0):.1f} km²")
+    change = f"{len(water) - len(water_before):+}"
+    lines.append(f"| named water areas | {len(water_before)} | {len(water)} | {change} | {'FAILED' if shrunk else 'ok'} |")
+
+    missing = missing_names()
+    for name in missing:
+        problems.append(f"{name} is missing")
+    there, state = len(MUST_BE_NAMED) - len(missing), "FAILED" if missing else "ok"
+    lines.append(f"| {', '.join(MUST_BE_NAMED)} | {len(MUST_BE_NAMED)} | {there} | {-len(missing):+} | {state} |")
 
     lines.append("")
     if problems:
@@ -106,10 +152,11 @@ def main():
     args = parser.parse_args()
 
     if args.snapshot:
-        Path(args.snapshot).write_text(json.dumps(current_counts(), indent=2))
+        Path(args.snapshot).write_text(json.dumps({"counts": current_counts(), "water": named_water()}, indent=2))
         print(f"Saved counts to {args.snapshot}")
         return
-    ok = compare(json.loads(Path(args.compare).read_text()))
+    before = json.loads(Path(args.compare).read_text())
+    ok = compare(before["counts"], before["water"])
     sys.exit(0 if ok else 1)
 
 

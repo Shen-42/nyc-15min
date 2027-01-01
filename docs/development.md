@@ -122,7 +122,11 @@ Run it by hand from the repo's **Actions** tab under **Refresh map data**, choos
 | places and grid | lakes, places, park and other outlines, grid | streets, curb ramps | 1 to 4 hours |
 | grid only | grid | everything else | about 5 minutes |
 
+The data check also stops a refresh in which a named river or bay that OpenStreetMap maps as an area, of 0.1 km² or more, is gone or lost more than 15% of it. No count shows that, and clicks on the water there would get the wrong name. The Hudson, the East River, and Jamaica Bay are mapped only as a line or a point, so for those it checks that the name is still there. Other water without an outline isn't checked.
+
 **Grid only** is for changes to `build_grid.py`; **places and grid** for changes to what counts as a place or as land where nobody lives (`osm_places.py`, `build_amenities.py`).
+
+To try a refresh without publishing anything, tick **Dry run**. It builds the data, runs the data check and the tests, and writes each script's time and peak memory to the run's summary page. The data is at the bottom of that page for 5 days, as `map-data`. It runs as its own job, whose token can only read the repo, so it can't make a release, push, or delete an old release. Without that tick, a run from any branch publishes its data, if it changed, and pushes that branch to main.
 
 To rebuild by hand:
 
@@ -142,6 +146,14 @@ The city is downloaded in pieces of at most 50 km², 48 requests for the streets
 ```bash
 OVERPASS_URL=https://overpass.kumi.systems/api python scripts/build_water.py
 ```
+
+There's a second way that doesn't need Overpass: Geofabrik's daily file of New York State, about 500 MB. Set `OSM_SOURCE=extract` for `build_graph.py`, `build_water.py`, and `build_amenities.py`, or choose **extract** when running **Refresh map data**:
+
+```bash
+OSM_SOURCE=extract python scripts/build_graph.py
+```
+
+`build_water.py` also downloads New Jersey's and Connecticut's files, about 390 MB, because part of the shore of New York's big bays is only in those. With the files downloaded, the three scripts take about 5 minutes and up to 6.6 GB of memory (`server/scripts/osm_source.py`). The files stay in `server/cache/`; delete all three together to get newer ones. On GitHub they're downloaded again for each attempt instead, since they'd take about 890 MB of its 10 GB cache.
 
 Two outlines of the city are in git, since they barely change, with copies for the site in `client/src/data/`:
 
