@@ -1,8 +1,8 @@
 """One OpenStreetMap download for every place and lake the data scripts need (card 15).
 
 build_amenities.py and build_water.py both call download(). For the whole
-city, one request per category would be 40 pieces each (see
-overpass.py); asking for every tag at once needs 40 in all. The two scripts
+city, one request per category would be 15 pieces each (see
+overpass.py); asking for every tag at once needs 15 in all. The two scripts
 send the identical request, so the second one reads the first one's answer
 from ./cache.
 """
@@ -45,7 +45,8 @@ def has_tag(row, key, values):
 def download(land):
     """Every matching place and lake in the city, as OSMnx's GeoDataFrame."""
     area = land.buffer(EDGE_DEGREES).simplify(SIMPLIFY_DEGREES)
-    features = overpass.download("places and water", lambda: ox.features_from_polygon(area, tags=TAGS))
+    features = overpass.download("places and water", lambda: ox.features_from_polygon(area, tags=TAGS),
+                                 piece_m2=overpass.PLACES_PIECE_M2)
     # A place on the line between two download pieces comes back from both.
     # Keep one, or it's saved twice and the map draws two markers for it.
     return features[~features.index.duplicated()]

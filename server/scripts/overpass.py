@@ -7,8 +7,9 @@ a request up to RETRIES times, waiting 30 s, then 1, 2, 4, and 5 minutes,
 and rotates through the servers.
 
 The whole city is too big for one request (card 15), so OSMnx splits each
-area into pieces of at most MAX_PIECE_M2 and requests them one by one. A
-retry only requests the pieces not yet saved in ./cache.
+area into pieces of at most MAX_PIECE_M2 (bigger for places and for small
+answers, see below) and requests them one by one. A retry only requests the
+pieces not yet saved in ./cache.
 
 Which servers, in order:
 - OVERPASS_URLS: a comma-separated list, if set. The refresh job sets it from
@@ -35,6 +36,10 @@ RETRIES = 20
 # OSMnx's default is 2,500 km², which puts a whole borough in one request.
 # Requests that big time out on busy servers; 50 km² ones finish.
 MAX_PIECE_M2 = 50_000_000
+# For places and lakes: 15 pieces for the whole city, not 40. Their answers
+# are smaller than the streets' but take the server longer (16 s against 11,
+# the medians from maps.mail.ru on Jan 1), so not LIGHT_PIECE_M2.
+PLACES_PIECE_M2 = 150_000_000
 # For downloads with small answers: 8 or 9 pieces for the whole city.
 LIGHT_PIECE_M2 = 500_000_000
 
