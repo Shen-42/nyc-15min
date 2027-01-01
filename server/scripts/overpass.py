@@ -1,10 +1,15 @@
 """Shared Overpass setup for the download scripts: server choice, retries,
 and the five boroughs to download.
 
-Public Overpass servers are often busy and answer 502 "at capacity", asking
-callers to retry with exponential backoff. download() does that: it retries
-a request up to RETRIES times, waiting 30 s, then 1, 2, 4, and 5 minutes,
-and rotates through the servers.
+Public Overpass servers are often busy and answer 429, 502 or 504, asking
+callers to retry with exponential backoff. download() does that: after a
+failure it asks the next server, at once unless that one failed a moment ago
+too. Each server is left alone for 30 s after it failed, then for 1, 2, 4,
+and 5 minutes as all of them keep failing, and for 30 s again once a new
+piece was saved. It gives up after RETRIES failures in a row without one.
+
+A server that runs out of time or memory answers 200 with a "remark" and
+only part of the data. That counts as a failure too (check_answer()).
 
 The whole city is too big for one request (card 15), so OSMnx splits each
 area into pieces of at most MAX_PIECE_M2 and requests them one by one. A
@@ -20,8 +25,11 @@ Which servers, in order:
   https://wiki.openstreetmap.org/wiki/Overpass_API
 """
 
+import math
 import os
 import time
+from itertools import count
+from pathlib import Path
 
 import osmnx as ox
 
@@ -30,7 +38,8 @@ import osmnx as ox
 # stopped answering in 2026.
 SERVERS = ["https://overpass-api.de/api", "https://maps.mail.ru/osm/tools/overpass/api"]
 # Each try re-requests only the pieces not yet cached, so tries are cheap.
-# With the whole city, a few pieces fail on most runs.
+# Only failures in a row without a new piece count: on Jan 1, one download
+# of 40 pieces got 19 busy answers and a refused connection.
 RETRIES = 20
 # OSMnx's default is 2,500 km², which puts a whole borough in one request.
 # Requests that big time out on busy servers; 50 km² ones finish.
@@ -49,6 +58,7 @@ BOROUGHS = {
 }
 FIRST_WAIT_S = 30
 MAX_WAIT_S = 300
+failed_at = {}  # when each server last failed, kept from one download to the next
 
 
 def configure():
@@ -61,7 +71,30 @@ def configure():
     # Give each request up to 5 minutes.
     ox.settings.requests_timeout = 300
     ox.settings.max_query_area_size = MAX_PIECE_M2
+    # Look at each answer before OSMnx does.
+    ox.settings.requests_kwargs = {"hooks": {"response": check_answer}}
     share_cache_across_servers(servers())
+
+
+class BadAnswer(Exception):
+    """An Overpass server answered, but without the data."""
+
+
+def check_answer(response, *args, **kwargs):
+    """Raise if an Overpass answer isn't the whole data, so download() retries it.
+
+    Left alone, OSMnx waits 55 s after a busy answer (429, 502, 504) and asks
+    the same server again, with no limit. An answer with a "remark" it logs
+    and uses, and the piece is missing from the map."""
+    if not response.url.endswith("/interpreter"):
+        return  # not Overpass: OSMnx looks up the boroughs with these settings too
+    if response.is_redirect:
+        return  # requests follows it, and the real answer comes here next
+    if not response.ok:
+        raise BadAnswer(f"{response.status_code} {response.reason}")
+    answer = response.json()
+    if "remark" in answer:
+        raise BadAnswer(f"remark: {answer['remark']}")
 
 
 def share_cache_across_servers(server_list):
@@ -98,8 +131,17 @@ def servers():
     return [chosen] if chosen else SERVERS
 
 
+def saved_pieces():
+    return len(list(Path(ox.settings.cache_folder).glob("*.json")))
+
+
+def wait_for(server, rest_s):
+    """Seconds until rest_s have passed since this server last failed."""
+    return math.ceil(max(0, failed_at.get(server, -math.inf) + rest_s - time.monotonic()))
+
+
 def download(label, fetch, piece_m2=None):
-    """Run fetch() (an OSMnx download), retrying with growing waits if the server fails.
+    """Run fetch() (an OSMnx download), moving to the next server when one fails.
 
     piece_m2: split the area into pieces of at most this size instead of
     MAX_PIECE_M2. Small answers (the coastline, river names) can come in a
@@ -113,18 +155,28 @@ def download(label, fetch, piece_m2=None):
         finally:
             ox.settings.max_query_area_size = before
     choices = servers()
-    for attempt in range(RETRIES):
-        ox.settings.overpass_url = choices[attempt % len(choices)]
+    saved = saved_pieces()
+    failures = 0  # in a row, without a new piece
+    time.sleep(wait_for(choices[0], FIRST_WAIT_S))
+    for turn in count():
+        server = ox.settings.overpass_url = choices[turn % len(choices)]
         try:
             return fetch()
         except Exception as err:
             # "Nothing matched" is an answer, not a server failure.
             if type(err).__name__ == "InsufficientResponseError":
                 raise
-            if attempt == RETRIES - 1:
+            before, saved = saved, saved_pieces()
+            failures = 1 if saved > before else failures + 1
+            if failures == RETRIES:
                 raise
-            wait = min(FIRST_WAIT_S * 2**attempt, MAX_WAIT_S)
-            host = ox.settings.overpass_url.split("/")[2]  # host only: the path may hold a key
-            print(f"{label}: {host} failed ({type(err).__name__}). "
-                  f"Try {attempt + 2} of {RETRIES} in {wait} s.")
+            failed_at[server] = time.monotonic()
+            rounds = failures // len(choices)  # times every server has failed
+            rest_s = min(FIRST_WAIT_S * 2**max(rounds - 1, 0), MAX_WAIT_S)
+            wait = wait_for(choices[(turn + 1) % len(choices)], rest_s)
+            host = server.split("/")[2]  # host only: the path may hold a key
+            # Other errors' text can hold the whole address.
+            reason = err if isinstance(err, BadAnswer) else type(err).__name__
+            print(f"{label}: {host} failed ({reason}). "
+                  f"Try {failures + 1} of {RETRIES} {f'in {wait} s' if wait else 'now'}.")
             time.sleep(wait)
