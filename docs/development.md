@@ -126,6 +126,8 @@ The data check also stops a refresh in which a named river or bay that OpenStree
 
 **Grid only** is for changes to `build_grid.py`; **places and grid** for changes to what counts as a place or as land where nobody lives (`osm_places.py`, `build_amenities.py`).
 
+To try a refresh without publishing anything, tick **Dry run**. It builds the data, runs the data check and the tests, and writes each script's time and peak memory to the run's summary page. The data is at the bottom of that page for 5 days, as `map-data`. It runs as its own job, whose token can only read the repo, so it can't make a release, push, or delete an old release. Without that tick, a run from any branch publishes its data, if it changed, and pushes that branch to main.
+
 To rebuild by hand:
 
 ```bash

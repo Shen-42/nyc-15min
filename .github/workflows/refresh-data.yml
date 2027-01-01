@@ -12,6 +12,7 @@
 #   grid only        the grid, from the release's data: about 5 minutes
 # "Where OpenStreetMap data comes from" is Overpass, unless you pick extract:
 # Geofabrik's daily files of New York and two neighbors (see server/scripts/osm_source.py).
+# "Dry run" builds and checks the data, and publishes nothing.
 name: Refresh map data
 
 on:
@@ -29,53 +30,70 @@ on:
         type: choice
         options: [overpass, extract]
         default: overpass
+      dry_run:
+        description: "Dry run: build and check the data, but publish nothing"
+        type: boolean
+        default: false
 
 permissions:
-  contents: write # to create the release and commit data-release.json
+  contents: read
+
+defaults:
+  run:
+    working-directory: server
+
+env:
+  # Optional repo secret: Overpass servers to try, comma-separated, e.g. a
+  # NextGIS server with a free key first. Empty means the public defaults
+  # in server/scripts/overpass.py.
+  OVERPASS_URLS: ${{ secrets.OVERPASS_URLS }}
+  # The monthly run has no inputs, so it rebuilds everything.
+  SCOPE: ${{ inputs.scope || 'everything' }}
+  # And from Overpass. The scripts read this (server/scripts/osm_source.py).
+  OSM_SOURCE: ${{ inputs.source || 'overpass' }}
 
 jobs:
+  # The dry run below repeats this job's steps up to the tests, by their "&" names.
   refresh:
+    if: ${{ !inputs.dry_run }}
+    permissions:
+      contents: write # to create the release and commit data-release.json
     # Pinned so the move of ubuntu-latest to Ubuntu 26 can't change things unexpectedly.
     runs-on: ubuntu-24.04
     # The city's walking graph takes up to 2 hours from public Overpass
     # servers. GitHub stops a job at 6 hours.
     timeout-minutes: 330
-    defaults:
-      run:
-        working-directory: server
     env:
-      # Optional repo secret: Overpass servers to try, comma-separated, e.g. a
-      # NextGIS server with a free key first. Empty means the public defaults
-      # in server/scripts/overpass.py.
-      OVERPASS_URLS: ${{ secrets.OVERPASS_URLS }}
-      # The monthly run has no inputs, so it rebuilds everything.
-      SCOPE: ${{ inputs.scope || 'everything' }}
-      # And from Overpass. The scripts read this (server/scripts/osm_source.py).
-      OSM_SOURCE: ${{ inputs.source || 'overpass' }}
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v7
+      - &checkout
+        uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v7
+      - &python
+        uses: actions/setup-python@v7
         with:
           python-version: "3.14"
           # With the extract, nothing goes into GitHub's cache (see below).
           cache: ${{ env.OSM_SOURCE == 'overpass' && 'pip' || '' }}
           cache-dependency-path: server/requirements*.txt
 
-      - name: Install
+      - &install
+        name: Install
         run: pip install -r requirements-test.txt -r requirements-build.txt
 
-      - name: Get the current data
+      - &current-data
+        name: Get the current data
         run: python scripts/get_data.py
 
-      - name: Save current counts
+      - &counts
+        name: Save current counts
         run: python scripts/check_data.py --snapshot "$RUNNER_TEMP/before.json"
 
       # Overpass answers saved by an earlier try of this same run, so "Re-run
       # failed jobs" picks up where it stopped instead of starting over. Not
       # the extract: it's about 890 MB of GitHub's 10 GB, and quick to download again.
-      - name: Restore this run's downloads
+      - &restore
+        name: Restore this run's downloads
         if: env.SCOPE != 'grid only' && env.OSM_SOURCE == 'overpass'
         uses: actions/cache/restore@v6
         with:
@@ -92,22 +110,27 @@ jobs:
       # what was saved. On Nov 9 the job ran out of time mid-download and the
       # downloads were lost. The graph and the lakes share one limit, since
       # either can be the slow one.
-      - name: Download the walking graph (if rebuilding everything), lakes and ponds
+      #
+      # $MEASURE is empty, except in a dry run.
+      - &streets-and-water
+        name: Download the walking graph (if rebuilding everything), lakes and ponds
         if: env.SCOPE != 'grid only'
         timeout-minutes: 260
         run: |
           if [ "$SCOPE" = everything ]; then
-            python scripts/build_graph.py
+            $MEASURE python scripts/build_graph.py
           fi
-          python scripts/build_water.py
+          $MEASURE python scripts/build_water.py
 
       # Same download as the lakes (scripts/osm_places.py), so mostly from the cache.
-      - name: Download places
+      - &places
+        name: Download places
         if: env.SCOPE != 'grid only'
         timeout-minutes: 30
-        run: python scripts/build_amenities.py
+        run: $MEASURE python scripts/build_amenities.py
 
-      - name: Save this run's downloads
+      - &save
+        name: Save this run's downloads
         if: always() && env.SCOPE != 'grid only' && env.OSM_SOURCE == 'overpass'
         uses: actions/cache/save@v6
         with:
@@ -115,19 +138,23 @@ jobs:
           key: overpass-${{ github.run_id }}-${{ github.run_attempt }}
 
       # NYC Open Data, not Overpass. Needs the new graph's street corners.
-      - name: Download curb ramps
+      - &ramps
+        name: Download curb ramps
         if: env.SCOPE == 'everything'
-        run: python scripts/build_ramps.py
+        run: $MEASURE python scripts/build_ramps.py
 
       # The background job for cards 12 and 15: score every 100 m of the city
       # with the new data and find the gaps in each borough. About 3 minutes.
-      - name: Score the city grid
-        run: python scripts/build_grid.py
+      - &grid
+        name: Score the city grid
+        run: $MEASURE python scripts/build_grid.py
 
-      - name: Check the new data
+      - &check
+        name: Check the new data
         run: python scripts/check_data.py --compare "$RUNNER_TEMP/before.json"
 
-      - name: Run the server's tests
+      - &tests
+        name: Run the server's tests
         run: pytest
 
       - name: Publish the data and commit data-release.json
@@ -200,3 +227,39 @@ jobs:
           gh release list --limit 100 --json tagName --jq '.[].tagName' \
             | grep '^data-' | tail -n +4 \
             | xargs -r -n 1 gh release delete --cleanup-tag --yes
+
+  # The same build, with a token that can only read. So it can't publish a
+  # release, push, or delete anything, whatever the steps do.
+  dry-run:
+    if: inputs.dry_run
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    env:
+      MEASURE: ../.github/measure
+    steps:
+      - *checkout
+      - *python
+      - *install
+      - *current-data
+      - *counts
+      - *restore
+      - *streets-and-water
+      - *places
+      - *save
+      - *ramps
+      - *grid
+      - name: Keep the data for a few days
+        uses: actions/upload-artifact@v7
+        with:
+          name: map-data
+          path: server/data
+          retention-days: 5
+      - *check
+      - *tests
+      - name: Write the time and memory to the run summary
+        if: always()
+        run: |
+          $MEASURE
+          echo "This was a dry run. Nothing was published." >> "$GITHUB_STEP_SUMMARY"
