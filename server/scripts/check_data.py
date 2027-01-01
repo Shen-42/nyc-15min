@@ -8,8 +8,8 @@ fell below its floor. A sharp drop usually means a download came back
 incomplete, and committing it would quietly break the live site.
 It also fails if a river or bay mapped as an area is gone or lost that much of
 it. One big bay covers a large share of the city's water, and no count shows
-that it's missing. Water mapped only as a line or a point, like the Hudson,
-the East River, and Jamaica Bay, isn't checked.
+that it's missing. The Hudson, the East River, and Jamaica Bay are mapped only
+as a line or a point, so for those it fails if the name is gone.
 It writes a results table to the GitHub Actions run summary.
 """
 
@@ -39,6 +39,10 @@ FLOORS = {
 MIN_WATER_KM2 = 0.1
 # About 111 km per degree of latitude and 84 km per degree of longitude in New York.
 KM2_PER_SQ_DEGREE = 111 * 84
+
+# Big waters without an outline, only a line or a label point. They must be
+# there, whatever was there before.
+MUST_BE_NAMED = ["Hudson River", "East River", "Jamaica Bay"]
 
 LABELS = {
     "grocery": "groceries",
@@ -87,6 +91,12 @@ def named_water():
     return dict(sizes)
 
 
+def missing_names():
+    """The waters in MUST_BE_NAMED that the site no longer knows."""
+    names = {item["name"] for item in json.loads((DATA / "waterways.json").read_text())}
+    return [name for name in MUST_BE_NAMED if name not in names]
+
+
 def write_summary(lines):
     print("\n".join(lines))
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
@@ -118,6 +128,12 @@ def compare(before, water_before):
         problems.append(f"{name} went from {water_before[name]:.1f} to {water.get(name, 0):.1f} km²")
     change = f"{len(water) - len(water_before):+}"
     lines.append(f"| named water areas | {len(water_before)} | {len(water)} | {change} | {'FAILED' if shrunk else 'ok'} |")
+
+    missing = missing_names()
+    for name in missing:
+        problems.append(f"{name} is missing")
+    there, state = len(MUST_BE_NAMED) - len(missing), "FAILED" if missing else "ok"
+    lines.append(f"| {', '.join(MUST_BE_NAMED)} | {len(MUST_BE_NAMED)} | {there} | {-len(missing):+} | {state} |")
 
     lines.append("")
     if problems:

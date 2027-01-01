@@ -122,7 +122,7 @@ Run it by hand from the repo's **Actions** tab under **Refresh map data**, choos
 | places and grid | lakes, places, park and other outlines, grid | streets, curb ramps | 1 to 4 hours |
 | grid only | grid | everything else | about 5 minutes |
 
-The data check also stops a refresh in which a named river or bay that OpenStreetMap maps as an area, of 0.1 km² or more, is gone or lost more than 15% of it. No count shows that, and clicks on the water there would get the wrong name. It doesn't check water mapped only as a line or a point, like the Hudson, the East River, and Jamaica Bay.
+The data check also stops a refresh in which a named river or bay that OpenStreetMap maps as an area, of 0.1 km² or more, is gone or lost more than 15% of it. No count shows that, and clicks on the water there would get the wrong name. The Hudson, the East River, and Jamaica Bay are mapped only as a line or a point, so for those it checks that the name is still there. Other water without an outline isn't checked.
 
 **Grid only** is for changes to `build_grid.py`; **places and grid** for changes to what counts as a place or as land where nobody lives (`osm_places.py`, `build_amenities.py`).
 

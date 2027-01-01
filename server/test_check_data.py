@@ -24,8 +24,12 @@ def check(tmp_path, monkeypatch):
     monkeypatch.setattr(check_data, "current_counts", lambda: {"parks": 10})
     monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
 
-    def save(areas):
+    def save(areas, without=None):
         items = [{"name": name, "kind": "area", "geometry": mapping(shape)} for name, shape in areas]
+        items += [{"name": name, "kind": "river", "geometry": mapping(RIVER_LINE)}
+                  for name in ("Hudson River", "East River", "East River") if name != without]
+        if without != "Jamaica Bay":
+            items.append({"name": "Jamaica Bay", "kind": "label", "geometry": mapping(BAY.centroid)})
         # A bay's label point or a river's line isn't an outline.
         items.append({"name": "Upper Bay", "kind": "channel", "geometry": mapping(RIVER_LINE)})
         (tmp_path / "waterways.json").write_text(json.dumps(items))
@@ -34,10 +38,10 @@ def check(tmp_path, monkeypatch):
         monkeypatch.setattr(sys, "argv", ["check_data.py", *args])
         check_data.main()
 
-    def before_and_after(before, after):
+    def before_and_after(before, after, without=None):
         save(before)
         run("--snapshot", str(tmp_path / "before.json"))
-        save(after)
+        save(after, without)
         with pytest.raises(SystemExit) as end:
             run("--compare", str(tmp_path / "before.json"))
         return end.value.code
@@ -69,3 +73,9 @@ def test_a_bay_in_two_pieces_counts_as_one(check):
 
 def test_a_new_bay_or_a_lost_cove_passes(check):
     assert check([("Upper Bay", BAY), ("Cove", COVE)], [("Upper Bay", BAY), ("New Bay", BAY)]) == 0
+
+
+@pytest.mark.parametrize("name", ["Hudson River", "East River", "Jamaica Bay"])
+def test_a_missing_river_line_or_label_fails_and_is_named(check, capsys, name):
+    assert check([("Upper Bay", BAY)], [("Upper Bay", BAY)], without=name) == 1
+    assert f"{name} is missing." in capsys.readouterr().out
