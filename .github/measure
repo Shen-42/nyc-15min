@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Measures the build in a dry run of refresh-data.yml.
   measure COMMAND...   runs the command, and notes its time and peak memory.
-  measure              writes the notes to the run summary.
+  measure              writes the notes to the log and the run summary.
 The peak is that of the command's largest process, as in "/usr/bin/time -v".
 """
 
@@ -33,7 +33,9 @@ rows = [line.split("\t") for line in notes.read_text().splitlines()] if notes.ex
 total = sum(int(seconds) for _, seconds, _ in rows)
 most = max((float(peak) for _, _, peak in rows), default=0)
 memory = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 1e9
+table = "## Time and memory\n\n| Script | Time | Peak memory |\n| --- | ---: | ---: |\n"
+table += "".join(f"| {name} | {minutes(int(seconds))} | {peak} GB |\n" for name, seconds, peak in rows)
+table += f"| **Total** | {minutes(total)} | {most:.1f} GB of the machine's {memory:.1f} GB |\n"
+print(table)
 with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
-    f.write("## Time and memory\n\n| Script | Time | Peak memory |\n| --- | ---: | ---: |\n")
-    f.writelines(f"| {name} | {minutes(int(seconds))} | {peak} GB |\n" for name, seconds, peak in rows)
-    f.write(f"| **Total** | {minutes(total)} | {most:.1f} GB of the machine's {memory:.1f} GB |\n\n")
+    f.write(table + "\n")
