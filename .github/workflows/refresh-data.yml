@@ -77,10 +77,10 @@ jobs:
       #
       # The two download steps' limits add up to 290 of the job's 330 minutes.
       # The other steps take about 5. So "Save this run's downloads" still
-      # runs if the servers are slow, and "Re-run failed jobs" starts from
-      # what was saved. On Nov 9 the job ran out of time mid-download and the
-      # downloads were lost. The graph and the lakes share one limit, since
-      # either can be the slow one.
+      # runs if the servers are slow, and the next attempt starts from what was
+      # saved. rerun-refresh.yml starts it if one of these steps fails or the
+      # job runs out of time, as on Nov 9. The graph and the lakes share one
+      # limit, since either can be the slow one.
       - name: Download the walking graph (if rebuilding everything), lakes and ponds
         if: env.SCOPE != 'grid only'
         timeout-minutes: 260

@@ -1,0 +1,43 @@
+# Re-runs the monthly data refresh when a download failed or the job ran out
+# of time. The next attempt starts from the pieces that were already
+# downloaded (refresh-data.yml saves them). It stops after three attempts, and
+# leaves every other failure for a person: server/scripts/rerun_refresh.py decides.
+# GitHub only starts this from main, after the refresh ends, whoever started it.
+name: Re-run a failed refresh
+
+on:
+  workflow_run:
+    workflows: [Refresh map data]
+    types: [completed]
+
+permissions:
+  actions: write # to read the run's job and re-run it
+  checks: read # to read the job's annotations
+  contents: read # to check out the script
+
+jobs:
+  rerun:
+    if: github.event.workflow_run.conclusion != 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Re-run it if a download failed or time ran out
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          api="repos/$GITHUB_REPOSITORY"
+          gh api "$api/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs" > "$RUNNER_TEMP/jobs.json"
+          job=$(jq '.jobs[0].id' "$RUNNER_TEMP/jobs.json")
+          gh api "$api/check-runs/$job/annotations?per_page=100" > "$RUNNER_TEMP/annotations.json"
+
+          reason=$(python3 server/scripts/rerun_refresh.py "$RUNNER_TEMP/jobs.json" "$RUNNER_TEMP/annotations.json")
+          if [ -z "$reason" ]; then
+            echo "Attempt $ATTEMPT wasn't re-run." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          gh run rerun "$RUN_ID" --failed --repo "$GITHUB_REPOSITORY"
+          echo "Re-ran after attempt $ATTEMPT: $reason." | tee -a "$GITHUB_STEP_SUMMARY"
