@@ -60,7 +60,7 @@ server/                    FastAPI API
 chaos/                     breaks the site's dependencies on purpose, in a Docker sandbox
 supabase/schema.sql        the account tables, to paste into Supabase's SQL editor
 render.yaml                Render setup for all three services
-.github/workflows/         tests, monthly data refresh, Supabase keep-alive
+.github/workflows/         tests, monthly data refresh and its re-runs, Supabase keep-alive
 .github/dependabot.yml     weekly dependency updates
 docs/                      these docs
 ```
@@ -112,7 +112,7 @@ Open http://localhost:5173. In development, Vite forwards requests that start wi
 
 The map data for the five boroughs is about 50 MB and replaced every month, so it isn't kept in git. It's in the repo's GitHub releases, and `server/data-release.json`, which is in git, names the release in use and each file's SHA-256 fingerprint. `server/scripts/get_data.py` downloads the files that are missing or different and checks each one; Render's build, the test job, and local setup all run it.
 
-A GitHub Actions job (`.github/workflows/refresh-data.yml`) rebuilds the data on the 1st of every month: it downloads everything again (OpenStreetMap from Overpass, curb ramps from NYC Open Data), checks that no count dropped by more than 15% (`server/scripts/check_data.py`), runs the tests, and scores the city grid again. Then it uploads the files as a new release (`data-YYYY-MM-DD-N`), commits `data-release.json` naming it, which makes Render redeploy both the API and the site, and deletes all but the three newest data releases. It takes 1 to 4 hours, mostly waiting for Overpass. If it fails partway, **Re-run failed jobs** reuses the pieces it already downloaded. Its results table is on the run's summary page.
+A GitHub Actions job (`.github/workflows/refresh-data.yml`) rebuilds the data on the 1st of every month: it downloads everything again (OpenStreetMap from Overpass, curb ramps from NYC Open Data), checks that no count dropped by more than 15% (`server/scripts/check_data.py`), runs the tests, and scores the city grid again. Then it uploads the files as a new release (`data-YYYY-MM-DD-N`), commits `data-release.json` naming it, which makes Render redeploy both the API and the site, and deletes all but the three newest data releases. It takes 1 to 4 hours, mostly waiting for Overpass. If a download fails or the job runs out of time, `.github/workflows/rerun-refresh.yml` re-runs it, up to three attempts in all. A failed data check, failed tests, or a run that someone stopped waits for a person. Each new attempt, also from **Re-run failed jobs**, reuses the pieces already downloaded. Its results table is on the run's summary page.
 
 Run it by hand from the repo's **Actions** tab under **Refresh map data**, choosing **What to rebuild**:
 
