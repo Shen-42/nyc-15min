@@ -24,15 +24,17 @@ def load_amenities(path):
 
 
 class PlaceIndex:
-    """Every place's graph nodes in two flat arrays, so a walk's reach is
-    matched against all of them at once in NumPy (card 15). With the whole
-    city's places, checking them one by one in Python took too long."""
+    """Every place's graph nodes in two flat arrays, sorted by node, so a
+    walk's reach is looked up in them all at once in NumPy (card 15). With the
+    whole city's places, checking them one by one in Python took too long."""
 
     def __init__(self, amenities):
         self.amenities = amenities
         sizes = [len(p["nodes"]) for p in amenities]
-        self.node = np.fromiter((n for p in amenities for n in p["nodes"]), dtype=np.int64, count=sum(sizes))
-        self.owner = np.repeat(np.arange(len(amenities)), sizes)  # which place each node belongs to
+        node = np.fromiter((n for p in amenities for n in p["nodes"]), dtype=np.int64, count=sum(sizes))
+        order = np.argsort(node)
+        self.node = node[order]
+        self.owner = np.repeat(np.arange(len(amenities)), sizes)[order]  # which place each node belongs to
 
     def reachable(self, times, offset=0.0):
         """Every place the walk reaches, closest first.
@@ -48,12 +50,13 @@ class PlaceIndex:
             return []
         reached = np.fromiter(times.keys(), dtype=np.int64, count=len(times))
         minutes = np.fromiter(times.values(), dtype=np.float64, count=len(times))
-        order = np.argsort(reached)
-        reached, minutes = reached[order], minutes[order]
-        at = np.minimum(np.searchsorted(reached, self.node), len(reached) - 1)
-        hit = reached[at] == self.node
+        # A node can belong to several places: reached node i's are at positions
+        # first[i] to first[i] + count[i] of the sorted arrays.
+        first = np.searchsorted(self.node, reached)
+        count = np.searchsorted(self.node, reached, side="right") - first
+        at = np.repeat(first - (np.cumsum(count) - count), count) + np.arange(count.sum())
         best = np.full(len(self.amenities), np.inf)
-        np.minimum.at(best, self.owner[hit], minutes[at[hit]])
+        np.minimum.at(best, self.owner[at], np.repeat(minutes, count))
 
         found = []
         for i in np.flatnonzero(np.isfinite(best)).tolist():
