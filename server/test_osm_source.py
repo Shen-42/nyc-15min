@@ -8,6 +8,7 @@ import threading
 import types
 from pathlib import Path
 
+import osmium
 import pytest
 from shapely.geometry import box
 
@@ -106,8 +107,6 @@ MAP = """<osm version="0.6">
 
 
 def test_cut_keeps_a_lake_whole(tmp_path, monkeypatch):
-    """Needs osmium, so it runs where requirements-build.txt is installed, as in the refresh job."""
-    osmium = pytest.importorskip("osmium")
     (tmp_path / "map.osm").write_text(MAP)
     monkeypatch.setattr(osm_source, "get_extract", lambda url=None: pytest.fail("needs no neighbor") if url else tmp_path / "map.osm")
     osm_source.cut(box(0, 0, 1, 1), tmp_path / "cut.osm", osmium.filter.TagFilter(("natural", "water"), ("shop", "grocery")))
@@ -116,8 +115,7 @@ def test_cut_keeps_a_lake_whole(tmp_path, monkeypatch):
 
 
 def test_cut_takes_a_bays_other_shore_from_the_next_state(tmp_path, monkeypatch):
-    """The same lake, with its second line only in a neighbor's file. Needs osmium, as above."""
-    osmium = pytest.importorskip("osmium")
+    """The same lake, with its second line only in a neighbor's file."""
     other_shore = '<way id="2"><nd ref="2"/><nd ref="3"/><nd ref="1"/></way>\n'
     far_point = '<node id="3" lat="0.5" lon="1.5"/>'
     files = {
