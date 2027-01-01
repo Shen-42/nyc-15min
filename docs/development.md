@@ -151,7 +151,7 @@ There's a second way that doesn't need Overpass: Geofabrik's daily file of New Y
 OSM_SOURCE=extract python scripts/build_graph.py
 ```
 
-`build_water.py` also downloads New Jersey's and Connecticut's files, about 390 MB, because part of the shore of New York's big bays is only in those. With the files downloaded, the three scripts take about 5 minutes and up to 6.6 GB of memory (`server/scripts/osm_source.py`). The files stay in `server/cache/`; delete all three together to get newer ones.
+`build_water.py` also downloads New Jersey's and Connecticut's files, about 390 MB, because part of the shore of New York's big bays is only in those. With the files downloaded, the three scripts take about 5 minutes and up to 6.6 GB of memory (`server/scripts/osm_source.py`). The files stay in `server/cache/`; delete all three together to get newer ones. On GitHub they're downloaded again for each attempt instead, since they'd take about 890 MB of its 10 GB cache.
 
 Two outlines of the city are in git, since they barely change, with copies for the site in `client/src/data/`:
 

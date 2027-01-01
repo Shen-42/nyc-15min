@@ -59,7 +59,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.14"
-          cache: pip
+          # With the extract, nothing goes into GitHub's cache (see below).
+          cache: ${{ env.OSM_SOURCE == 'overpass' && 'pip' || '' }}
           cache-dependency-path: server/requirements*.txt
 
       - name: Install
@@ -71,10 +72,11 @@ jobs:
       - name: Save current counts
         run: python scripts/check_data.py --snapshot "$RUNNER_TEMP/before.json"
 
-      # Overpass answers, or the extract, saved by an earlier try of this same run, so
-      # "Re-run failed jobs" picks up where it stopped instead of starting over.
+      # Overpass answers saved by an earlier try of this same run, so "Re-run
+      # failed jobs" picks up where it stopped instead of starting over. Not
+      # the extract: it's about 890 MB of GitHub's 10 GB, and quick to download again.
       - name: Restore this run's downloads
-        if: env.SCOPE != 'grid only'
+        if: env.SCOPE != 'grid only' && env.OSM_SOURCE == 'overpass'
         uses: actions/cache/restore@v6
         with:
           path: server/cache
@@ -106,7 +108,7 @@ jobs:
         run: python scripts/build_amenities.py
 
       - name: Save this run's downloads
-        if: always() && env.SCOPE != 'grid only'
+        if: always() && env.SCOPE != 'grid only' && env.OSM_SOURCE == 'overpass'
         uses: actions/cache/save@v6
         with:
           path: server/cache
