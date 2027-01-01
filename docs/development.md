@@ -134,7 +134,7 @@ python scripts/build_graph.py      # walking network (up to 2 hours)
 python scripts/build_water.py      # lakes and ponds
 python scripts/build_amenities.py  # places and park outlines
 python scripts/build_ramps.py      # curb ramps from NYC Open Data (after build_graph.py)
-python scripts/build_grid.py       # score every 100 m of the city (after all the others, about 3 minutes)
+python scripts/build_grid.py       # score every 100 m of the city (after all the others, under a minute on 4 cores)
 ```
 
 The city is downloaded in pieces of at most 50 km², 48 requests for the streets and 40 for places and lakes, which `build_water.py` and `build_amenities.py` share (`server/scripts/osm_places.py`). Public Overpass servers are often busy. Each download retries up to 20 times with growing waits (30 s to 5 minutes), alternating between servers (`server/scripts/overpass.py`). Finished pieces are cached in `server/cache/`, whichever server sent them, so a script that fails partway can be run again. Running this on a slow or unsteady connection can take many hours; the GitHub Actions job is the easier way. If the default servers are blocked where you are, choose another:

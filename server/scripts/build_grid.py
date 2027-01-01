@@ -11,14 +11,17 @@ squares within 15 minutes.
 
 It writes one file per borough, data/grid-<borough>.json, used by the
 server to rank a spot and by the site for the score map and gap finder.
-About 70,000 squares in all; a few minutes on GitHub Actions. It needs
-NumPy and the server's own graph.py, amenities.py, and scoring.py.
+About 70,000 squares in all; a few minutes on GitHub Actions. The walks are
+split over the cores, with about 100 MB of memory for each. It needs NumPy
+and the server's own graph.py, amenities.py, and scoring.py.
 """
 
 import json
 import math
+import os
 import sys
 import time
+from concurrent.futures import ProcessPoolExecutor
 from datetime import date
 from pathlib import Path
 
@@ -38,6 +41,8 @@ BOROUGHS_FILE = SERVER_DIR / "geo" / "boroughs.json"
 
 CELL_M = 100
 MINUTES = 15
+# How many squares a process walks from at a time.
+BATCH = 1000
 # The same limits as the site (main.py): a square whose center is farther than
 # this from any path (a rail yard, the middle of a pier) is left out.
 MAX_START_GAP_M = 150
@@ -238,6 +243,35 @@ def outline(ring):
     return [[round(lat, OUTLINE_DECIMALS), round(lng, OUTLINE_DECIMALS)] for lat, lng in ring]
 
 
+def start_process(*shared):
+    """Keep what walk_batch needs in this process, so it's sent only once."""
+    global graph, places, sorted_nodes, order
+    graph, places, sorted_nodes, order = shared
+
+
+def walk_batch(batch):
+    """Walk from each square in the batch. Returns each category's score,
+    whether nothing of it is in reach, and which squares the walk reaches."""
+    scores = np.zeros((len(batch), len(CATEGORIES)), dtype=np.uint8)
+    none_near = np.zeros((len(batch), len(CATEGORIES)), dtype=bool)
+    reached = []
+    for i, (_, _, _, node, budget) in enumerate(batch):
+        times = graph.reachable_within(node, budget)
+        result = score_walk(places.reachable(times, MINUTES - budget))
+        by_category = {c["category"]: c for c in result["categories"]}
+        scores[i] = [by_category[c]["score"] for c in CATEGORIES]
+        none_near[i] = [by_category[c]["count"] == 0 for c in CATEGORIES]
+        nodes = np.fromiter(times.keys(), dtype=np.int64, count=len(times))
+        lo = np.searchsorted(sorted_nodes, nodes, side="left")
+        hi = np.searchsorted(sorted_nodes, nodes, side="right")
+        hit = hi > lo
+        lo, hi = lo[hit], hi[hit]
+        # Every position from lo to hi, for each reached node.
+        spans = np.repeat(lo - np.cumsum(np.concatenate([[0], (hi - lo)[:-1]])), hi - lo) + np.arange((hi - lo).sum())
+        reached.append(order[spans].astype(np.int32))
+    return scores, none_near, reached
+
+
 def main():
     started = time.time()
     graph = WalkGraph.from_file(DATA / "walk_graph.npz")
@@ -276,26 +310,19 @@ def main():
     sorted_nodes = start_nodes[order]
 
     # Pass 1: walk from every square. Keep each category's score and whether
-    # anything is in reach, plus which other squares the walk reaches.
-    scores = np.zeros((n, len(CATEGORIES)), dtype=np.uint8)
-    none_near = np.zeros((n, len(CATEGORIES)), dtype=bool)
-    reached = []
-    for i, (row, col, _, node, budget) in enumerate(cells):
-        times = graph.reachable_within(node, budget)
-        result = score_walk(places.reachable(times, MINUTES - budget))
-        by_category = {c["category"]: c for c in result["categories"]}
-        scores[i] = [by_category[c]["score"] for c in CATEGORIES]
-        none_near[i] = [by_category[c]["count"] == 0 for c in CATEGORIES]
-        nodes = np.fromiter(times.keys(), dtype=np.int64, count=len(times))
-        lo = np.searchsorted(sorted_nodes, nodes, side="left")
-        hi = np.searchsorted(sorted_nodes, nodes, side="right")
-        hit = hi > lo
-        lo, hi = lo[hit], hi[hit]
-        # Every position from lo to hi, for each reached node.
-        spans = np.repeat(lo - np.cumsum(np.concatenate([[0], (hi - lo)[:-1]])), hi - lo) + np.arange((hi - lo).sum())
-        reached.append(order[spans].astype(np.int32))
-        if (i + 1) % 5000 == 0:
-            print(f"  {i + 1:,} of {n:,} squares walked ({time.time() - started:.0f} s)")
+    # anything is in reach, plus which other squares the walk reaches. Split
+    # over the cores this process may use; Python 3.12's default is all of them.
+    cores = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else None
+    batches = [cells[i : i + BATCH] for i in range(0, n, BATCH)]
+    scores, none_near, reached = [], [], []
+    with ProcessPoolExecutor(cores, initializer=start_process, initargs=(graph, places, sorted_nodes, order)) as pool:
+        for batch_scores, batch_none_near, batch_reached in pool.map(walk_batch, batches):
+            scores.append(batch_scores)
+            none_near.append(batch_none_near)
+            reached += batch_reached
+            if len(reached) % 5000 == 0:
+                print(f"  {len(reached):,} of {n:,} squares walked ({time.time() - started:.0f} s)", flush=True)
+    scores, none_near = np.concatenate(scores), np.concatenate(none_near)
 
     park = np.array([in_park[c[0], c[1]] for c in cells])
     borough = np.array([c[2] for c in cells])
