@@ -9,15 +9,15 @@ about 500 MB, so they don't wait for a busy server:
 The extract is downloaded once into ./cache and used from there by every
 script and every later run. Delete it to get a newer one.
 
-walk_graph() and features() give the same thing from either source, with one
-exception. For the extract, osmium first cuts out what Overpass would have
-answered (cut()), and OSMnx reads that as XML.
+walk_graph() and features() give the same thing from either source. For the
+extract, osmium first cuts out what Overpass would have answered (cut()), and
+OSMnx reads that as XML.
 
-The exception: the outlines of Upper and Lower New York Bay, Newark Bay, and
-Long Island Sound are missing, since part of their shore is in New Jersey or
-Connecticut and not in the file. OSMnx leaves out an outline with a gap. A
-click there often gets a neighbor's name: most of Upper New York Bay becomes
-Gowanus Bay.
+Upper and Lower New York Bay and Newark Bay have part of their shore in New
+Jersey, and Long Island Sound in Connecticut. New York's file doesn't have
+those lines, and OSMnx leaves out an outline with a gap. So cut() takes them
+from those two states' files, about 390 MB more. Delete all three files
+together: a shore from two different days may not join up.
 """
 
 import hashlib
@@ -29,7 +29,9 @@ from pathlib import Path
 
 import shapely
 
-EXTRACT_URL = "https://download.geofabrik.de/north-america/us/new-york-latest.osm.pbf"
+GEOFABRIK = "https://download.geofabrik.de/north-america/us/"
+EXTRACT_URL = GEOFABRIK + "new-york-latest.osm.pbf"
+NEIGHBOR_URLS = [GEOFABRIK + "new-jersey-latest.osm.pbf", GEOFABRIK + "connecticut-latest.osm.pbf"]
 CACHE = Path("cache")  # OSMnx keeps its downloads here too
 # OSMnx downloads streets this far around the area, so that corners at its
 # edge are still corners when it simplifies the graph (graph_from_polygon).
@@ -118,15 +120,28 @@ def cut(area, xml_file, *filters):
     for relation in relations:
         parts.add_references(relation)
     near = in_area(parts.id_filter())
+    lines = set()
     for relation in relations:
         if any((part.type, part.ref) in near for part in relation.members):
             found.add_relation(relation.id)
             found.add_references(relation)
+            lines.update(part.ref for part in relation.members if part.type == "w")
+
+    # The lines this file lacks are in another state's.
+    lines.difference_update(way.id for way in osmium.FileProcessor(extract, osmium.osm.WAY).with_filter(found.id_filter()))
+    elsewhere = osmium.IdTracker()
+    for number in lines:
+        elsewhere.add_way(number)
+    neighbors = [get_extract(url) for url in NEIGHBOR_URLS] if lines else []
 
     # Everything keeps its tags: OSMnx needs them to tell an area from a line.
     found.complete_backward_references(extract)
+    for neighbor in neighbors:
+        elsewhere.complete_backward_references(neighbor)
     with osmium.SimpleWriter(osmium.io.File(xml_file, "osm,add_metadata=false")) as out:
         osmium.apply(extract, found.id_filter(), out)
+        for neighbor in neighbors:
+            osmium.apply(neighbor, elsewhere.id_filter(), out)
 
 
 class WalkFilter:

@@ -109,7 +109,30 @@ def test_cut_keeps_a_lake_whole(tmp_path, monkeypatch):
     """Needs osmium, so it runs where requirements-build.txt is installed, as in the refresh job."""
     osmium = pytest.importorskip("osmium")
     (tmp_path / "map.osm").write_text(MAP)
-    monkeypatch.setattr(osm_source, "get_extract", lambda: tmp_path / "map.osm")
+    monkeypatch.setattr(osm_source, "get_extract", lambda url=None: pytest.fail("needs no neighbor") if url else tmp_path / "map.osm")
     osm_source.cut(box(0, 0, 1, 1), tmp_path / "cut.osm", osmium.filter.TagFilter(("natural", "water"), ("shop", "grocery")))
     found = [(thing.type_str(), thing.id) for thing in osmium.FileProcessor(tmp_path / "cut.osm")]
     assert found == [("n", 1), ("n", 2), ("n", 3), ("n", 4), ("w", 1), ("w", 2), ("r", 1)]
+
+
+def test_cut_takes_a_bays_other_shore_from_the_next_state(tmp_path, monkeypatch):
+    """The same lake, with its second line only in a neighbor's file. Needs osmium, as above."""
+    osmium = pytest.importorskip("osmium")
+    other_shore = '<way id="2"><nd ref="2"/><nd ref="3"/><nd ref="1"/></way>\n'
+    far_point = '<node id="3" lat="0.5" lon="1.5"/>'
+    files = {
+        osm_source.EXTRACT_URL: MAP.replace(other_shore, "").replace(far_point, ""),
+        "one": '<osm version="0.6"><node id="10" lat="0" lon="2"><tag k="shop" v="grocery"/></node></osm>',
+        "two": '<osm version="0.6"><node id="1" lat="0.4" lon="0.5"/><node id="2" lat="0.6" lon="0.5"/>' + far_point + other_shore + "</osm>",
+    }
+
+    def get_extract(url=osm_source.EXTRACT_URL):
+        path = tmp_path / f"{list(files).index(url)}.osm"
+        path.write_text(files[url])
+        return path
+
+    monkeypatch.setattr(osm_source, "get_extract", get_extract)
+    monkeypatch.setattr(osm_source, "NEIGHBOR_URLS", ["one", "two"])
+    osm_source.cut(box(0, 0, 1, 1), tmp_path / "cut.osm", osmium.filter.TagFilter(("natural", "water"), ("shop", "grocery")))
+    found = {(thing.type_str(), thing.id) for thing in osmium.FileProcessor(tmp_path / "cut.osm")}
+    assert found == {("n", 1), ("n", 2), ("n", 3), ("n", 4), ("w", 1), ("w", 2), ("r", 1)}

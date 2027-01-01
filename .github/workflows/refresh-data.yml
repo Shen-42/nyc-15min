@@ -11,7 +11,7 @@
 #                    streets and curb ramps: 1 to 4 hours
 #   grid only        the grid, from the release's data: about 5 minutes
 # "Where OpenStreetMap data comes from" is Overpass, unless you pick extract:
-# one daily file of New York State (see server/scripts/osm_source.py).
+# Geofabrik's daily files of New York and two neighbors (see server/scripts/osm_source.py).
 name: Refresh map data
 
 on:
