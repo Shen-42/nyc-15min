@@ -25,6 +25,7 @@ import networkx as nx
 import osmnx as ox
 from shapely.ops import unary_union
 
+import osm_source  # scripts/osm_source.py: Overpass or a daily extract
 import overpass  # scripts/overpass.py: server choice and retries
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -93,12 +94,7 @@ def main():
     area = load_area()
     print("Downloading the five boroughs' walkable streets. This takes a while...")
     start = time.time()
-    G = overpass.download("walking graph", lambda: ox.graph_from_polygon(
-        area,
-        network_type="walk",
-        retain_all=True,  # keep islands with no walking link, such as Governors Island
-        truncate_by_edge=True,
-    ))
+    G = osm_source.walk_graph(area)
     print(f"Downloaded {len(G.nodes):,} nodes and {len(G.edges):,} edges in {time.time() - start:.0f}s")
 
     keep = set()

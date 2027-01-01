@@ -7,9 +7,7 @@ send the identical request, so the second one reads the first one's answer
 from ./cache.
 """
 
-import osmnx as ox
-
-import overpass
+import osm_source
 
 # Every tag either script looks for. A place matches if it has any of them.
 # The cemeteries, golf courses, nature reserves, wetlands, airports, and
@@ -45,7 +43,7 @@ def has_tag(row, key, values):
 def download(land):
     """Every matching place and lake in the city, as OSMnx's GeoDataFrame."""
     area = land.buffer(EDGE_DEGREES).simplify(SIMPLIFY_DEGREES)
-    features = overpass.download("places and water", lambda: ox.features_from_polygon(area, tags=TAGS))
+    features = osm_source.features("places and water", area, TAGS)
     # A place on the line between two download pieces comes back from both.
     # Keep one, or it's saved twice and the map draws two markers for it.
     return features[~features.index.duplicated()]

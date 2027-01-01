@@ -31,7 +31,6 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-import osmnx as ox
 import shapely
 from shapely.geometry import Polygon, mapping
 
@@ -41,6 +40,7 @@ from walk_area import line_kind, load_land, polygons_only  # noqa: E402
 
 import coast  # noqa: E402  scripts/coast.py: creeks the shoreline counts as land
 import osm_places  # noqa: E402  scripts/osm_places.py: the one download
+import osm_source  # noqa: E402  scripts/osm_source.py: Overpass or a daily extract
 import overpass  # noqa: E402  scripts/overpass.py: server choice and retries
 from osm_places import has_tag, text  # noqa: E402
 
@@ -107,8 +107,8 @@ def main():
         })
 
     print("\nDownloading the names of the rivers and bays...")
-    named = overpass.download("rivers and bays", lambda: ox.features_from_polygon(city.simplify(0.001), tags=WATERWAY_TAGS),
-                              piece_m2=overpass.LIGHT_PIECE_M2)
+    named = osm_source.features("rivers and bays", city.simplify(0.001), WATERWAY_TAGS,
+                                piece_m2=overpass.LIGHT_PIECE_M2)
     # Something on the line between two download pieces comes back from both.
     named = named[~named.index.duplicated()]
     near_city = city.buffer(LINE_MARGIN_DEGREES)
@@ -147,8 +147,8 @@ def main():
 
     print("\nDownloading the coastline...")
     area = coast.frame(city)
-    coastline = overpass.download("coastline", lambda: ox.features_from_polygon(area, tags={"natural": "coastline"}),
-                                  piece_m2=overpass.LIGHT_PIECE_M2)
+    coastline = osm_source.features("coastline", area, {"natural": "coastline"},
+                                    piece_m2=overpass.LIGHT_PIECE_M2)
     coastline = coastline[~coastline.index.duplicated()]
     # A closed coastline (an island) may come back as an area: use its edge.
     coast_lines = [g.boundary if g.geom_type in ("Polygon", "MultiPolygon") else g for g in coastline.geometry if g is not None]

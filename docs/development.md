@@ -143,6 +143,14 @@ The city is downloaded in pieces of at most 50 km², 48 requests for the streets
 OVERPASS_URL=https://overpass.kumi.systems/api python scripts/build_water.py
 ```
 
+There's a second way that doesn't need Overpass: one daily file of New York State from Geofabrik, about 500 MB. Set `OSM_SOURCE=extract` for `build_graph.py`, `build_water.py`, and `build_amenities.py`, or choose **extract** when running **Refresh map data**:
+
+```bash
+OSM_SOURCE=extract python scripts/build_graph.py
+```
+
+With the file downloaded, the three scripts take about 5 minutes and up to 6.5 GB of memory (`server/scripts/osm_source.py`). The file stays in `server/cache/`; delete it to get a newer one. It has no outline for Upper and Lower New York Bay, Newark Bay, and Long Island Sound, so clicks there often get the wrong name.
+
 Two outlines of the city are in git, since they barely change, with copies for the site in `client/src/data/`:
 
 - `server/geo/boroughs.json`: each borough's land, cut to the shoreline, made by `server/scripts/make_boroughs.py` from the Department of City Planning's borough boundaries. Walking areas and the heat map are cut to it, and clicks off it are turned away.
